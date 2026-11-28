@@ -253,3 +253,11 @@ def test_in_use_follows_driving_or_the_car_in_use_reason():
 )
 def test_charge_port_hidden_on_electric_xc40_and_c40(car, expected):
     assert powertrain.reports_charge_port(car) is expected
+
+
+def test_climate_action_reads_ventilation_field():
+    """The XC40 sends the action as ``ventilation: VENTILATION_COOLING`` (climate-on dump, Nov 2026)."""
+    pc = {"runningStatus": "RUNNING_STATUS_ON", "ventilation": "VENTILATION_COOLING"}
+    assert powertrain.climate_action(pc) == "cooling"
+    assert powertrain.climate_action({**pc, "ventilation": "VENTILATION_HEATING"}) == "heating"
+    assert powertrain.climate_action({**pc, "ventilation": "VENTILATION_UNSPECIFIED"}) is None
