@@ -1,7 +1,8 @@
 """Volvo C3 calendar platform: parking climate timers, one calendar per timer slot (as in the Polestar integration).
 
 Each calendar shows when its timer next has the car ready. Creating, moving or deleting the event creates, changes
-or deletes the timer in the car (chronos ParkingClimateTimerService). The calendars live under Configuration and
+or deletes the timer in the car. A timer switched off in the app shows no event; its details are on the calendar's
+attributes, and creating an event in its slot replaces it (chronos ParkingClimateTimerService). The calendars live under Configuration and
 are off until enabled, like the Polestar ones.
 """
 
@@ -92,9 +93,11 @@ class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
         ]
 
     async def async_create_event(self, **kwargs: Any) -> None:
-        if self.timer is not None:
+        timer = self.timer
+        if timer is not None and timer["activated"]:
             raise HomeAssistantError("This climate timer slot is already in use. Edit or delete its event instead.")
-        await self._write(kwargs, timer_id="")
+        # A timer that is switched off has no event to edit, so a new event replaces it (and switches it on).
+        await self._write(kwargs, timer_id=timer["timer_id"] if timer else "")
 
     async def async_update_event(
         self, uid: str, event: dict[str, Any], recurrence_id: str | None = None, recurrence_range: str | None = None

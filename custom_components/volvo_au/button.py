@@ -59,6 +59,7 @@ COMMAND_BUTTONS: list[tuple[str, str, str, str, str, dict[str, Any]]] = [
     ("sunroof_open", "Open sunroof", "mdi:car-convertible", "Open sunroof", "sunroof_control", {"open": True}),
     ("sunroof_close", "Close sunroof", "mdi:car", "Close sunroof", "sunroof_control", {"open": False}),
     ("engine_remote_start", "Engine remote start", "mdi:engine", "Engine remote start", "engine_remote_start", {}),
+    ("engine_remote_stop", "Engine remote stop", "mdi:engine-off", "Engine remote stop", "engine_remote_stop", {}),
     ("reduced_alarm", "Lock with reduced alarm", "mdi:lock-alert", "Lock with reduced alarm", "reduced_alarm", {}),
     ("tailgate_control", "Open boot", "mdi:arrow-up-box", "Open boot", "tailgate_control", {"open": True}),
     ("tailgate_close", "Close boot", "mdi:arrow-down-box", "Close boot", "tailgate_control", {"open": False}),
@@ -108,7 +109,8 @@ class VolvoCommandButton(VolvoEntity, ButtonEntity):
         self._attr_translation_key = suffix  # the name is in translations/en.json
         self._attr_icon = icon
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_{suffix}"
-        self.requires_combustion_engine = self.requires_engine_remote_start = suffix == "engine_remote_start"
+        engine = suffix in ("engine_remote_start", "engine_remote_stop")
+        self.requires_combustion_engine = self.requires_engine_remote_start = engine
         self.requires_capability = BUTTON_CAPABILITIES.get(suffix)
 
     async def async_press(self) -> None:

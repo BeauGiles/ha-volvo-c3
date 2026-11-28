@@ -10,13 +10,13 @@ from homeassistant.components.number import (
     NumberMode,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, UnitOfElectricCurrent
+from homeassistant.const import PERCENTAGE, UnitOfElectricCurrent, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import chronos, climate
+from . import chronos, climate, engine_start
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .button import raise_if_command_failed
@@ -32,7 +32,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: VolvoCoordinator = hass.data[DOMAIN][entry.entry_id]
-    entities: list[VolvoEntity] = [VolvoChargeCurrentLimit(coordinator), VolvoTargetSoc(coordinator)]
+    entities: list[VolvoEntity] = [
+        VolvoChargeCurrentLimit(coordinator), VolvoTargetSoc(coordinator), VolvoEngineRunTime(coordinator),
+    ]
     # Experimental: only for cars whose own record says they take a parking climate temperature (not the XC40/EX40).
     if climate.supported(coordinator.car_info, climate.TEMPERATURE_FLAG):
         entities.append(VolvoClimateTemperature(coordinator))
@@ -175,4 +177,42 @@ class VolvoClimateTemperature(VolvoEntity, NumberEntity, RestoreEntity):
     async def async_set_native_value(self, value: float) -> None:
         self._value = float(value)
         self.coordinator.climate_temperature = self._value
+        self.async_write_ha_state()
+
+
+class VolvoEngineRunTime(VolvoEntity, NumberEntity, RestoreEntity):
+    """How long Engine remote start runs the engine. Kept in Home Assistant and sent with each start."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "engine_remote_start_runtime"
+    _attr_icon = "mdi:timer-cog-outline"
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_native_min_value = 1
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    requires_combustion_engine = True
+    requires_engine_remote_start = True
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_engine_remote_start_runtime"
+        self._value, self._attr_native_max_value = engine_start.runtime_limits(coordinator.car_info)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None:
+            try:
+                self._value = int(min(max(float(last.state), 1), self._attr_native_max_value))
+            except (TypeError, ValueError):
+                pass
+        self.coordinator.client.engine_runtime_minutes = self._value
+
+    @property
+    def native_value(self) -> int:
+        return self._value
+
+    async def async_set_native_value(self, value: float) -> None:
+        self._value = int(value)
+        self.coordinator.client.engine_runtime_minutes = self._value
         self.async_write_ha_state()

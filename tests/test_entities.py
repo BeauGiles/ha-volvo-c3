@@ -924,3 +924,69 @@ def test_at_charge_location(volvo):
     assert chronos.at_charge_location_attributes({"locationId": ""}, locations) == {"saved_locations": 1}
     desc = next(d for d in volvo.binary_sensor.DESCRIPTIONS if d.key == "at_charge_location")
     assert desc.requires_data == "charge_locations"
+
+
+# ---- engine remote start (cars with an engine) ---------------------------------------------------------------------
+
+def test_engine_remote_start_status_and_refusal(volvo):
+    es = volvo.engine_start
+    # The XC40's reply, 29 Nov 2026.
+    off = {"engine_remote_start": {"engineRemoteStart": {"timestamp": {"seconds": "1795898978", "nanos": 488190000},
+                                                        "runningStatus": "RUNNING_STATUS_OFF",
+                                                        "error": "ERROR_TYPE_UNSPECIFIED"}}}
+    assert es.status(off) == "off" and es.error(off) == "none"
+    assert es.attributes(off) == {"updated_at": "2026-11-28T20:49:38+00:00"}
+    refused = {"engine_remote_start": {"engineRemoteStart": {"runningStatus": "RUNNING_STATUS_OFF",
+                                                            "error": "ERROR_TYPE_KEY_IN_CAR"}}}
+    assert es.error(refused) == "key_in_car"
+    odd = {"engine_remote_start": {"engineRemoteStart": {"runningStatus": "RUNNING_STATUS_NEW", "error": "ERROR_TYPE_NEW"}}}
+    assert es.status(odd) is None and es.error(odd) == "other"
+    assert es.status({}) is None and es.error({}) is None
+    running = {"engine_remote_start": {"engineRemoteStart": {"runningStatus": "RUNNING_STATUS_RUNNING",
+                                                            "startedAt": {"seconds": "1795900000"},
+                                                            "endingAt": {"seconds": "1795900480"}}}}
+    assert es.status(running) == "running"
+    assert es.attributes(running) == {"started_at": "2026-11-28T21:06:40+00:00", "ending_at": "2026-11-28T21:14:40+00:00"}
+    assert set(es.STATUS_OPTIONS) == {"off", "starting", "running", "stopping"}
+
+
+def test_engine_run_time_comes_from_the_car_record(volvo):
+    es = volvo.engine_start
+    assert es.runtime_limits({"engineRemoteStartDefaultRuntimeMinutes": 8, "engineRemoteStartMaxRuntimeMinutes": 15}) == (8, 15)
+    assert es.runtime_limits({"engineRemoteStartDefaultRuntimeMinutes": 20, "engineRemoteStartMaxRuntimeMinutes": 15}) == (15, 15)
+    assert es.runtime_limits(None) == (15, 15)
+
+
+def test_engine_entities_are_hidden_on_an_electric_car(volvo):
+    sensors = [d for d in volvo.sensor.SENSORS if d.key.startswith("engine_remote_start")]
+    assert {d.key for d in sensors} == {"engine_remote_start_status", "engine_remote_start_error"}
+    assert all(d.requires_combustion_engine and d.requires_engine_remote_start for d in sensors)
+    stop = next(spec for spec in volvo.button.COMMAND_BUTTONS if spec[0] == "engine_remote_stop")
+    assert stop[4] == "engine_remote_stop"
+    assert volvo.number.VolvoEngineRunTime.requires_combustion_engine
+    assert volvo.number.VolvoEngineRunTime.requires_engine_remote_start
+
+
+def test_engine_start_and_stop_requests():
+    import asyncio
+    from datetime import datetime, timezone
+
+    names = ["_pb_len_delim", "_pb_varint", "_grpc_frame", "engine_remote_start", "engine_remote_stop"]
+    client = _client_methods(names, lambda: datetime.now(timezone.utc))
+    sent = []
+
+    async def post(path, body):
+        sent.append((path, body))
+        return {"ok": True}
+
+    client._grpc_post = post
+    client._tiers = SimpleNamespace(invalidate=lambda *names: None)
+    request = b"\x0a\x13\x0a\x11YV1TEST0000000000"
+    client.engine_runtime_minutes = None
+    asyncio.run(client.engine_remote_start())
+    assert sent[-1] == ("/invocation.InvocationService/EngineStart", client._grpc_frame(request + b"\x10\x01"))
+    client.engine_runtime_minutes = 12
+    asyncio.run(client.engine_remote_start())
+    assert sent[-1][1] == client._grpc_frame(request + b"\x10\x01\x18\x0c")
+    asyncio.run(client.engine_remote_stop())
+    assert sent[-1][1] == client._grpc_frame(request)  # start = false is the proto3 default, so it is not sent

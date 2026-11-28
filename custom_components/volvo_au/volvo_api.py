@@ -528,6 +528,8 @@ class VolvoClient:
         self.supports_journal = True  # the coordinator turns this off for cars without a driving journal
         self.has_fuel = True  # the coordinator turns this off for electric cars (no fuel data to read)
         self.supports_climate_timers = True  # the coordinator turns this off for cars without weekday timers
+        self.supports_engine_remote_start = True  # the coordinator turns this off for electric cars
+        self.engine_runtime_minutes: int | None = None  # set by the run time number; None lets the car choose
         self._last_trip: dict[str, Any] | None = None
         self._last_trip_at = 0.0
         self._trip_expect_until = 0.0
@@ -979,6 +981,15 @@ class VolvoClient:
             self._vid_body(),
         )
 
+    async def get_engine_remote_start(self) -> dict[str, Any] | None:
+        """Engine remote start status and the reason a start was refused. Not called on an electric car."""
+        if not self.supports_engine_remote_start:
+            return None
+        return await self._ndjson_first_frame(
+            "/services.vehiclestates.engineremotestart.EngineRemoteStartService/GetEngineRemoteStart",
+            self._vid_body(),
+        )
+
     async def get_odometer(self) -> dict[str, Any]:
         return await self._ndjson_first_frame(
             "/services.vehiclestates.odometer.OdometerService/GetOdometer",
@@ -1351,13 +1362,20 @@ class VolvoClient:
         return await self._grpc_post("/invocation.InvocationService/SunroofControl", self._grpc_frame(outer))
 
     async def engine_remote_start(self) -> dict[str, Any]:
-        """Start engine remote start via EngineRemoteStartService."""
+        """Start the engine remotely (EngineStartRequest {1 request, 2 start = true, 3 runtime_minutes})."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))
-        outer = self._pb_len_delim(1, inner) + b"\x10\x01"  # f2 varint = 1
-        body = self._grpc_frame(outer)
-        return await self._grpc_post(
-            "/invocation.InvocationService/EngineStart", body
-        )
+        outer = self._pb_len_delim(1, inner) + self._pb_varint(2, 1)
+        if self.engine_runtime_minutes:
+            outer += self._pb_varint(3, int(self.engine_runtime_minutes))
+        self._tiers.invalidate("engine_remote_start")
+        return await self._grpc_post("/invocation.InvocationService/EngineStart", self._grpc_frame(outer))
+
+    async def engine_remote_stop(self) -> dict[str, Any]:
+        """Stop a remote engine start: the same request with start = false (a proto3 false is not sent)."""
+        inner = self._pb_len_delim(1, self.vin.encode("ascii"))
+        outer = self._pb_len_delim(1, inner)
+        self._tiers.invalidate("engine_remote_start")
+        return await self._grpc_post("/invocation.InvocationService/EngineStart", self._grpc_frame(outer))
 
     async def reduced_alarm(self) -> dict[str, Any]:
         """Lock with reduced alarm level (CarLockRequest alarm_level=2).
@@ -1647,6 +1665,7 @@ class VolvoClient:
             "amp_limit": self.get_amp_limit,
             "global_charge_timer": self.get_global_charge_timer,
             "climate_timers": self.get_climate_timers,
+            "engine_remote_start": self.get_engine_remote_start,
             "charge_locations": self.get_charge_locations,
             "at_charge_location": self.get_at_charge_location,
             "charge_now": self.get_charge_now_state,

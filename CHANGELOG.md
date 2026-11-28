@@ -8,9 +8,14 @@ Dates are 2026.
 
 ### Added
 
-- Parking climate timers, as calendars like Polestar C3: one per timer slot, up to three (fewer if the car allows fewer), in the Configuration category and off by default. Add, move or delete an event to set, change or delete the timer in the car; a weekly repeat on chosen days is supported. Hidden on cars that report no weekday timers. Experimental until tested from Home Assistant.
+- Engine remote start, for petrol, diesel and plug-in hybrid cars that report it: an Engine remote start status sensor (off, starting, running, stopping, with start and end times), an Engine remote start refused sensor with the car's reason (key in car, door open, not in Park, low fuel and so on), an Engine remote stop button, and an Engine remote start run time setting, which starts at the car's own default and is sent with every start. Never created on an electric car. Experimental until a hybrid owner confirms.
+- Parking climate timers, as calendars like Polestar C3: one per timer slot, up to three (fewer if the car allows fewer), in the Configuration category and off by default. Add, move or delete an event to set, change or delete the timer in the car; a weekly repeat on chosen days is supported. A timer switched off in the app shows no event (its details are on the calendar's attributes); creating an event in its slot replaces it and switches it on. Hidden on cars that report no weekday timers. Experimental until tested from Home Assistant.
 - Target SoC mode select (Daily, Long trip, Custom), only on cars that report `supportsTargetChargeLevelPresets`, such as the EX30, EX90 and Polestar 4. The XC40 does not, so it never appears there.
 - At charge location binary sensor, on when the car is parked at one of the charge locations saved in the app, with the location's name and arrival time as attributes. It is only created once the car has a saved charge location.
+
+### Changed
+
+- The README said Engine remote start runs the cabin climate on an electric car. It is hidden on electric cars.
 
 ### Fixed
 
