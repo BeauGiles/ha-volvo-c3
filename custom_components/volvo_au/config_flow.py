@@ -19,7 +19,6 @@ import time
 from typing import Any
 from urllib.parse import urlencode, urlparse, parse_qs
 
-import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers.aiohttp_client import async_get_clientsession

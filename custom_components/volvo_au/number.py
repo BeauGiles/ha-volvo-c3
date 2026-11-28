@@ -7,7 +7,6 @@ from typing import Any
 
 from homeassistant.components.number import (
     NumberEntity,
-    NumberEntityDescription,
     NumberMode,
 )
 from homeassistant.config_entries import ConfigEntry
