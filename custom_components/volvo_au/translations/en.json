@@ -90,7 +90,7 @@
         "name": "Brake fluid"
       },
       "charge_now": {
-        "name": "Charge now"
+        "name": "Charging schedule overridden"
       },
       "charge_port": {
         "name": "Charge port"

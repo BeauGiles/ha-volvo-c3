@@ -37,7 +37,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Time to full charge | ✅ | ✅ |
 | Time to target charge and to minimum SoC | 🧪 | ✅ |
 | Charge port¹, plugged in | ✅ | ✅ |
-| Charge now² | ✅ | ✅ |
+| Charging schedule overridden² | ✅ | ✅ |
 | Last charging error³ | ✅ | ✅ |
 | Saved charge locations, "at charge location" | ➖ | ✅ |
 | Location, with address | ✅ | ✅ |
@@ -67,7 +67,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | VIN, vehicle info, registration plate | ✅ | ✅ |
 
 1. Charge port is hidden on the Polestar 2, XC40 and C40, where it always reads closed. On a Volvo with an engine it is called Fuel filler flap.
-2. Overrides the charging schedule.
+2. On while charging was started now in spite of the charging schedule (the app's Charge now button, or turning on the Charging switch).
 3. Which setting the car couldn't apply, and why.
 4. The Polestar 2 does not send them.
 5. Petrol and plug-in hybrid cars. Fuel level needs the car to report its tank size.
@@ -85,7 +85,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Open and close boot (power tailgate) | ✅ | ✅ |
 | Flash lights, horn, lights and horn | ✅ | ✅ |
 | Open and close all windows | ✅ | ✅ |
-| Open and close the sunroof¹⁰ | 🧪 | ➖ |
+| Open and close the sunroof¹⁰ | ✅ | ➖ |
 | Start and stop climate | ✅ | ✅ |
 | Climate target temperature | ◐ | ◐ |
 | Seat and steering wheel heating | 🧪 ◐ | ◐ |
@@ -126,7 +126,7 @@ Every command shows an error in Home Assistant when Volvo refuses it or does not
 | Platform | Examples |
 | --- | --- |
 | Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to target charge and to minimum SoC, climate running status, request type and time remaining, odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Last charging error, Air purification last cycle |
-| Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charge now, Alarm triggered, Tyre warning, Service required, 12V battery, Brake fluid, Washer fluid, Light status, Battery thermal event, doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
+| Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery, Brake fluid, Washer fluid, Light status, Battery thermal event, doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
 | Device tracker | Location |
 | Update | Software update (install now; `schedule_ota` and `cancel_ota` services) |
 | Lock | Lock, Boot lock |
