@@ -172,6 +172,9 @@
       "engine_remote_start": {
         "name": "Engine remote start"
       },
+      "engine_remote_stop": {
+        "name": "Engine remote stop"
+      },
       "flash": {
         "name": "Flash lights"
       },
@@ -233,6 +236,9 @@
       },
       "climate_temperature": {
         "name": "Climate target temperature"
+      },
+      "engine_remote_start_runtime": {
+        "name": "Engine remote start run time"
       },
       "target_soc": {
         "name": "Target SoC"
@@ -418,6 +424,37 @@
       },
       "engine_hours_to_service": {
         "name": "Engine hours to service"
+      },
+      "engine_remote_start_error": {
+        "name": "Engine remote start refused",
+        "state": {
+          "none": "None",
+          "exceeded_max_attempt": "Too many attempts",
+          "car_unlocked": "Car unlocked",
+          "key_in_car": "Key in car",
+          "door_open": "Door open",
+          "hood_open": "Bonnet open",
+          "incorrect_gear": "Not in Park",
+          "person_in_car": "Someone in the car",
+          "pedal_pressed": "Pedal pressed",
+          "low_fuel": "Low fuel",
+          "low_battery": "Low battery",
+          "low_battery_and_fuel": "Low battery and fuel",
+          "charger_plugged": "Charging cable connected",
+          "engine_coolant_fault": "Engine coolant fault",
+          "battery_coolant_fault": "Battery coolant fault",
+          "service_required": "Service required",
+          "other": "Other"
+        }
+      },
+      "engine_remote_start_status": {
+        "name": "Engine remote start",
+        "state": {
+          "off": "Off",
+          "starting": "Starting",
+          "running": "Running",
+          "stopping": "Stopping"
+        }
       },
       "exterior_temperature": {
         "name": "Outside temperature"

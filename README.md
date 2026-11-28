@@ -60,6 +60,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Engine coolant low | ✅ | ✅ |
 | Oil level (combustion cars) | ◐ | ➖ |
 | Climate active, status and time remaining | ✅ | ✅ |
+| Engine remote start status, why a start was refused | 🧪 ◐ | ➖ |
 | Cabin PM2.5 | ✅ | ✅ |
 | Air purification last cycle¹⁰ | ✅ | ✅ |
 | Software version | ✅ | ✅ |
@@ -90,7 +91,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Start and stop climate | ✅ | ✅ |
 | Climate target temperature | ◐ | ◐ |
 | Seat and steering wheel heating | 🧪 ◐ | ◐ |
-| Engine remote start¹² | ✅ | ➖ |
+| Engine remote start and stop, run time¹² | 🧪 ◐ | ➖ |
 | Air purification | ✅ | ✅ |
 | Target SoC, charging amp limit | ✅ | ✅ |
 | Target SoC mode (daily, long trip, custom) | 🧪 ◐ | ◐ |
@@ -101,7 +102,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Manage saved charge locations (services) | ➖ | ✅ |
 
 11. Cars with an opening sunroof. All Polestars have a fixed glass roof.
-12. On an electric car it starts the cabin climate.
+12. Petrol, diesel and plug-in hybrid cars that report it. Hidden on electric cars.
 
 ### Behaviour
 
@@ -127,15 +128,15 @@ Every command shows an error in Home Assistant when Volvo refuses it or does not
 
 | Platform | Examples |
 | --- | --- |
-| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type and time remaining, odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Last charging error, Air purification last cycle |
+| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type and time remaining, engine remote start status and refusal reason (cars with an engine), odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Last charging error, Air purification last cycle |
 | Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery, Brake fluid, Washer fluid, Light status, Battery thermal event, At charge location (once a charge location is saved in the app), doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
 | Device tracker | Location |
 | Update | Software update (install now; `schedule_ota` and `cancel_ota` services) |
 | Lock | Lock, Boot lock |
 | Switch | Climate, Charging, Charging schedule, Air purification |
-| Number | Target SoC, Charging amp limit, Climate target temperature |
+| Number | Target SoC, Charging amp limit, Climate target temperature, Engine remote start run time |
 | Select | Seat and steering wheel heating, Target SoC mode (cars with presets, not the XC40) |
-| Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Open and Close windows, Open and Close sunroof, Open and Close boot, Engine remote start, Refresh |
+| Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Open and Close windows, Open and Close sunroof, Open and Close boot, Engine remote start and stop, Refresh |
 | Time | Charging schedule start and end |
 | Calendar | Parking climate timer slots, up to three (in the Configuration category and off by default) |
 

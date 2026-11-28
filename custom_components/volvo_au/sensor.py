@@ -36,7 +36,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import chronos
+from . import chronos, engine_start
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
@@ -197,6 +197,7 @@ class VolvoSensorDescription(SensorEntityDescription):
     # Attributes from the polled data and the car record: (data, car_info) -> attributes.
     attrs_fn: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None
     requires_combustion_engine: bool = False
+    requires_engine_remote_start: bool = False
     requires_capability: str | None = None
     requires_data: str | None = None
 
@@ -357,6 +358,28 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         native_unit_of_measurement="kWh/100km",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda s: _path(s, "battery", "battery", "averageEnergyConsumptionKwhPer100Km"),
+    ),
+    # Engine remote start (cars with an engine that report supportsEngineRemoteStart)
+    VolvoSensorDescription(
+        key="engine_remote_start_status",
+        translation_key="engine_remote_start_status",
+        icon="mdi:engine",
+        requires_combustion_engine=True,
+        requires_engine_remote_start=True,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(engine_start.STATUS_OPTIONS),
+        value_fn=engine_start.status,
+        attrs_fn=lambda s, car: engine_start.attributes(s),
+    ),
+    VolvoSensorDescription(
+        key="engine_remote_start_error",
+        translation_key="engine_remote_start_error",
+        icon="mdi:engine-off-outline",
+        requires_combustion_engine=True,
+        requires_engine_remote_start=True,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(engine_start.ERROR_OPTIONS),
+        value_fn=engine_start.error,
     ),
     # Fuel (petrol, diesel and plug-in hybrid cars; never created on an electric car)
     VolvoSensorDescription(
@@ -632,6 +655,7 @@ class VolvoSensor(VolvoEntity, SensorEntity):
         super().__init__(coordinator)
         self.entity_description = description
         self.requires_combustion_engine = description.requires_combustion_engine
+        self.requires_engine_remote_start = description.requires_engine_remote_start
         self.requires_capability = description.requires_capability
         self.requires_data = description.requires_data
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_{description.key}"

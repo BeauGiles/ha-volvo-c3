@@ -19,6 +19,7 @@ SLOW_TTLS: dict[str, float] = {
     "amp_limit": 120.0,
     "global_charge_timer": 120.0,
     "climate_timers": 120.0,
+    "engine_remote_start": 120.0,
     # Saved in the app, rarely changed; "at a location" is asked every poll once there is one.
     "charge_locations": 900.0,
     "data_sharing": 3600.0,
