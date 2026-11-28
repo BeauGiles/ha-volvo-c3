@@ -289,8 +289,12 @@ def test_sections_without_data(volvo):
         "amp_limit": {"ampLimit": {"ampLimit": 32}},
         "target_soc": {"targetSoc": {"batteryChargeTargetLevel": 90}},
         "parking_climatization": {"parkingClimatization": {"runningStatus": "RUNNING_STATUS_OFF"}},
+        "charge_locations": {"chargeLocations": [{"locationId": "home"}], "pendingChargeLocations": []},
     }
     assert volvo.powertrain.sections_without_data(full) == frozenset()
+    # The XC40 with no saved charge location (29 Nov 2026): the reader keeps only the empty lists.
+    no_locations = {**full, "charge_locations": {"chargeLocations": [], "pendingChargeLocations": []}}
+    assert volvo.powertrain.sections_without_data(no_locations) == {"charge_locations"}
     empty = {**full, "pre_cleaning": {}, "target_soc": {"targetSoc": {}}, "amp_limit": None}
     assert volvo.powertrain.sections_without_data(empty) == {"pre_cleaning", "target_soc", "amp_limit"}
 
@@ -752,3 +756,171 @@ def test_fuel_is_only_read_on_cars_with_an_engine():
     assert "/services.vehiclestates.fuel.FuelService/GetFuel" in get_fuel
     assert '"fuel": self.get_fuel,' in api
     assert "client.has_fuel = has_combustion_engine(car_info) is not False" in (root / "coordinator.py").read_text()
+
+
+
+# ---- parking climate timers, Target SoC mode, charge locations ----------------------------------------------------
+
+# The XC40's GetTimers reply, 29 Nov 2026 (ids shortened).
+XC40_TIMERS = {
+    "parkingClimateTimers": [
+        {"timerId": "c04b", "index": 1, "readyAt": {"hour": 13, "minute": 0, "timeZone": {"offsetMinutes": 660}},
+         "activated": False, "repeat": False, "weekdays": ["SATURDAY"]},
+        {"timerId": "4566", "index": 0, "readyAt": {"hour": 8, "minute": 40, "timeZone": {"offsetMinutes": 660}},
+         "activated": False, "repeat": False, "weekdays": ["SATURDAY"]},
+    ],
+    "pendingParkingClimateTimers": [],
+    "pendingDeleteParkingClimateTimers": [],
+}
+
+
+def test_climate_timers_are_read_by_slot_with_pending_changes(volvo):
+    ct = volvo.climate_timers
+    assert [t["timer_id"] for t in ct.timers(XC40_TIMERS)] == ["4566", "c04b"]
+    slot0 = ct.timer_in_slot(XC40_TIMERS, 0)
+    assert ct.attributes(slot0) == {"timer_id": "4566", "index": 0, "ready_at": "08:40", "activated": False,
+                                    "repeat": False, "weekdays": ["saturday"]}
+    changed = {**XC40_TIMERS, "pendingParkingClimateTimers": [{**XC40_TIMERS["parkingClimateTimers"][1],
+                                                                "readyAt": {"hour": 7, "minute": 5}}],
+               "pendingDeleteParkingClimateTimers": [{"timerId": "c04b"}]}
+    assert [(t["timer_id"], t["hour"], t["minute"]) for t in ct.timers(changed)] == [("4566", 7, 5)]
+    assert ct.timer_in_slot(changed, 1) is None
+    assert ct.timers(None) == []
+
+
+def test_climate_timer_slots_follow_the_car(volvo):
+    ct = volvo.climate_timers
+    assert ct.max_timers({"parkingClimatizationMaxNumberOfTimers": 8, "supportsParkingClimatizationWeekdayTimers": True}) == 8
+    assert ct.slot_count({"parkingClimatizationMaxNumberOfTimers": 8}) == 3
+    assert ct.slot_count({"parkingClimatizationMaxNumberOfTimers": 1}) == 1
+    assert ct.slot_count({"supportsParkingClimatizationWeekdayTimers": False, "parkingClimatizationMaxNumberOfTimers": 8}) == 0
+    assert ct.slot_count(None) == 3
+    assert ct.slot_label(0, 1, "Climate timer") == "Climate timer"
+    assert ct.slot_label(1, 8, "Climate timer") == "Climate timer 2"
+
+
+def test_climate_timer_events_and_recurrence(volvo):
+    from datetime import datetime, timedelta, timezone
+
+    ct = volvo.climate_timers
+    tz = timezone(timedelta(hours=11))
+    weekly = {"timer_id": "a", "index": 0, "hour": 6, "minute": 30, "activated": True, "repeat": True,
+              "weekdays": [1, 3]}
+    start = datetime(2026, 11, 30, 0, 0, tzinfo=tz)  # a Monday
+    got = ct.occurrences(weekly, start, start + timedelta(days=7), tz)
+    assert [d.strftime("%a %H:%M") for d in got] == ["Mon 06:30", "Wed 06:30"]
+    assert ct.rrule(weekly) == "FREQ=WEEKLY;BYDAY=MO,WE"
+    assert ct.rrule({**weekly, "weekdays": list(range(1, 8))}) == "FREQ=DAILY"
+    once = {**weekly, "repeat": False, "weekdays": [6]}
+    assert [d.strftime("%a") for d in ct.occurrences(once, start, start + timedelta(days=14), tz)] == ["Sat"]
+    assert ct.rrule(once) is None
+    assert ct.occurrences({**weekly, "activated": False}, start, start + timedelta(days=7), tz) == []
+
+    event_start = datetime(2026, 12, 2, 7, 15, tzinfo=tz)  # a Wednesday
+    assert ct.from_event(event_start, None) == (7, 15, False, [3])
+    assert ct.from_event(event_start, "FREQ=DAILY") == (7, 15, True, [1, 2, 3, 4, 5, 6, 7])
+    assert ct.from_event(event_start, "FREQ=WEEKLY;BYDAY=MO,FR") == (7, 15, True, [1, 5])
+    with pytest.raises(ct.TimerError):
+        ct.from_event(event_start, "FREQ=WEEKLY;INTERVAL=2")
+    with pytest.raises(ct.TimerError):
+        ct.from_event(event_start.date(), None)
+
+
+def _client_methods(names, local_now):
+    """A stand-in client built from volvo_api's own method source (it needs network libraries the tests skip)."""
+    import inspect
+    import textwrap
+    import uuid
+    from pathlib import Path
+
+    source = (Path(__file__).parent.parent / "custom_components/volvo_au/volvo_api.py").read_text()
+    lines = source.splitlines()
+    body = ""
+    for name in names:
+        first = next(i for i, line in enumerate(lines)
+                     if line.startswith((f"    def {name}(", f"    async def {name}(")))
+        last = first + 1
+        if lines[first - 1].strip().startswith("@"):
+            first -= 1
+        while last < len(lines) and not (
+            lines[last].startswith(("    def ", "    async def ", "    @")) or lines[last].startswith("    # -----")
+        ):
+            last += 1
+        body += "\n".join(lines[first:last]) + "\n"
+    namespace = {"uuid": uuid, "Any": object, "struct": __import__("struct")}
+    exec("class Client:\n" + body, namespace)
+    client = namespace["Client"]()
+    client.vin = "YV1TEST0000000000"
+    client.local_now = local_now
+    return client
+
+
+def test_chronos_requests_send_the_real_time_zone():
+    from datetime import datetime, timedelta, timezone
+
+    names = ["_pb_len_delim", "_pb_varint", "_grpc_frame", "_tz_offset_minutes", "_tz_pb", "_chronos_request_pb"]
+    summer = _client_methods(names, lambda: datetime(2026, 12, 1, tzinfo=timezone(timedelta(minutes=660))))
+    assert summer._tz_pb() == b"\x08\x94\x05"  # 660
+    winter = _client_methods(names, lambda: datetime(2026, 6, 1, tzinfo=timezone(timedelta(minutes=600))))
+    assert winter._tz_pb() == b"\x08\xd8\x04"  # 600
+    west = _client_methods(names, lambda: datetime(2026, 6, 1, tzinfo=timezone(timedelta(minutes=-300))))
+    assert west._tz_pb() == b"\x08" + bytes.fromhex("d4fdffffffffffffff01")  # int32 -300
+    request = summer._chronos_request_pb()
+    assert b"YV1TEST0000000000" in request and b"mapp" in request and request.endswith(b"\x22\x03\x08\x94\x05")
+
+
+def test_set_climate_timer_sends_the_timer_message():
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+
+    names = ["_pb_len_delim", "_pb_varint", "_grpc_frame", "_tz_offset_minutes", "_tz_pb", "_chronos_request_pb",
+             "set_climate_timer", "delete_climate_timer"]
+    client = _client_methods(names, lambda: datetime(2026, 12, 1, tzinfo=timezone(timedelta(minutes=660))))
+    sent = []
+
+    async def post(path, body):
+        sent.append((path, body))
+        return {"ok": True}
+
+    client._grpc_post = post
+    client._tiers = SimpleNamespace(invalidate=lambda *names: None)
+    asyncio.run(client.set_climate_timer(timer_id="4566", index=0, hour=6, minute=30, activated=True, repeat=True,
+                                         weekdays=[1, 3]))
+    path, body = sent[-1]
+    assert path == "/chronos.services.v1.ParkingClimateTimerService/SetTimers"
+    timer = b"\x0a\x044566" + b"\x1a\x04\x08\x06\x10\x1e" + b"\x20\x01" + b"\x28\x01" + b"\x32\x02\x01\x03"
+    assert body.endswith(b"\x12" + bytes([len(timer)]) + timer)
+    asyncio.run(client.set_climate_timer(timer_id="", index=2, hour=0, minute=0, activated=True, repeat=False,
+                                         weekdays=[6]))
+    new = b"\x10\x02" + b"\x1a\x00" + b"\x20\x01" + b"\x32\x01\x06"  # no id: a new timer; midnight is empty
+    assert sent[-1][1].endswith(b"\x12" + bytes([len(new)]) + new)
+    asyncio.run(client.delete_climate_timer("c04b"))
+    assert sent[-1][0].endswith("/DeleteTimer") and sent[-1][1].endswith(b"\x12\x04c04b")
+
+
+def test_target_soc_mode_reads_the_car_and_needs_presets(volvo):
+    sel = volvo.select
+    assert sel.target_soc_mode({"target_soc": {"targetSoc": {"chargeTargetLevelSettingType": "CUSTOM"}}}) == "custom"
+    assert sel.target_soc_mode({"target_soc": {"targetSoc": {"chargeTargetLevelSettingType": "DAILY"}}}) == "daily"
+    assert sel.target_soc_mode({"target_soc": {"targetSoc": {"chargeTargetLevelSettingType": 2}}}) == "long_trip"
+    assert sel.target_soc_mode({}) is None
+    assert sel.TARGET_SOC_MODES == {"daily": 1, "long_trip": 2, "custom": 3}
+    from pathlib import Path
+    source = (Path(__file__).parent.parent / "custom_components/volvo_au/select.py").read_text()
+    assert 'capability(car, "supportsTargetChargeLevelPresets") is True' in source  # XC40 and P2 leave it out
+
+
+def test_at_charge_location(volvo):
+    chronos = volvo.chronos
+    locations = {"chargeLocations": [{"locationId": "home", "locationAlias": "Home"}], "pendingChargeLocations": []}
+    there = {"status": "SUCCESS", "locationId": "home", "arrivedAtTimestamp": "1795906087000"}
+    assert chronos.at_charge_location(there) is True
+    assert chronos.at_charge_location({"status": "SUCCESS", "locationId": "", "arrivedAtTimestamp": "0"}) is False
+    assert chronos.at_charge_location(None) is None
+    assert chronos.at_charge_location({"_error": "TimeoutError"}) is None
+    attrs = chronos.at_charge_location_attributes(there, locations)
+    assert attrs == {"saved_locations": 1, "location_id": "home", "location": "Home",
+                     "arrived_at": "2026-11-28T22:48:07+00:00"}
+    assert chronos.at_charge_location_attributes({"locationId": ""}, locations) == {"saved_locations": 1}
+    desc = next(d for d in volvo.binary_sensor.DESCRIPTIONS if d.key == "at_charge_location")
+    assert desc.requires_data == "charge_locations"

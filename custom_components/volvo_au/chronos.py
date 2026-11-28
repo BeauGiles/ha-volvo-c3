@@ -280,3 +280,37 @@ def data_sharing_from_reply(reply: bytes | None) -> dict[str, bool] | None:
     except ValueError:
         return None
     return {"enabled": values.get(1, False), "car_in_sync": values.get(2, False), "read_only": values.get(3, False)}
+
+
+# ----- saved charge locations (ChargeLocationService) -----
+
+
+def at_charge_location(reply: dict[str, Any] | None) -> bool | None:
+    """True at a saved charge location, False at none, None when not known (no reply yet, or a failed one)."""
+    if not isinstance(reply, dict) or "_error" in reply or not reply:
+        return None
+    return bool(reply.get("locationId"))
+
+
+def at_charge_location_attributes(reply: dict[str, Any] | None, locations: dict[str, Any] | None) -> dict[str, Any]:
+    """The location's id and name, when it arrived, and how many locations are saved."""
+    saved = [
+        loc for key in ("chargeLocations", "pendingChargeLocations") for loc in ((locations or {}).get(key) or [])
+        if isinstance(loc, dict)
+    ]
+    attrs: dict[str, Any] = {"saved_locations": len(saved)}
+    location_id = (reply or {}).get("locationId") if isinstance(reply, dict) else None
+    if location_id:
+        attrs["location_id"] = location_id
+        match = next((loc for loc in saved if loc.get("locationId") == location_id), None)
+        if match and match.get("locationAlias"):
+            attrs["location"] = match["locationAlias"]
+        try:
+            arrived = int((reply or {}).get("arrivedAtTimestamp") or 0)
+        except (TypeError, ValueError):
+            arrived = 0
+        if arrived > 0:
+            # Milliseconds like the other chronos times; read as seconds if it is too small to be milliseconds.
+            seconds = arrived / 1000 if arrived > 100_000_000_000 else arrived
+            attrs["arrived_at"] = datetime.fromtimestamp(seconds, tz=UTC).isoformat()
+    return attrs

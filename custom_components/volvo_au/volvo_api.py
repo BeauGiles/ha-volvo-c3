@@ -383,7 +383,8 @@ CHARGE_NOW_REASONS: dict[int, str] = {
     3: "the charging service had an internal error",
     4: "the charging service could not find the car",
 }
-# The chronos "set" verbs (SetAmpLimit, SetTargetSoc) answer {1 = id, 2 = vin, 3 = delivery status}, where the
+# The chronos "set" verbs (SetAmpLimit, SetTargetSoc, and the climate timers' SetTimers and DeleteTimer) answer
+# {1 = id, 2 = vin, 3 = delivery status, 4 = message}, where the
 # status is the SENT 1 / DELIVERED 2 / SUCCESS 3 / SYNCED 4 / REPLACED 8 lifecycle. These mean it failed.
 CHRONOS_SET_REASONS: dict[int, str] = {
     5: "the car is offline",
@@ -393,7 +394,13 @@ CHRONOS_SET_REASONS: dict[int, str] = {
 
 
 def _is_chronos_command(path: str) -> bool:
-    return ".ChargeNowService/" in path or ".AmpLimitService/Set" in path or ".TargetSocService/Set" in path
+    return (
+        ".ChargeNowService/" in path
+        or ".AmpLimitService/Set" in path
+        or ".TargetSocService/Set" in path
+        or ".ParkingClimateTimerService/SetTimers" in path
+        or ".ParkingClimateTimerService/DeleteTimer" in path
+    )
 
 
 def chronos_refusal(path: str, frames: list[bytes]) -> str | None:
@@ -520,6 +527,7 @@ class VolvoClient:
         self._tiers = SlowTiers()
         self.supports_journal = True  # the coordinator turns this off for cars without a driving journal
         self.has_fuel = True  # the coordinator turns this off for electric cars (no fuel data to read)
+        self.supports_climate_timers = True  # the coordinator turns this off for cars without weekday timers
         self._last_trip: dict[str, Any] | None = None
         self._last_trip_at = 0.0
         self._trip_expect_until = 0.0
@@ -731,7 +739,7 @@ class VolvoClient:
     async def _chronos_set_int_grpc(
         self, path: str, value: int, *, timeout: float = 30.0
     ) -> dict[str, Any]:
-        """Chronos service "set" verb: {request: {id, vin, source: "mapp", meta: {1=600}}, value: <int>}.
+        """Chronos service "set" verb: {request: {id, vin, source: "mapp", time_zone: {1=offset}}, value: <int>}.
 
         Outer field 1 = Request msg, field 2 = the new value (varint).
         """
@@ -759,8 +767,8 @@ class VolvoClient:
                     return bytes(out)
 
         request_id = str(uuid.uuid4()).lower()
-        # Request submessage: id(1) + vin(2) + source(3)="mapp" + meta(4)={1=600 varint}
-        meta = self._pb_len_delim(4, b"\x08" + _varint_fn(600))
+        # Request submessage (ChronosRequest): id(1) + vin(2) + source(3)="mapp" + time_zone(4)={1=offset minutes}
+        meta = self._pb_len_delim(4, self._tz_pb())
         req = (
             self._pb_len_delim(1, request_id.encode("ascii"))
             + self._pb_len_delim(2, self.vin.encode("ascii"))
@@ -797,7 +805,7 @@ class VolvoClient:
                     return bytes(out)
 
         request_id = str(uuid.uuid4()).lower()
-        meta = self._pb_len_delim(4, b"\x08" + _varint(600))
+        meta = self._pb_len_delim(4, self._tz_pb())
         req = (
             self._pb_len_delim(1, request_id.encode("ascii"))
             + self._pb_len_delim(2, self.vin.encode("ascii"))
@@ -899,6 +907,38 @@ class VolvoClient:
         }
 
     # -------- request body templates --------
+
+    def _tz_offset_minutes(self) -> int:
+        """The car owner's UTC offset now, in minutes (660 in Sydney summer), from Home Assistant's time zone.
+
+        ChronosRequest field 4 is ``time_zone {offset_minutes}``; the server stores it with every time it is sent
+        (the XC40's charge timer and climate timers come back with 660). This used to be fixed at 600, which put
+        times an hour out during daylight saving.
+        """
+        offset = self.local_now().utcoffset()
+        return int(offset.total_seconds() // 60) if offset is not None else 0
+
+    def _tz_pb(self) -> bytes:
+        """TimeZone message: field 1 = offset minutes (int32; a negative value is a 10-byte varint)."""
+        value = self._tz_offset_minutes() & 0xFFFFFFFFFFFFFFFF
+        out = bytearray(b"\x08")
+        while True:
+            b = value & 0x7F
+            value >>= 7
+            if value:
+                out.append(b | 0x80)
+            else:
+                out.append(b)
+                return bytes(out)
+
+    def _chronos_request_pb(self) -> bytes:
+        """ChronosRequest as raw protobuf: id, vin, source "mapp", time zone."""
+        return (
+            self._pb_len_delim(1, str(uuid.uuid4()).lower().encode("ascii"))
+            + self._pb_len_delim(2, self.vin.encode("ascii"))
+            + self._pb_len_delim(3, b"mapp")
+            + self._pb_len_delim(4, self._tz_pb())
+        )
 
     def _vid_body(self) -> dict[str, str]:
         return {"vin": self.vin, "id": str(uuid.uuid4())}
@@ -1377,10 +1417,11 @@ class VolvoClient:
         finally:
             self._tiers.invalidate("amp_limit")
 
-    async def set_target_soc(self, level: int) -> dict[str, Any]:
+    async def set_target_soc(self, level: int, setting_type: int = 3) -> dict[str, Any]:
         """Set the charge target state-of-charge (1-100%).
 
-        Always writes with settingType=CUSTOM. The car only honours a manually
+        Writes settingType=CUSTOM (3) unless told otherwise; the Target SoC mode select sends DAILY (1) or
+        LONG_TRIP (2) on cars with presets. The car only honours a manually
         entered target level while the setting type is CUSTOM (DAILY/LONG_TRIP
         targets come from the car's own schedule); see the field-2/field-3
         layout documented in unofficial-polestar-api's target_soc.py
@@ -1390,7 +1431,7 @@ class VolvoClient:
             raise ValueError(f"target SoC out of range: {level}")
         try:
             return await self._chronos_set_target_soc_grpc(
-                "/chronos.services.v1.TargetSocService/SetTargetSoc", level
+                "/chronos.services.v1.TargetSocService/SetTargetSoc", level, setting_type=setting_type
             )
         finally:
             self._tiers.invalidate("target_soc")
@@ -1426,7 +1467,7 @@ class VolvoClient:
             return out
 
         request_id = str(uuid.uuid4()).lower()
-        meta = self._pb_len_delim(4, b"\x08" + _varint(600))
+        meta = self._pb_len_delim(4, self._tz_pb())
         req = (
             self._pb_len_delim(1, request_id.encode("ascii"))
             + self._pb_len_delim(2, self.vin.encode("ascii"))
@@ -1451,6 +1492,84 @@ class VolvoClient:
             "/chronos.services.v2.GlobalChargeTimerService/GetGlobalChargeTimerStream",
             self._chronos_body(),
         )
+
+    # ----- saved charge locations (chronos ChargeLocationService) -----
+
+    async def get_charge_locations(self) -> dict[str, Any]:
+        """Saved charge locations, only the lists (an empty reply still has id and vin, which would count as data)."""
+        reply = await self._ndjson_first_frame(
+            "/chronos.services.v1.ChargeLocationService/GetChargeLocations", self._chronos_body()
+        )
+        return {
+            key: reply.get(key) or []
+            for key in ("chargeLocations", "pendingChargeLocations", "pendingDeleteChargeLocations")
+        }
+
+    async def get_at_charge_location(self) -> dict[str, Any] | None:
+        """Which saved location the car is at: {status, locationId ("" when at none), arrivedAtTimestamp}.
+
+        Only asked once the car has a saved location (from the cached list, so the first poll after a restart
+        skips it). The XC40 answers SUCCESS with an empty locationId while it has none.
+        """
+        locations = self._tiers.cached("charge_locations")[1] or {}
+        if not (locations.get("chargeLocations") or locations.get("pendingChargeLocations")):
+            return None
+        return await self._ndjson_first_frame(
+            "/chronos.services.v1.ChargeLocationService/isAtALocation", self._chronos_body()
+        )
+
+    # ----- parking climate timers (chronos ParkingClimateTimerService) -----
+
+    async def get_climate_timers(self) -> dict[str, Any] | None:
+        """Timers as the gateway sends them: parkingClimateTimers, pendingParkingClimateTimers, pendingDelete...
+
+        Not called on a car whose record says it has no weekday timers (the coordinator clears supports_climate_timers).
+        """
+        if not self.supports_climate_timers:
+            return None
+        return await self._ndjson_first_frame(
+            "/chronos.services.v1.ParkingClimateTimerService/GetTimers", self._chronos_body()
+        )
+
+    async def set_climate_timer(
+        self, *, timer_id: str, index: int, hour: int, minute: int, activated: bool, repeat: bool,
+        weekdays: list[int],
+    ) -> dict[str, Any]:
+        """Create (empty ``timer_id``) or update one timer: SetTimers {1 request, 2 ParkingClimateTimer}.
+
+        ParkingClimateTimer: 1 timer_id, 2 index, 3 ready_at {1 hour, 2 minute}, 4 activated, 5 repeat,
+        6 weekdays (packed, MONDAY 1 .. SUNDAY 7). Same message as the Polestar integration sends.
+        """
+        def _v(field: int, value: int) -> bytes:
+            return self._pb_varint(field, value) if value else b""
+
+        ready_at = _v(1, hour) + _v(2, minute)
+        timer = (
+            (self._pb_len_delim(1, timer_id.encode("ascii")) if timer_id else b"")
+            + _v(2, index)
+            + self._pb_len_delim(3, ready_at)
+            + _v(4, 1 if activated else 0)
+            + _v(5, 1 if repeat else 0)
+        )
+        if weekdays:
+            timer += self._pb_len_delim(6, bytes(weekdays))  # packed varints; 1..7 are one byte each
+        outer = self._pb_len_delim(1, self._chronos_request_pb()) + self._pb_len_delim(2, timer)
+        try:
+            return await self._grpc_post(
+                "/chronos.services.v1.ParkingClimateTimerService/SetTimers", self._grpc_frame(outer)
+            )
+        finally:
+            self._tiers.invalidate("climate_timers")
+
+    async def delete_climate_timer(self, timer_id: str) -> dict[str, Any]:
+        """DeleteTimer {1 request, 2 timer_id}."""
+        outer = self._pb_len_delim(1, self._chronos_request_pb()) + self._pb_len_delim(2, timer_id.encode("ascii"))
+        try:
+            return await self._grpc_post(
+                "/chronos.services.v1.ParkingClimateTimerService/DeleteTimer", self._grpc_frame(outer)
+            )
+        finally:
+            self._tiers.invalidate("climate_timers")
 
     # ----- driving journal (trips) -----
 
@@ -1527,6 +1646,9 @@ class VolvoClient:
             "target_soc": self.get_target_soc,
             "amp_limit": self.get_amp_limit,
             "global_charge_timer": self.get_global_charge_timer,
+            "climate_timers": self.get_climate_timers,
+            "charge_locations": self.get_charge_locations,
+            "at_charge_location": self.get_at_charge_location,
             "charge_now": self.get_charge_now_state,
             "data_sharing": self.get_data_sharing,
             "software_installed": self.get_software_installed,

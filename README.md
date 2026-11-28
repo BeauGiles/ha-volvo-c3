@@ -39,7 +39,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Charge port², plugged in | ✅ | ✅ |
 | Charging schedule overridden³ | ✅ | ✅ |
 | Last charging error⁴ | ✅ | ✅ |
-| Saved charge locations, "at charge location" | ➖ | ✅ |
+| Saved charge locations, "at charge location" | 🧪 ◐ | ✅ |
 | Location, with address | ✅ | ✅ |
 | Parked location | ➖ | ✅ |
 | Altitude, heading, speed⁵ | ➖ | ◐ |
@@ -93,9 +93,10 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Engine remote start¹² | ✅ | ➖ |
 | Air purification | ✅ | ✅ |
 | Target SoC, charging amp limit | ✅ | ✅ |
+| Target SoC mode (daily, long trip, custom) | 🧪 ◐ | ◐ |
 | Charging schedule: switch, start and end times | ✅ | ✅ |
 | Start and stop charging | ✅ | ✅ |
-| Parking climate timers (calendars) | ➖ | ✅ |
+| Parking climate timers (calendars) | 🧪 | ✅ |
 | Software update: schedule, install, cancel | 🧪 | ✅ |
 | Manage saved charge locations (services) | ➖ | ✅ |
 
@@ -127,15 +128,16 @@ Every command shows an error in Home Assistant when Volvo refuses it or does not
 | Platform | Examples |
 | --- | --- |
 | Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type and time remaining, odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Last charging error, Air purification last cycle |
-| Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery, Brake fluid, Washer fluid, Light status, Battery thermal event, doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
+| Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery, Brake fluid, Washer fluid, Light status, Battery thermal event, At charge location (once a charge location is saved in the app), doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
 | Device tracker | Location |
 | Update | Software update (install now; `schedule_ota` and `cancel_ota` services) |
 | Lock | Lock, Boot lock |
 | Switch | Climate, Charging, Charging schedule, Air purification |
 | Number | Target SoC, Charging amp limit, Climate target temperature |
-| Select | Seat and steering wheel heating |
+| Select | Seat and steering wheel heating, Target SoC mode (cars with presets, not the XC40) |
 | Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Open and Close windows, Open and Close sunroof, Open and Close boot, Engine remote start, Refresh |
 | Time | Charging schedule start and end |
+| Calendar | Parking climate timer slots, up to three (in the Configuration category and off by default) |
 
 Entity IDs come from the device name when the car is first added: the model and the last 6 characters of the VIN, for example `sensor.xc40_123456_state_of_charge`. They never depend on the registration plate, which is shown on the Vehicle info sensor. Which entities appear depends on what the car supports. The **Online** sensor says whether the car can receive commands now, and **Connection** reads "Online", "In use" while the car is being driven (as the Volvo app shows), or a short "Offline: reason", with the full explanation and the time the car went offline as attributes.
 
@@ -272,7 +274,7 @@ Download diagnostics from **Settings → Devices & Services → Volvo C3 → ⋮
 
 ## For developers
 
-The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_api.py`. It talks to the same backend the Volvo Cars iOS app uses. Run `uv run --with pytest --with voluptuous pytest -q` for the tests. A design for sharing the backend code with Polestar C3 is in [docs/design-shared-c3-library.md](docs/design-shared-c3-library.md).
+The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_api.py`. It talks to the same backend the Volvo Cars iOS app uses. Run `uv run --with pytest --with voluptuous --with python-dateutil pytest -q` for the tests. A design for sharing the backend code with Polestar C3 is in [docs/design-shared-c3-library.md](docs/design-shared-c3-library.md).
 
 ## Credits
 
