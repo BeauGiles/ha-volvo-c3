@@ -140,17 +140,28 @@ Entity IDs come from the device name when the car is first added: the model and 
 
 ## Install
 
-### Via HACS (recommended)
-
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BeauGiles&repository=ha-volvo-c3&category=integration)
 
-Click the badge above to add this repo to HACS in one click, then download **Volvo C3** and restart Home Assistant.
+### Home Assistant 2026.11 or newer (Marketplace)
 
-Manual steps if the badge doesn't work:
+From 2026.11, HACS is built into Home Assistant as the **Marketplace**. The badge above opens this repository in the Marketplace: select **Install**, and setup starts straight away.
+
+Without the badge:
+
+1. Go to **Settings → Marketplace**. (Administrators only, and GitHub must be connected to add a repository.)
+2. In the upper-right corner, select **Add from link**.
+3. Under **GitHub link**, enter `BeauGiles/ha-volvo-c3` and select **Add**. If you're asked for a **Type**, choose **Integration**.
+4. Open **Volvo C3** and select **Install**. Setup starts without a restart. If it doesn't, go to **Settings → Devices & Services → Add Integration → Volvo C3**.
+
+If Home Assistant needs a restart, it says so under **Settings → System → Repairs**.
+
+### Home Assistant 2026.10 or older (HACS)
+
+Requires [HACS](https://hacs.xyz/). The badge above adds this repository to HACS.
 
 1. In HACS, open **⋮ → Custom repositories**.
 2. Add `https://github.com/BeauGiles/ha-volvo-c3` with category **Integration**.
-3. Find **Volvo C3** in HACS and click **Download**.
+3. Find **Volvo C3** in HACS and select **Download**.
 4. Restart Home Assistant.
 5. Go to **Settings → Devices & Services → Add Integration → Volvo C3**.
 
