@@ -33,7 +33,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | --- | :---: | :---: |
 | State of charge, range | ✅ | ✅ |
 | Charging status, power, current, voltage, charger connection | ✅ | ✅ |
-| Charging type, charger power status | 🧪 | ✅ |
+| Charging type, charger power status | ✅ | ✅ |
 | Time to full charge | ✅ | ✅ |
 | Time to target charge and to minimum SoC | 🧪 | ✅ |
 | Charge port (hidden on Polestar 2, XC40 and C40, where it always reads closed), plugged in | ✅ | ✅ |
