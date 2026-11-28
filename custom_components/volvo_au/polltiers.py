@@ -72,7 +72,7 @@ def is_active(snap: dict[str, Any]) -> bool:
             return True
 
         ext = (snap.get("exterior") or {}).get("exterior") or {}
-        for k, v in ext.items():
+        for v in ext.values():
             if not isinstance(v, str):
                 continue
             # Door/hood/tailgate/window/lock status enums end with _OPEN / _UNLOCKED

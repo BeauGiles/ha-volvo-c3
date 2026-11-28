@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.4 (29 November)
+
 ### Added
 
 - Fuel sensors for petrol and plug-in hybrid cars: Fuel amount, Fuel range, Average fuel consumption (trip) and (auto), and Fuel level % when the car reports its tank size. They are never created, or read, on an electric car. The fuel endpoint was found and tested on an XC90 T8 by the reporter of seiken27/ha-volvo-au#9. Experimental here until a hybrid owner confirms.
@@ -16,6 +18,10 @@ Dates are 2026.
 
 - The Charging switch showed off while the car was charging. It now reads the car's newer charging status value correctly.
 - The climate switch's `action` attribute now shows cooling or heating. The car sends it in the `ventilation` field, which wasn't being read.
+
+### Changed
+
+- Removed `custom_components/volvo_au/en.json`, an old copy of the translations that Home Assistant never read (it reads `translations/en.json`), and a few unused imports.
 
 ## 0.5.3 (28 November)
 
