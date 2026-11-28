@@ -282,6 +282,15 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
         value_fn=lambda s: _open(s, "tankLid"),
     ),
     VolvoBinaryDescription(
+        key="at_charge_location",
+        translation_key="at_charge_location",
+        icon="mdi:map-marker-radius",
+        # Created only once the car has a saved charge location (set up in the Volvo app); the XC40 has none.
+        requires_data="charge_locations",
+        value_fn=lambda s: chronos.at_charge_location(s.get("at_charge_location")),
+        attrs_fn=lambda s: chronos.at_charge_location_attributes(s.get("at_charge_location"), s.get("charge_locations")),
+    ),
+    VolvoBinaryDescription(
         key="plugged_in",
         translation_key="plugged_in",
         device_class=BinarySensorDeviceClass.PLUG,

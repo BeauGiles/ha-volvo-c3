@@ -279,7 +279,9 @@ def light_status(light_warnings: Any) -> tuple[bool | None, dict[str, str]]:
 
 
 # Snapshot sections whose entities are hidden when the first poll comes back with nothing in them at all.
-WATCHED_SECTIONS = ("pre_cleaning", "global_charge_timer", "amp_limit", "target_soc", "parking_climatization")
+WATCHED_SECTIONS = (
+    "pre_cleaning", "global_charge_timer", "amp_limit", "target_soc", "parking_climatization", "charge_locations",
+)
 # Fields that not every car sends, as (section, record, field). The entity is hidden when the first reply for
 # that section has data but leaves the field out or says ``..._UNSPECIFIED`` (a car that supports cold battery
 # status says NORMAL, as on Polestar C3). Named here as ``<section>.<field>``.

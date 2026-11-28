@@ -6,6 +6,16 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- Parking climate timers, as calendars like Polestar C3: one per timer slot, up to three (fewer if the car allows fewer), in the Configuration category and off by default. Add, move or delete an event to set, change or delete the timer in the car; a weekly repeat on chosen days is supported. Hidden on cars that report no weekday timers. Experimental until tested from Home Assistant.
+- Target SoC mode select (Daily, Long trip, Custom), only on cars that report `supportsTargetChargeLevelPresets`, such as the EX30, EX90 and Polestar 4. The XC40 does not, so it never appears there.
+- At charge location binary sensor, on when the car is parked at one of the charge locations saved in the app, with the location's name and arrival time as attributes. It is only created once the car has a saved charge location.
+
+### Fixed
+
+- Commands that set a time or a charging setting sent a fixed UTC+10 time zone. They now send Home Assistant's own offset, so the charging schedule is no longer an hour out during daylight saving or outside eastern Australia.
+
 ## 0.5.5 (29 November)
 
 ### Changed

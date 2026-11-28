@@ -29,6 +29,7 @@ from .const import (
 from . import ota
 from .livestream import BACKOFF_MAX, BACKOFF_START, PROVEN_AFTER_SECONDS, STREAMS, StreamPolicy
 from .polltiers import is_active, on_a_trip
+from .climate_timers import max_timers
 from .powertrain import capability, has_combustion_engine, sections_without_data
 from .volvo_api import VolvoApiError, VolvoAuthError, VolvoClient
 
@@ -83,6 +84,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         client.supports_journal = self.driving_journal
         # Fuel is read unless the car record says it has no engine (None = not stated, so try).
         client.has_fuel = has_combustion_engine(car_info) is not False
+        # Climate timers are read only for cars that allow them (the XC40 says 8; None = not stated, so try).
+        client.supports_climate_timers = max_timers(car_info) > 0
         client.local_now = dt_util.now
         self._stream_tasks: dict[str, asyncio.Task[None]] = {}
         # Sections a live stream has delivered; a failed or empty poll keeps their value.

@@ -83,6 +83,9 @@
       "any_door_open": {
         "name": "Any door open"
       },
+      "at_charge_location": {
+        "name": "At charge location"
+      },
       "battery_thermal_event": {
         "name": "Battery thermal event"
       },
@@ -203,6 +206,14 @@
         "name": "Open windows"
       }
     },
+    "calendar": {
+      "parking_climate_timer": {
+        "name": "Parking climate timer {number}"
+      },
+      "parking_climate_timer_single": {
+        "name": "Parking climate timer"
+      }
+    },
     "device_tracker": {
       "location": {
         "name": "Location"
@@ -271,6 +282,14 @@
           "level1": "Level 1",
           "level2": "Level 2",
           "level3": "Level 3"
+        }
+      },
+      "target_soc_setting_type": {
+        "name": "Target SoC mode",
+        "state": {
+          "daily": "Daily",
+          "long_trip": "Long trip",
+          "custom": "Custom"
         }
       }
     },
