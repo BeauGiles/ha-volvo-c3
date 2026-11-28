@@ -8,6 +8,7 @@ Dates are 2026.
 
 ### Fixed
 
+- The Charging switch showed off while the car was charging. It now reads the car's newer charging status value correctly.
 - The climate switch's `action` attribute now shows cooling or heating. The car sends it in the `ventilation` field, which wasn't being read.
 
 ## 0.5.3 (28 November)
