@@ -90,6 +90,14 @@ def reports_charge_port(car: dict[str, Any] | None) -> bool | None:
     return not (engine_type(car) == "electric" and model in _CMA_ELECTRIC_MODELS)
 
 
+def fuel_tank_litres(car: dict[str, Any] | None) -> float | None:
+    """The fuel tank size the car record reports (``fuelTankVolume``), or None (an electric car sends null)."""
+    tank = _first(car, ("fuelTankVolume",), ("propulsion", "fuelTankVolume"))
+    if isinstance(tank, (int, float)) and not isinstance(tank, bool) and tank > 0:
+        return float(tank)
+    return None
+
+
 def has_combustion_engine(car: dict[str, Any] | None) -> bool | None:
     """True or False when the car says, ``None`` when it did not (so callers keep the entity)."""
     tank = _first(car, ("fuelTankVolume",), ("propulsion", "fuelTankVolume"))

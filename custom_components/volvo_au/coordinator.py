@@ -29,7 +29,7 @@ from .const import (
 from . import ota
 from .livestream import BACKOFF_MAX, BACKOFF_START, PROVEN_AFTER_SECONDS, STREAMS, StreamPolicy
 from .polltiers import is_active, on_a_trip
-from .powertrain import capability, sections_without_data
+from .powertrain import capability, has_combustion_engine, sections_without_data
 from .volvo_api import VolvoApiError, VolvoAuthError, VolvoClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -81,6 +81,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Opt in (options). Needs a car whose own record says it has a journal (None = not stated, so try).
         self.driving_journal = driving_journal and capability(car_info, "supportsDrivingJournal") is not False
         client.supports_journal = self.driving_journal
+        # Fuel is read unless the car record says it has no engine (None = not stated, so try).
+        client.has_fuel = has_combustion_engine(car_info) is not False
         client.local_now = dt_util.now
         self._stream_tasks: dict[str, asyncio.Task[None]] = {}
         # Sections a live stream has delivered; a failed or empty poll keeps their value.

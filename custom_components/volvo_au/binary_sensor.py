@@ -21,7 +21,7 @@ from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
 from .online import car_status
-from .powertrain import in_use, light_status, service_attributes, tyre_grade, tyre_pressure_kpa
+from .powertrain import has_combustion_engine, in_use, light_status, service_attributes, tyre_grade, tyre_pressure_kpa
 
 
 def _ext(snap: dict[str, Any], key: str) -> str | None:
@@ -430,6 +430,11 @@ class VolvoBinarySensor(VolvoEntity, BinarySensorEntity):
         self.requires_charge_port_status = description.requires_charge_port_status
         self.requires_data = description.requires_data
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_{description.key}"
+        if description.key == "charge_port" and has_combustion_engine(coordinator.car_info):
+            # The car reports one lid (exterior tankLid). On a car with an engine it is the fuel filler flap
+            # (seiken27/ha-volvo-au#9, an XC90 T8); the unique id stays the same.
+            self._attr_translation_key = "fuel_filler_flap"
+            self._attr_icon = "mdi:gas-station"
 
     @property
     def is_on(self) -> bool | None:

@@ -8,6 +8,8 @@ Dates are 2026.
 
 ### Added
 
+- Fuel sensors for petrol and plug-in hybrid cars: Fuel amount, Fuel range, Average fuel consumption (trip) and (auto), and Fuel level % when the car reports its tank size. They are never created, or read, on an electric car. The fuel endpoint was found and tested on an XC90 T8 by the reporter of seiken27/ha-volvo-au#9. Experimental here until a hybrid owner confirms.
+- On a car with an engine, the Charge port sensor is called Fuel filler flap (the car reports one lid).
 - Open sunroof and Close sunroof buttons, for cars that report `supportsRemoteSunroofControl`. Experimental until tested on a car.
 
 ### Fixed
