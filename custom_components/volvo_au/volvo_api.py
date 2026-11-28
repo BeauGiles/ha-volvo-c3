@@ -1290,6 +1290,12 @@ class VolvoClient:
             "/invocation.InvocationService/WindowControl", body
         )
 
+    async def sunroof_control(self, open: bool) -> dict[str, Any]:
+        """Open or close the sunroof (SunroofControl; f2 enum: 1=OPEN, 2=CLOSE)."""
+        inner = self._pb_len_delim(1, self.vin.encode("ascii"))
+        outer = self._pb_len_delim(1, inner) + (b"\x10\x01" if open else b"\x10\x02")
+        return await self._grpc_post("/invocation.InvocationService/SunroofControl", self._grpc_frame(outer))
+
     async def engine_remote_start(self) -> dict[str, Any]:
         """Start engine remote start via EngineRemoteStartService."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))

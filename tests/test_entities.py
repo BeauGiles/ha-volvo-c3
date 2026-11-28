@@ -685,3 +685,20 @@ def test_charging_switch_reads_v2_status(volvo):
     assert state(chargingStatusV2="CHARGING_STATUS_V2_IDLE") is False
     assert state(chargingStatusV2="CHARGING_STATUS_V2_DONE") is False
     assert state(chargingStatusV2="CHARGING_STATUS_V2_UNSPECIFIED") is None
+
+
+def test_sunroof_buttons_send_sunroof_control(volvo):
+    """Open/Close sunroof buttons, gated on supportsRemoteSunroofControl (XC40 has one, Nov 2026)."""
+    specs = {spec[0]: spec for spec in volvo.button.COMMAND_BUTTONS}
+    assert specs["sunroof_open"][4:] == ("sunroof_control", {"open": True})
+    assert specs["sunroof_close"][4:] == ("sunroof_control", {"open": False})
+    assert volvo.button.BUTTON_CAPABILITIES["sunroof_open"] == "supportsRemoteSunroofControl"
+    assert volvo.button.BUTTON_CAPABILITIES["sunroof_close"] == "supportsRemoteSunroofControl"
+
+    # volvo_api needs network libraries the tests do not load, so check the request in its source.
+    from pathlib import Path
+
+    source = (Path(__file__).parent.parent / "custom_components/volvo_au/volvo_api.py").read_text()
+    method = source.split("async def sunroof_control", 1)[1].split("async def ", 1)[0]
+    assert "/invocation.InvocationService/SunroofControl" in method
+    assert 'b"\\x10\\x01" if open else b"\\x10\\x02"' in method

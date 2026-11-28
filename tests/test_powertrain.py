@@ -115,6 +115,7 @@ XC40_FLAGS = {
     "supportsRemoteTrunkControl": True,
     "supportsRemoteTrunkUnlock": True,
     "supportsRemoteWindowControl": True,
+    "supportsRemoteSunroofControl": True,
     "supportsTargetChargeLevelSetting": True
 }
 

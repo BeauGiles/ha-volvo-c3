@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- Open sunroof and Close sunroof buttons, for cars that report `supportsRemoteSunroofControl`. Experimental until tested on a car.
+
 ### Fixed
 
 - The Charging switch showed off while the car was charging. It now reads the car's newer charging status value correctly.
