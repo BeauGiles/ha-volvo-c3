@@ -27,7 +27,7 @@ body:
     id: version
     attributes:
       label: Volvo C3 version
-      description: Settings → Devices & services → Volvo C3, or HACS.
+      description: Settings → Devices & services → Volvo C3, or Settings → Marketplace (HACS before 2026.11).
       placeholder: "0.5.0"
     validations:
       required: true
