@@ -8,6 +8,7 @@ Dates are 2026.
 
 ### Changed
 
+- The Time to target charge sensor is now called Time to charge for trip. The car's field is the charging time to a target distance, probably set by navigation when the next leg needs a charge, not the time to reach Target SoC. The entity ID is unchanged.
 - The Charge now binary sensor is now called Charging schedule overridden, which says what it shows: on while charging was started in spite of the charging schedule. Off while the car charges normally. The entity ID is unchanged.
 
 ## 0.5.4 (29 November)

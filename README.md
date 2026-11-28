@@ -35,46 +35,47 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Charging status, power, current, voltage, charger connection | ✅ | ✅ |
 | Charging type, charger power status | ✅ | ✅ |
 | Time to full charge | ✅ | ✅ |
-| Time to target charge and to minimum SoC | 🧪 | ✅ |
-| Charge port¹, plugged in | ✅ | ✅ |
-| Charging schedule overridden² | ✅ | ✅ |
-| Last charging error³ | ✅ | ✅ |
+| Time to charge for trip, time to minimum SoC¹ | 🧪 | 🧪 |
+| Charge port², plugged in | ✅ | ✅ |
+| Charging schedule overridden³ | ✅ | ✅ |
+| Last charging error⁴ | ✅ | ✅ |
 | Saved charge locations, "at charge location" | ➖ | ✅ |
 | Location, with address | ✅ | ✅ |
 | Parked location | ➖ | ✅ |
-| Altitude, heading, speed⁴ | ➖ | ◐ |
+| Altitude, heading, speed⁵ | ➖ | ◐ |
 | Doors (and any door open), windows, bonnet, boot | ✅ | ✅ |
 | Sunroof | ◐ | ➖ |
 | Central lock, boot lock | ✅ | ✅ |
 | Alarm triggered, In use, Online, Connection, unavailable reason | ✅ | ✅ |
 | Odometer, trip meters, average consumption, average speed (manual and auto trip) | ✅ | ✅ |
-| Fuel amount, fuel level, fuel range, average fuel consumption⁵ | 🧪 | ➖ |
+| Fuel amount, fuel level, fuel range, average fuel consumption⁶ | 🧪 | ➖ |
 | Outside temperature | ✅ | ✅ |
 | Service required (with urgency), days, distance and engine hours to service | ✅ | ✅ |
-| Service plan⁶ | ➖ | 🧪 |
+| Service plan⁷ | ➖ | 🧪 |
 | Tyre warning, per-wheel grades | ◐ | ◐ |
 | Per-wheel tyre pressures | ◐ | ◐ |
 | 12V battery, brake fluid, washer fluid, light status | ✅ | ✅ |
-| Battery thermal event⁷ | 🧪 | 🧪 |
-| Cold battery status⁸ | ◐ | ◐ |
+| Battery thermal event⁸ | 🧪 | 🧪 |
+| Cold battery status⁹ | ◐ | ◐ |
 | Engine coolant low | ✅ | ✅ |
 | Oil level (combustion cars) | ◐ | ➖ |
 | Climate active, status and time remaining | ✅ | ✅ |
 | Cabin PM2.5 | ✅ | ✅ |
-| Air purification last cycle⁹ | ✅ | ✅ |
+| Air purification last cycle¹⁰ | ✅ | ✅ |
 | Software version | ✅ | ✅ |
 | Driving journal: last trip, trips and distance this month (opt in) | ✅ | ➖ |
 | VIN, vehicle info, registration plate | ✅ | ✅ |
 
-1. Charge port is hidden on the Polestar 2, XC40 and C40, where it always reads closed. On a Volvo with an engine it is called Fuel filler flap.
-2. On while charging was started now in spite of the charging schedule (the app's Charge now button, or turning on the Charging switch).
-3. Which setting the car couldn't apply, and why.
-4. The Polestar 2 does not send them.
-5. Petrol and plug-in hybrid cars. Fuel level needs the car to report its tank size.
-6. Prepaid service contract: products, end dates and mileage limits.
-7. High-voltage battery safety warning.
-8. Hidden on cars that do not send it, such as the XC40 and Polestar 2.
-9. Start time and air quality index.
+1. Time to charge for trip is probably set by the car's navigation when the next leg needs a charge (the car's field is the charging time to a target distance). Time to minimum SoC is for the minimum SoC setting of a saved charge location. Neither car has sent a value yet.
+2. Charge port is hidden on the Polestar 2, XC40 and C40, where it always reads closed. On a Volvo with an engine it is called Fuel filler flap.
+3. On while charging was started now in spite of the charging schedule (the app's Charge now button, or turning on the Charging switch).
+4. Which setting the car couldn't apply, and why.
+5. The Polestar 2 does not send them.
+6. Petrol and plug-in hybrid cars. Fuel level needs the car to report its tank size.
+7. Prepaid service contract: products, end dates and mileage limits.
+8. High-voltage battery safety warning.
+9. Hidden on cars that do not send it, such as the XC40 and Polestar 2.
+10. Start time and air quality index.
 
 ### Control
 
@@ -85,11 +86,11 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Open and close boot (power tailgate) | ✅ | ✅ |
 | Flash lights, horn, lights and horn | ✅ | ✅ |
 | Open and close all windows | ✅ | ✅ |
-| Open and close the sunroof¹⁰ | ✅ | ➖ |
+| Open and close the sunroof¹¹ | ✅ | ➖ |
 | Start and stop climate | ✅ | ✅ |
 | Climate target temperature | ◐ | ◐ |
 | Seat and steering wheel heating | 🧪 ◐ | ◐ |
-| Engine remote start¹¹ | ✅ | ➖ |
+| Engine remote start¹² | ✅ | ➖ |
 | Air purification | ✅ | ✅ |
 | Target SoC, charging amp limit | ✅ | ✅ |
 | Charging schedule: switch, start and end times | ✅ | ✅ |
@@ -98,23 +99,23 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Software update: schedule, install, cancel | 🧪 | ✅ |
 | Manage saved charge locations (services) | ➖ | ✅ |
 
-10. Cars with an opening sunroof. All Polestars have a fixed glass roof.
-11. On an electric car it starts the cabin climate.
+11. Cars with an opening sunroof. All Polestars have a fixed glass roof.
+12. On an electric car it starts the cabin climate.
 
 ### Behaviour
 
 | Feature | Volvo C3 | Polestar C3 |
 | --- | :---: | :---: |
-| Clear error when a command is refused¹² | ✅ | ✅ |
+| Clear error when a command is refused¹³ | ✅ | ✅ |
 | Live updates streamed from the car's cloud | ✅ | ✅ |
-| Adaptive polling¹³ | ✅ | ✅ |
+| Adaptive polling¹⁴ | ✅ | ✅ |
 | Entities hidden for features the car doesn't have | ✅ | ✅ |
 | Reconfigure flow, diagnostics download | ✅ | ✅ |
 | Demo mode | ➖ | ✅ |
 | More than one car (one entry per car) | ✅ | ✅ |
 
-12. Offline, privacy mode, in use, busy or timed out.
-13. Polls faster while charging, driving or running the climate.
+13. Offline, privacy mode, in use, busy or timed out.
+14. Polls faster while charging, driving or running the climate.
 
 > [!CAUTION]
 > Commands act on a real car. You are responsible for how you use them and for any automations you build on them.
@@ -125,7 +126,7 @@ Every command shows an error in Home Assistant when Volvo refuses it or does not
 
 | Platform | Examples |
 | --- | --- |
-| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to target charge and to minimum SoC, climate running status, request type and time remaining, odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Last charging error, Air purification last cycle |
+| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type and time remaining, odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Last charging error, Air purification last cycle |
 | Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery, Brake fluid, Washer fluid, Light status, Battery thermal event, doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
 | Device tracker | Location |
 | Update | Software update (install now; `schedule_ota` and `cancel_ota` services) |
