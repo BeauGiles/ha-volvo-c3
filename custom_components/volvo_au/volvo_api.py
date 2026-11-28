@@ -520,6 +520,7 @@ class VolvoClient:
     ) -> None:
         self._tiers = SlowTiers()
         self.supports_journal = True  # the coordinator turns this off for cars without a driving journal
+        self.has_fuel = True  # the coordinator turns this off for electric cars (no fuel data to read)
         self._last_trip: dict[str, Any] | None = None
         self._last_trip_at = 0.0
         self._trip_expect_until = 0.0
@@ -922,6 +923,20 @@ class VolvoClient:
     async def get_battery(self) -> dict[str, Any]:
         return await self._ndjson_first_frame(
             "/services.vehiclestates.battery.BatteryService/GetBattery",
+            self._vid_body(),
+        )
+
+    async def get_fuel(self) -> dict[str, Any] | None:
+        """Fuel amount, fuel range and average fuel consumption (petrol, diesel and plug-in hybrid cars).
+
+        Fields as in the app's ``vehiclestates.fuel.Fuel``: ``fuelAmountLiters``, ``distanceToEmptyKm``,
+        ``averageFuelConsumptionLitersPer100Km`` (manual trip) and ``...Automatic``. Thanks to the XC90 T8
+        owner in seiken27/ha-volvo-au#9 who found and tested it. Not called on an electric car.
+        """
+        if not self.has_fuel:
+            return None
+        return await self._ndjson_first_frame(
+            "/services.vehiclestates.fuel.FuelService/GetFuel",
             self._vid_body(),
         )
 
@@ -1503,6 +1518,7 @@ class VolvoClient:
         readers = {
             "battery": self.get_battery,
             "odometer": self.get_odometer,
+            "fuel": self.get_fuel,
             "exterior": self.get_exterior,
             "health": self.get_health,
             "availability": self.get_availability,

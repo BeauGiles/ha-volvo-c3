@@ -89,6 +89,9 @@
       "brake_fluid_warning": {
         "name": "Brake fluid"
       },
+      "charge_now": {
+        "name": "Charge now"
+      },
       "charge_port": {
         "name": "Charge port"
       },
@@ -110,11 +113,11 @@
       "engine_coolant_warning": {
         "name": "Engine coolant low"
       },
+      "fuel_filler_flap": {
+        "name": "Fuel filler flap"
+      },
       "hood": {
         "name": "Bonnet"
-      },
-      "charge_now": {
-        "name": "Charge now"
       },
       "in_use": {
         "name": "In use"
@@ -281,6 +284,12 @@
       "avg_consumption": {
         "name": "Average consumption (trip)"
       },
+      "avg_fuel_consumption": {
+        "name": "Average fuel consumption (trip)"
+      },
+      "avg_fuel_consumption_auto": {
+        "name": "Average fuel consumption (auto)"
+      },
       "avg_speed": {
         "name": "Average speed (trip)"
       },
@@ -313,6 +322,9 @@
       },
       "charging_current": {
         "name": "Charging current"
+      },
+      "charging_error": {
+        "name": "Last charging error"
       },
       "charging_power": {
         "name": "Charging power"
@@ -391,6 +403,15 @@
       "exterior_temperature": {
         "name": "Outside temperature"
       },
+      "fuel_amount": {
+        "name": "Fuel amount"
+      },
+      "fuel_level": {
+        "name": "Fuel level"
+      },
+      "fuel_range": {
+        "name": "Fuel range"
+      },
       "last_trip": {
         "name": "Last trip"
       },
@@ -459,9 +480,6 @@
           "engine_on": "Engine on",
           "engine_off": "Engine off"
         }
-      },
-      "charging_error": {
-        "name": "Last charging error"
       },
       "vehicle_info": {
         "name": "Vehicle info"

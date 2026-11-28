@@ -702,3 +702,53 @@ def test_sunroof_buttons_send_sunroof_control(volvo):
     method = source.split("async def sunroof_control", 1)[1].split("async def ", 1)[0]
     assert "/invocation.InvocationService/SunroofControl" in method
     assert 'b"\\x10\\x01" if open else b"\\x10\\x02"' in method
+
+
+# ---- fuel (petrol, diesel and plug-in hybrid cars) ---------------------------------------------------------------
+
+XC90_T8 = {"engineType": "PETROL_HYBRID", "modelName": "XC90", "fuelTankVolume": 71}
+# Field names as in the app's vehiclestates.fuel.Fuel; values like an XC90 T8 (seiken27/ha-volvo-au#9).
+FUEL_SNAP = {"fuel": {"fuel": {"fuelAmountLiters": 35.5, "distanceToEmptyKm": 410,
+                                "averageFuelConsumptionLitersPer100Km": 6.4,
+                                "averageFuelConsumptionLitersPer100KmAutomatic": 2.1}}}
+
+
+def test_fuel_sensors_read_the_fuel_reply_and_need_an_engine(volvo):
+    by_key = {d.key: d for d in volvo.sensor.SENSORS}
+    fuel = {"fuel_amount": 35.5, "fuel_range": 410, "avg_fuel_consumption": 6.4, "avg_fuel_consumption_auto": 2.1}
+    for key, expected in fuel.items():
+        assert by_key[key].requires_combustion_engine, key
+        assert by_key[key].value_fn(FUEL_SNAP) == expected
+        assert by_key[key].value_fn({"fuel": None}) is None
+
+    assert volvo.sensor.fuel_level_percent(FUEL_SNAP, 71.0) == 50
+    assert volvo.sensor.fuel_level_percent(FUEL_SNAP, None) is None  # no tank size: no guess
+    assert volvo.sensor.fuel_level_percent({}, 71.0) is None
+    assert volvo.powertrain.fuel_tank_litres(XC90_T8) == 71.0
+    assert volvo.powertrain.fuel_tank_litres({"engineType": "ELECTRIC", "fuelTankVolume": None}) is None
+
+
+def test_tank_lid_is_named_for_the_car(volvo):
+    desc = next(d for d in volvo.binary_sensor.DESCRIPTIONS if d.key == "charge_port")
+
+    def name(car):
+        coordinator = SimpleNamespace(car_info=car, client=SimpleNamespace(vin="V"), data={})
+        entity = volvo.binary_sensor.VolvoBinarySensor.__new__(volvo.binary_sensor.VolvoBinarySensor)
+        volvo.binary_sensor.VolvoBinarySensor.__init__(entity, coordinator, desc)
+        return getattr(entity, "_attr_translation_key", None) or desc.translation_key
+
+    assert name(XC90_T8) == "fuel_filler_flap"
+    assert name({"engineType": "ELECTRIC", "modelName": "EX30"}) == "charge_port"
+    assert name(None) == "charge_port"
+
+
+def test_fuel_is_only_read_on_cars_with_an_engine():
+    from pathlib import Path
+
+    root = Path(__file__).parent.parent / "custom_components/volvo_au"
+    api = (root / "volvo_api.py").read_text()
+    get_fuel = api.split("async def get_fuel", 1)[1].split("async def ", 1)[0]
+    assert "if not self.has_fuel:" in get_fuel
+    assert "/services.vehiclestates.fuel.FuelService/GetFuel" in get_fuel
+    assert '"fuel": self.get_fuel,' in api
+    assert "client.has_fuel = has_combustion_engine(car_info) is not False" in (root / "coordinator.py").read_text()

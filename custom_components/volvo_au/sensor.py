@@ -17,6 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     MATCH_ALL,
     PERCENTAGE,
+    UnitOfVolume,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
     UnitOfEnergy,
@@ -44,6 +45,7 @@ from .online import car_status, status_detail, status_text
 from .volvo_api import VolvoApiError
 from .powertrain import flatten_attributes, build_week, drivetrain_type, engine_type, structure_week, tyre_pressure_kpa
 from .powertrain import battery_capacity_kwh as car_battery_capacity_kwh
+from .powertrain import fuel_tank_litres
 
 
 def _path(snap: dict[str, Any], *keys: str) -> Any:
@@ -356,6 +358,51 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda s: _path(s, "battery", "battery", "averageEnergyConsumptionKwhPer100Km"),
     ),
+    # Fuel (petrol, diesel and plug-in hybrid cars; never created on an electric car)
+    VolvoSensorDescription(
+        key="fuel_amount",
+        translation_key="fuel_amount",
+        icon="mdi:gas-station",
+        requires_combustion_engine=True,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        suggested_display_precision=1,
+        device_class=SensorDeviceClass.VOLUME_STORAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda s: _path(s, "fuel", "fuel", "fuelAmountLiters"),
+    ),
+    VolvoSensorDescription(
+        key="fuel_range",
+        translation_key="fuel_range",
+        icon="mdi:gas-station-outline",
+        requires_combustion_engine=True,
+        native_unit_of_measurement=UnitOfLength.KILOMETERS,
+        suggested_display_precision=0,
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda s: _path(s, "fuel", "fuel", "distanceToEmptyKm"),
+    ),
+    VolvoSensorDescription(
+        key="avg_fuel_consumption",
+        translation_key="avg_fuel_consumption",
+        icon="mdi:fuel",
+        requires_combustion_engine=True,
+        native_unit_of_measurement="L/100km",
+        suggested_display_precision=1,
+        state_class=SensorStateClass.MEASUREMENT,
+        # Field 3: the manual trip, like Average consumption (trip) on the battery side.
+        value_fn=lambda s: _path(s, "fuel", "fuel", "averageFuelConsumptionLitersPer100Km"),
+    ),
+    VolvoSensorDescription(
+        key="avg_fuel_consumption_auto",
+        translation_key="avg_fuel_consumption_auto",
+        icon="mdi:fuel",
+        requires_combustion_engine=True,
+        native_unit_of_measurement="L/100km",
+        suggested_display_precision=1,
+        state_class=SensorStateClass.MEASUREMENT,
+        # Field 6: the automatic trip (resets after the car has been parked for a while).
+        value_fn=lambda s: _path(s, "fuel", "fuel", "averageFuelConsumptionLitersPer100KmAutomatic"),
+    ),
     # Odometer
     VolvoSensorDescription(
         key="odometer_km",
@@ -549,6 +596,8 @@ async def async_setup_entry(
     async_add_entities(async_gate_unsupported(hass, coordinator, "sensor", [VolvoSensor(coordinator, d) for d in SENSORS]))
     if car_battery_capacity_kwh(coordinator.car_info):
         async_add_entities([VolvoBatteryCapacity(coordinator)])
+    if fuel_tank_litres(coordinator.car_info):
+        async_add_entities([VolvoFuelLevel(coordinator)])
     if coordinator.driving_journal:
         async_add_entities([VolvoLastTrip(coordinator), VolvoTripsThisMonth(coordinator), VolvoDistanceThisMonth(coordinator)])
         platform = entity_platform.async_get_current_platform()
@@ -820,6 +869,35 @@ class VolvoBatteryCapacity(VolvoEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         return car_battery_capacity_kwh(self.coordinator.car_info)
+
+
+def fuel_level_percent(snap: dict[str, Any], tank_litres: float | None) -> float | None:
+    """Fuel amount as a percentage of the tank size from the car record (the car only reports litres)."""
+    litres = _path(snap, "fuel", "fuel", "fuelAmountLiters")
+    if not tank_litres or not isinstance(litres, (int, float)) or isinstance(litres, bool):
+        return None
+    return round(min(100.0, max(0.0, litres / tank_litres * 100.0)))
+
+
+class VolvoFuelLevel(VolvoEntity, SensorEntity):
+    """Fuel level %, only for cars whose record gives a tank size (``fuelTankVolume``)."""
+
+    _attr_translation_key = "fuel_level"
+    _attr_icon = "mdi:gas-station"
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_fuel_level"
+
+    @property
+    def native_value(self) -> float | None:
+        return fuel_level_percent(self.coordinator.data or {}, fuel_tank_litres(self.coordinator.car_info))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"tank_size_l": fuel_tank_litres(self.coordinator.car_info)}
 
 
 class VolvoVehicleInfo(VolvoEntity, SensorEntity):
