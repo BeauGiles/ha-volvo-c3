@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- The climate switch's `action` attribute now shows cooling or heating. The car sends it in the `ventilation` field, which wasn't being read.
+
 ## 0.5.3 (28 November)
 
 ### Fixed
