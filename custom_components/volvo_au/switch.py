@@ -63,7 +63,8 @@ class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
         status = batt.get("chargingStatusV2") or batt.get("chargingStatus")
         if not isinstance(status, str) or status.endswith(("_UNSPECIFIED", "_UNKNOWN")):
             return None
-        return status.startswith("CHARGING_STATUS_CHARGING")
+        # chargingStatusV2 is CHARGING_STATUS_V2_CHARGING, the older field CHARGING_STATUS_CHARGING.
+        return status.removeprefix("CHARGING_STATUS_").removeprefix("V2_") == "CHARGING"
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         if _connected(self.coordinator.data or {}) is False:

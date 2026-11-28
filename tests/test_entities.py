@@ -670,3 +670,18 @@ def test_command_refusal_says_in_use_plainly(volvo):
     in_use = refusal("UNAVAILABLE_REASON_CAR_IN_USE")
     assert in_use.startswith("The car is in use") and "offline" not in in_use and "Nothing was sent" in in_use
     assert "has been offline" in refusal("UNAVAILABLE_REASON_NO_INTERNET")
+
+
+def test_charging_switch_reads_v2_status(volvo):
+    """The XC40 sends CHARGING_STATUS_V2_CHARGING, which the switch used to read as off (Nov 2026)."""
+    switch = volvo.switch.VolvoChargingSwitch.__new__(volvo.switch.VolvoChargingSwitch)
+
+    def state(**batt):
+        switch.coordinator = SimpleNamespace(data={"battery": {"battery": batt}})
+        return switch.is_on
+
+    assert state(chargingStatusV2="CHARGING_STATUS_V2_CHARGING", chargingStatus="CHARGING_STATUS_CHARGING") is True
+    assert state(chargingStatus="CHARGING_STATUS_CHARGING") is True
+    assert state(chargingStatusV2="CHARGING_STATUS_V2_IDLE") is False
+    assert state(chargingStatusV2="CHARGING_STATUS_V2_DONE") is False
+    assert state(chargingStatusV2="CHARGING_STATUS_V2_UNSPECIFIED") is None
