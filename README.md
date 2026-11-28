@@ -74,6 +74,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Open and close boot (power tailgate) | ✅ | ✅ |
 | Flash lights, horn, lights and horn | ✅ | ✅ |
 | Open and close all windows | ✅ | ✅ |
+| Open and close the sunroof (cars with an opening sunroof) | 🧪 | ➖ |
 | Start and stop climate | ✅ | ✅ |
 | Climate target temperature | ◐ | ◐ |
 | Seat and steering wheel heating | 🧪 ◐ | ◐ |
@@ -115,7 +116,7 @@ Every command shows an error in Home Assistant when Volvo refuses it or does not
 | Switch | Climate, Charging, Charging schedule, Air purification |
 | Number | Target SoC, Charging amp limit, Climate target temperature |
 | Select | Seat and steering wheel heating |
-| Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Open and Close windows, Open and Close boot, Engine remote start, Refresh |
+| Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Open and Close windows, Open and Close sunroof, Open and Close boot, Engine remote start, Refresh |
 | Time | Charging schedule start and end |
 
 Entity IDs come from the device name when the car is first added: the model and the last 6 characters of the VIN, for example `sensor.xc40_123456_state_of_charge`. They never depend on the registration plate, which is shown on the Vehicle info sensor. Which entities appear depends on what the car supports. The **Online** sensor says whether the car can receive commands now, and **Connection** reads "Online", "In use" while the car is being driven (as the Volvo app shows), or a short "Offline: reason", with the full explanation and the time the car went offline as attributes.

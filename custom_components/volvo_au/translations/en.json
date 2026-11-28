@@ -181,6 +181,12 @@
       "refresh": {
         "name": "Refresh"
       },
+      "sunroof_close": {
+        "name": "Close sunroof"
+      },
+      "sunroof_open": {
+        "name": "Open sunroof"
+      },
       "tailgate_close": {
         "name": "Close boot"
       },
