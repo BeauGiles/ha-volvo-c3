@@ -6,23 +6,16 @@ Dates are 2026.
 
 ## Unreleased
 
-## 0.5.15b3 (29 November, prerelease)
+## 0.5.15 (29 November)
 
 ### Fixed
 
-- While parked, the streams now really wait 5 minutes between connections. Volvo gives every message a new random id, and the doors and locks lookout compared it, so each lookout reconnect (every 2½ minutes) looked like someone at the car and kept every stream reconnecting every 2 minutes, around the clock. Found with the 0.5.15b2 diagnostics. The id is now ignored, as timestamps already were. This should cut the parked request rate by well over half, and may also explain the car swapping between Inactive and Abandoned on 29 November.
-
-## 0.5.15b2 (29 November, prerelease)
+- While parked, the streams now really wait 5 minutes between connections. Volvo gives every message a new random id, and the doors and locks lookout compared it, so each lookout reconnect (every 2½ minutes) looked like someone at the car and kept every stream reconnecting every 2 minutes, around the clock. The id is now ignored, as timestamps already were. On the test car the battery, odometer, climate and air purification streams went from a connection every 2 minutes to one every 7 (2 minutes open plus the 5 minute wait), which should more than halve the requests made while parked.
+- Diagnostics count each stream's pushed updates exactly (lines after the first of a connection). They were worked out as lines minus connections, which undercounted, often to 0, whenever a connection ended without sending anything, such as a quiet timeout while parked.
 
 ### Added
 
-- Diagnostics show why the streams reconnect when they do (`stream_pacing`): whether they are reconnecting at once right now and why (a trip ended, a command, a door or lock change and which one, or the car being active and how), how many reconnects followed each reason, how many waited the full 5 minutes while parked, and what cut a parked wait short. On 29 November the odometer, climate and air purification streams kept reconnecting every 2 minutes for at least 16 minutes after a trip ended, when they should have been waiting 5 minutes; this shows the cause.
-
-## 0.5.15b1 (29 November, prerelease)
-
-### Fixed
-
-- Diagnostics count each stream's pushed updates exactly (lines after the first of a connection). They were worked out as lines minus connections, which undercounted, often to 0, whenever a connection ended without sending anything, such as a quiet timeout while parked. This shows which streams actually push changes, to decide which could be polled instead.
+- Diagnostics show why the streams reconnect when they do (`stream_pacing`): whether they are reconnecting at once right now and why (a trip ended, a command, a door or lock change and which one, or the car being active and how), how many reconnects followed each reason, how many waited the full 5 minutes while parked, and what cut a parked wait short.
 
 ## 0.5.14 (29 November)
 
