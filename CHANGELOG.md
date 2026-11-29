@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.14 (29 November)
+
 ### Changed
 
 - Saved poll intervals equal to the old defaults (300 and 60 seconds) are moved to the new ones (600 and 120) once, when this version starts. The options screen saves every field, so an untouched form would otherwise have kept the old defaults. Other values are kept, and choosing 300 and 60 again later is not undone.
