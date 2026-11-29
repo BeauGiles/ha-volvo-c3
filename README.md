@@ -1,6 +1,7 @@
 # Volvo C3 — Home Assistant integration
 
-[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=volvo_au)
+[![Open your Home Assistant instance and open this repository in the Marketplace (HACS on 2026.10 or older).](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BeauGiles&repository=ha-volvo-c3&category=integration)
+[![Open your Home Assistant instance and start setting up this integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=volvo_au)
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 
 Native Home Assistant custom integration for Volvo cars on Volvo's C3 platform, using the same services as the Volvo Cars app. Battery, location, doors, locks, climate, charging settings and more, with commands sent back through the same channel the app uses.
@@ -148,7 +149,7 @@ Entity IDs come from the device name when the car is first added: the model and 
 
 ### Home Assistant 2026.11 or newer (Marketplace)
 
-From 2026.11, HACS is built into Home Assistant as the **Marketplace**. The badge above opens this repository in the Marketplace: select **Install**, and setup starts straight away.
+From 2026.11, HACS is built into Home Assistant as the **Marketplace**. The first badge at the top opens this repository in the Marketplace: select **Install**, and setup starts straight away.
 
 Without the badge:
 
@@ -161,7 +162,7 @@ If Home Assistant needs a restart, it says so under **Settings → System → Re
 
 ### Home Assistant 2026.10 or older (HACS)
 
-Requires [HACS](https://hacs.xyz/). The badge above adds this repository to HACS.
+Requires [HACS](https://hacs.xyz/). The first badge at the top adds this repository to HACS. Once it is installed, the second one starts setup.
 
 1. In HACS, open **⋮ → Custom repositories**.
 2. Add `https://github.com/BeauGiles/ha-volvo-c3` with category **Integration**.
