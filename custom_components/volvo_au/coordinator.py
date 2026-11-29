@@ -2,8 +2,9 @@
 
 Cadence:
 - idle: POLL_IDLE (5 min, an option) -> parked, even when plugged in, unlocked or INACTIVE (live streams still push)
-- active: POLL_ACTIVE (1 min, an option) -> charging, in use (convenience, active, driving, engine on/off), a door
+- active: POLL_ACTIVE (1 min, an option) -> charging (unless a proven battery stream pushes it), in use (convenience, active, driving, engine on/off), a door
   or window open, the alarm, climate running
+- sections a proven live stream delivers are polled at most every 30 min (polltiers.STREAMED_POLL_SECONDS)
 - slow readers (weather, health, fuel, parked location, settings, OTA) follow polltiers.SLOW_TTLS, faster while the
   car is awake (IN_USE_TTLS); the Refresh button reads everything
 - unreachable (power saving, no internet) for an hour: 3x the idle interval, at most 30 min
@@ -46,6 +47,7 @@ from .polltiers import (
     POST_COMMAND_DELAYS,
     POST_TRIP_LOCK_EVERY,
     POST_TRIP_SECONDS,
+    STREAMED_POLL_SECONDS,
     STREAMED_POST_COMMAND_DELAYS,
     UNREACHABLE_AFTER_SECONDS,
     UNREACHABLE_FACTOR,
@@ -59,7 +61,7 @@ from .polltiers import (
 )
 from .climate_timers import max_timers
 from .powertrain import capability, has_combustion_engine, sections_without_data, supports_engine_remote_start
-from .volvo_api import STREAM_IDLE_TIMEOUT, VolvoApiError, VolvoAuthError, VolvoClient, VolvoRateLimitedError
+from .volvo_api import VolvoApiError, VolvoAuthError, VolvoClient, VolvoRateLimitedError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -228,12 +230,29 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _stream_proven(self, name: str) -> bool:
         """A live stream for this section is running and has shown that Volvo pushes updates on it."""
-        task, policy = self._stream_tasks.get(name), self.stream_policies.get(name)
+        tasks, policies = getattr(self, "_stream_tasks", None) or {}, getattr(self, "stream_policies", None) or {}
+        task, policy = tasks.get(name), policies.get(name)
         return task is not None and not task.done() and policy is not None and policy.proven
 
+    def _streamed_sections_to_skip(self) -> set[str]:
+        """Sections a proven stream delivers that a poll (or a pushed update) read within STREAMED_POLL_SECONDS."""
+        if self.data is None:
+            return set()
+        now = time.time()
+        polled = self.__dict__.setdefault("_polled_at", {})
+        skip = set()
+        for name in (*STREAMS, *GRPC_STREAMS):
+            if not self._stream_proven(name):
+                continue
+            last = max(polled.get(name, 0.0), self.stream_policies[name].last_update or 0.0)
+            if now - last < STREAMED_POLL_SECONDS:
+                skip.add(name)
+        return skip
+
     async def _async_update_data(self) -> dict[str, Any]:
+        skip = self._streamed_sections_to_skip()
         try:
-            snap = await self.client.snapshot()
+            snap = await self.client.snapshot(skip=skip) if skip else await self.client.snapshot()
         except VolvoRateLimitedError as e:
             pause = self.client.rate_limit.remaining()
             self.update_interval = timedelta(seconds=max(pause, self._idle_interval))
@@ -248,6 +267,13 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"api: {e}") from e
 
         self.client.rate_limit.success()
+        now = time.time()
+        polled = self.__dict__.setdefault("_polled_at", {})
+        for name, value in snap.items():
+            if isinstance(value, dict) and value and "_error" not in value:
+                polled[name] = now
+        if skip and self.data:
+            snap = {**snap, **{name: self.data[name] for name in skip if name in self.data}}
         snap = self._keep_streamed(snap)
         self._note_software_state(snap)
         await self._maybe_reload_car_info()
@@ -313,7 +339,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         else:
             self._unreachable_since = None
 
-        if post_trip or is_active(snap):
+        # A proven battery stream pushes the charge level, so charging alone doesn't need the faster poll.
+        if post_trip or is_active(snap, charging_counts=not self._stream_proven("battery")):
             seconds = float(self._active_interval)
         elif self._unreachable_since is not None and now - self._unreachable_since >= UNREACHABLE_AFTER_SECONDS:
             seconds = max(float(self._idle_interval), min(self._idle_interval * UNREACHABLE_FACTOR, UNREACHABLE_MAX_SECONDS))
@@ -359,10 +386,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _restart_dead_streams(self) -> None:
         """After a good poll: restart a state stream whose task died, or whose open connection has delivered
-        nothing for STALE_POLL_INTERVALS idle intervals (and longer than the read timeout)."""
+        nothing for STALE_POLL_INTERVALS idle intervals."""
         if not self._live_updates or not self._stream_tasks:
             return
-        stale_after = max(self._idle_interval * STALE_POLL_INTERVALS, STREAM_IDLE_TIMEOUT + 60)
+        stale_after = self._idle_interval * STALE_POLL_INTERVALS  # as on Polestar C3
         now = time.time()
         for name in (*STREAMS, *GRPC_STREAMS):
             task, policy = self._stream_tasks.get(name), self.stream_policies.get(name)

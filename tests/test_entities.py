@@ -1147,3 +1147,43 @@ def test_refresh_button_reads_everything_and_the_car_record(volvo):
     asyncio.run(coordinator.async_full_refresh())
     assert seen == ["expire caches", "car record", "poll"]
     assert coordinator.car_info == {"vin": "VIN", "fuelType": "PETROL"}
+
+
+def _proven(volvo, last_update):
+    import types
+
+    policy = volvo.livestream.StreamPolicy()
+    policy.proven, policy.connected, policy.last_update = True, True, last_update
+    return types.SimpleNamespace(done=lambda: False), policy
+
+
+def test_proven_streams_replace_the_poll_read_and_charging_alone_stays_idle(volvo, monkeypatch):
+    import asyncio
+
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    task, policy = _proven(volvo, clock[0])
+    coordinator._stream_tasks, coordinator.stream_policies = {"battery": task}, {"battery": policy}
+    coordinator._streamed, coordinator._first_poll_done, coordinator._last_software_state = set(), True, None
+    coordinator._live_updates = False
+    charging = {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING", "level": 50}}}
+    coordinator.data = charging
+    asked = []
+
+    async def snapshot(only=None, skip=frozenset()):
+        asked.append(set(skip))
+        return {"exterior": {"exterior": {"centralLock": "LOCK_STATUS_LOCKED"}}}
+
+    async def no_car_record(force=False):
+        return None
+
+    coordinator.client.snapshot = snapshot
+    coordinator._maybe_reload_car_info = no_car_record
+    snap = asyncio.run(coordinator._async_update_data())
+    assert asked == [{"battery"}]  # the stream delivers it
+    assert snap["battery"] == charging["battery"]  # kept from the stream
+    assert coordinator.update_interval.total_seconds() == 300  # charging alone: the stream pushes the level
+    clock[0] += 1801
+    assert coordinator._streamed_sections_to_skip() == set()  # the 30 minute safety net
+    coordinator.stream_policies = {}
+    coordinator._adapt_interval(charging)
+    assert coordinator.update_interval.total_seconds() == 60  # no proven stream: charging polls fast

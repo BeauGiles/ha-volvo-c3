@@ -17,8 +17,8 @@ SNAPSHOT_ONLY_BELOW_SECONDS = 60.0
 BACKOFF_START = 30.0
 BACKOFF_MAX = 600.0
 
-# A stream connection that has delivered nothing for this many idle poll intervals (and longer than the read
-# timeout) is restarted after the next good poll: the gateway may be keeping it open with blank keep-alive lines.
+# A stream connection that has delivered nothing for this many idle poll intervals is restarted after the next good
+# poll (the gateway may be keeping it open with blank keep-alive lines). Same as Polestar C3.
 STALE_POLL_INTERVALS = 3
 
 # Snapshot key -> service path. Same calls as the one-off readers in volvo_api.py. The parked location is a

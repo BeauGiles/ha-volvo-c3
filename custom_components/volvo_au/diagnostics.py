@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -51,6 +52,24 @@ async def _extra_reads(client: Any) -> dict[str, Any]:
     return out
 
 
+_MIN_SECONDS_FOR_RATE = 3600  # the startup burst (every read once) would make a shorter window look huge
+
+
+def _api_call_diagnostics(client: Any) -> dict[str, Any]:
+    """Requests per method since setup, and the daily rate once an hour has been counted (as on Polestar C3)."""
+    total = sum(client.api_calls.values())
+    elapsed = max((datetime.now(UTC) - client.api_calls_since).total_seconds(), 1.0)
+    return {
+        "total": total,
+        "per_method": dict(sorted(client.api_calls.items())),
+        "since": client.api_calls_since.isoformat(),
+        "minutes_counted": round(elapsed / 60, 1),
+        "per_day_rate": (
+            round(total * 86400 / elapsed, 1) if elapsed >= _MIN_SECONDS_FOR_RATE else "counted after the first hour"
+        ),
+    }
+
+
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     coordinator = hass.data[DOMAIN][entry.entry_id]
     vin = entry.data.get(CONF_VIN)
@@ -81,11 +100,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                     "paused_for_s": round(coordinator.client.rate_limit.remaining()),
                 },
             },
-            "api_calls": {
-                "since": coordinator.client.api_calls_since.isoformat(),
-                "total": sum(coordinator.client.api_calls.values()),
-                "per_method": dict(coordinator.client.api_calls.most_common()),
-            },
+            "api_calls": _api_call_diagnostics(coordinator.client),
             "extra_reads": extra,
         },
         vin=vin,
