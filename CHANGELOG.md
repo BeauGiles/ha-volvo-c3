@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.7 (29 November)
+
 ### Added
 
 - Outdoor temperature has the weather condition at the car as two attributes: `condition_code` (the number Volvo sends) and `condition` (Cloudy, Partly cloudy, Sunny, Rainy or Snowy). Names from the Volvo app; the XC40 sent 1, 3 and 4.
