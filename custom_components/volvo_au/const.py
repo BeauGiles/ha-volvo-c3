@@ -17,8 +17,8 @@ CONF_LIVE_UPDATES = "live_updates"          # options: keep update streams open 
 CONF_ACTIVE_INTERVAL = "active_interval"  # options: seconds between polls while something is happening
 
 # Cadence (seconds)
-POLL_IDLE = 300       # 5 min when the car is dormant
-POLL_ACTIVE = 60      # 1 min when "interesting" (charging, doors open, recent command)
+POLL_IDLE = 600       # 10 min when the car is dormant (live updates bring changes; same as Polestar C3)
+POLL_ACTIVE = 120     # 2 min when "interesting" (charging, doors open, in use); same as Polestar C3
 
 # Volvo OAuth / API
 ISSUER = "https://volvoid.eu.volvocars.com"

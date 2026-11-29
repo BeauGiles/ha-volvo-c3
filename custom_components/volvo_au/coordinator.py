@@ -1,8 +1,8 @@
 """DataUpdateCoordinator for Volvo C3 integration.
 
 Cadence:
-- idle: POLL_IDLE (5 min, an option) -> parked, even when plugged in, unlocked or INACTIVE (live streams still push)
-- active: POLL_ACTIVE (1 min, an option) -> charging (unless a proven battery stream pushes it), in use (convenience, active, driving, engine on/off), a door
+- idle: POLL_IDLE (10 min, an option) -> parked, even when plugged in, unlocked or INACTIVE (live streams still push)
+- active: POLL_ACTIVE (2 min, an option) -> charging (unless a proven battery stream pushes it), in use (convenience, active, driving, engine on/off), a door
   or window open, the alarm, climate running
 - sections a proven live stream delivers are polled at most every 30 min (polltiers.STREAMED_POLL_SECONDS)
 - slow readers (weather, health, fuel, parked location, settings, OTA) follow polltiers.SLOW_TTLS, faster while the

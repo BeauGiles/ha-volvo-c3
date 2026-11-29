@@ -8,6 +8,8 @@ Dates are 2026.
 
 ### Changed
 
+- New default poll intervals, the same as Polestar C3: idle 600 seconds (was 300) and active 120 (was 60). Live updates bring most changes as they happen, so polling only fills in the rest. A value you saved in the options is kept; set 600 and 120 there to use the new defaults. The active interval's minimum is now 30 seconds (was 10), as on Polestar C3.
+- The options screen is worded the same as Polestar C3's and no longer mentions Polestar. It also no longer says an unlocked car counts as active, which is no longer the case.
 - Charge and timer settings (target charge level, amp limit, charge timer, climate timers) are read every 30 minutes while the car is parked, unplugged and quiet, instead of every 5. While the car is in use or plugged in (charging or not) they are still read every 5 minutes, and a change made from Home Assistant still shows at once. About 950 fewer requests a day while parked.
 - Health (service due, warning lights) is read every 5 minutes while the car is in use instead of every poll. On a 29 November drive it was a quarter of all requests. Still every 15 minutes while parked.
 - Only the doors and locks stream is the lookout while parked, as on Polestar C3. Usage mode waits 5 minutes between reconnects like the other streams: getting in unlocks the car first, which the lookout already catches. About 370 fewer requests a day while parked.
