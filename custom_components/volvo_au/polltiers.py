@@ -9,8 +9,9 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-# Seconds between real reads. The charge limits and schedule are changed in the Volvo app without any push to us, so they are
-# re-read on nearly every poll. Anything not listed is read on every poll.
+# Seconds between real reads. The charge limits and schedules are changed in the Volvo app without any push to us, so they
+# are re-read every 5 minutes (and straight after a change from Home Assistant), as on Polestar C3. Anything not listed is
+# read on every poll.
 SLOW_TTLS: dict[str, float] = {
     "software_info": 3600.0,
     "ota_schedule": 3600.0,
@@ -20,11 +21,11 @@ SLOW_TTLS: dict[str, float] = {
     "fuel": 900.0,
     # The last parked position only changes after a trip; the coordinator drops it from the cache when one ends.
     "location": 900.0,
-    "target_soc": 120.0,
-    "amp_limit": 120.0,
-    "global_charge_timer": 120.0,
-    "climate_timers": 120.0,
-    "engine_remote_start": 120.0,
+    "target_soc": 300.0,
+    "amp_limit": 300.0,
+    "global_charge_timer": 300.0,
+    "climate_timers": 300.0,
+    "engine_remote_start": 300.0,
     # Saved in the app, rarely changed; "at a location" is asked every poll once there is one.
     "charge_locations": 900.0,
     "data_sharing": 3600.0,
@@ -40,6 +41,10 @@ IN_USE_TTLS: dict[str, float] = {
     "location": 0.0,
     "engine_remote_start": 0.0,
 }
+
+# A section whose live stream has proven it pushes updates is polled only as a safety net, at most this often
+# (a pushed update counts as a read). Same as Polestar C3.
+STREAMED_POLL_SECONDS = 1800.0
 
 # A car that has said it is unreachable (power saving, no internet) for this long is polled at UNREACHABLE_FACTOR
 # times the idle interval, capped at UNREACHABLE_MAX_SECONDS. Live streams still show it waking up.
@@ -223,16 +228,17 @@ def car_awake(snap: dict[str, Any]) -> bool:
         return False
 
 
-def is_active(snap: dict[str, Any]) -> bool:
+def is_active(snap: dict[str, Any], *, charging_counts: bool = True) -> bool:
     """Heuristic: is something happening that needs the faster poll?
 
     Charging, a door, window or hatch open, the alarm, the climate or air purification running, or the car
     being used. A car that is merely plugged in (not charging), unlocked, or INACTIVE is **not** active: it can
     sit like that all night, and nothing changes quickly (a live stream still reports any change).
+    ``charging_counts=False`` when a proven battery stream already pushes the charge level.
     """
     try:
         batt = (snap.get("battery") or {}).get("battery") or {}
-        if batt.get("chargingStatus", "").startswith("CHARGING_STATUS_CHARGING"):
+        if charging_counts and batt.get("chargingStatus", "").startswith("CHARGING_STATUS_CHARGING"):
             return True
 
         ext = (snap.get("exterior") or {}).get("exterior") or {}

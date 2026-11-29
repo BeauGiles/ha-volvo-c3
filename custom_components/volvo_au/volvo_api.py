@@ -1675,10 +1675,13 @@ class VolvoClient:
             raise VolvoApiError(f"trip summary failed: {res.get('grpc_message') or res.get('error') or res.get('http_status')}")
         return journal.parse_summary(bytes.fromhex(res["frames"][0]))
 
-    async def snapshot(self, only: tuple[str, ...] | None = None) -> dict[str, Any]:
+    async def snapshot(
+        self, only: tuple[str, ...] | None = None, skip: frozenset[str] | set[str] = frozenset()
+    ) -> dict[str, Any]:
         """Pull everything in parallel-ish (sequential is fine; ~1s total).
 
         ``only`` reads just those sections, always fresh (a command's follow-up read, see polltiers.py).
+        ``skip`` leaves sections out (a proven live stream delivers them); they are missing from the result.
         """
         if self.rate_limit.remaining() > 0:
             raise VolvoRateLimitedError(f"pausing after too many requests for {self.rate_limit.remaining():.0f} s")
@@ -1709,6 +1712,8 @@ class VolvoClient:
             "last_trip": self.get_last_trip,
             "trips_month": self.get_trips_month,
         }
+        if skip:
+            readers = {n: fn for n, fn in readers.items() if n not in skip}
         if only is not None:
             readers = {n: fn for n, fn in readers.items() if n in only}
             due = dict(readers)

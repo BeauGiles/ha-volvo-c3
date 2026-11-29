@@ -17,13 +17,15 @@ Dates are 2026.
 - The Refresh button now reads everything: the slow readers (weather, software update, settings, charge locations), the trip journal and the car record. Before, it skipped anything still inside its slow-read window.
 - A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval, at most every 30 minutes.
 - A live update connection that times out after a quiet spell reconnects at once rather than backing off as if it had failed.
+- Charge settings, charge and climate timers and engine remote start are read every 5 minutes instead of every 2 (and still straight after a change from Home Assistant), as on Polestar C3.
+- Once a live stream has proven Volvo pushes updates on it, what it delivers (battery, doors and locks, odometer, usage mode, climate, air purification, parked location) is polled only every 30 minutes as a safety net, and charging alone no longer needs the 1 minute poll when the battery stream is proven. Same rules as Polestar C3.
 
 ### Added
 
 - The parked location is a live update stream too (StreamLastParkedLocations), so a new parking spot shows up when Volvo sends it rather than at the next poll.
 - When Volvo answers "too many requests" (HTTP 429 or gRPC RESOURCE_EXHAUSTED), polling pauses for 5 minutes, then 10, 20 and up to an hour if it happens again; entities keep their last values meanwhile. Diagnostics show how often it happened.
-- Diagnostics count the requests made to each Volvo API method since setup, so the effect of the poll settings can be measured.
-- A stream whose task stopped, or whose connection stays open but delivers nothing for 15 minutes, is restarted after the next good poll.
+- Diagnostics count the requests made to each Volvo API method since setup, with a daily rate once an hour has been counted, so the effect of the poll settings can be measured.
+- A stream whose task stopped, or whose connection stays open but delivers nothing for three idle intervals (15 minutes by default), is restarted after the next good poll.
 
 ## 0.5.7 (29 November)
 

@@ -103,6 +103,17 @@ def test_charging_or_something_open_or_in_use_is_active():
     assert polltiers.is_active({}) is False
 
 
+def test_charging_counts_unless_a_stream_pushes_it():
+    charging = {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}
+    assert polltiers.is_active(charging, charging_counts=False) is False
+
+
+def test_charge_settings_and_timers_are_read_every_5_minutes_like_polestar():
+    for name in ("target_soc", "amp_limit", "global_charge_timer", "climate_timers", "engine_remote_start"):
+        assert polltiers.SLOW_TTLS[name] == 300.0
+    assert polltiers.STREAMED_POLL_SECONDS == 1800.0
+
+
 def test_unlocked_or_inactive_alone_is_not_active():
     # Both cars report INACTIVE while charging and for ~10 min after parking; that used to poll every minute all night.
     assert polltiers.is_active({"availability": {"availability": {"usageMode": "USAGE_MODE_INACTIVE"}}}) is False
