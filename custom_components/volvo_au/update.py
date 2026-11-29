@@ -1,7 +1,4 @@
-"""Software update entity: the car's OTA update as the Volvo app shows it, with install now and scheduling.
-
-Matches the Polestar C3 Software update entity (same backend services, same attributes and services).
-"""
+"""Software update entity: the car's OTA update as the Volvo app shows it, with install now and scheduling."""
 
 from __future__ import annotations
 

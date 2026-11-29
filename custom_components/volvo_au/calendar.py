@@ -1,9 +1,9 @@
-"""Volvo C3 calendar platform: parking climate timers, one calendar per timer slot (as in the Polestar integration).
+"""Volvo C3 calendar platform: parking climate timers, one calendar per timer slot.
 
 Each calendar shows when its timer next has the car ready. Creating, moving or deleting the event creates, changes
 or deletes the timer in the car. A timer switched off in the app shows no event; its details are on the calendar's
 attributes, and creating an event in its slot replaces it (chronos ParkingClimateTimerService). The calendars live under Configuration and
-are off until enabled, like the Polestar ones.
+are off until enabled.
 """
 
 from __future__ import annotations

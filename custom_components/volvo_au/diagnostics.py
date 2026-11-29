@@ -56,7 +56,7 @@ _MIN_SECONDS_FOR_RATE = 3600  # the startup burst (every read once) would make a
 
 
 def _api_call_diagnostics(client: Any) -> dict[str, Any]:
-    """Requests per method since setup, and the daily rate once an hour has been counted (as on Polestar C3)."""
+    """Requests per method since setup, and the daily rate once an hour has been counted."""
     total = sum(client.api_calls.values())
     elapsed = max((datetime.now(UTC) - client.api_calls_since).total_seconds(), 1.0)
     return {

@@ -379,7 +379,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = time.time()
         # Detect the end of a trip: the car stops being driven. It goes DRIVING -> INACTIVE as soon as it's
         # parked and only reaches ABANDONED minutes later, so waiting for ABANDONED started too late. For 5 minutes
-        # the car counts as active (as on Polestar C3), and the parked location is re-read 1 and 3 minutes in.
+        # the car counts as active, and the parked location is re-read 1 and 3 minutes in.
         try:
             trip = on_a_trip(snap)
             if trip is not None:  # a missing or unknown reading neither starts nor ends a trip
@@ -564,7 +564,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         nothing for STALE_POLL_INTERVALS idle intervals."""
         if not self._live_updates or not self._stream_tasks:
             return
-        stale_after = self._idle_interval * STALE_POLL_INTERVALS  # as on Polestar C3
+        stale_after = self._idle_interval * STALE_POLL_INTERVALS
         now = time.time()
         for name in (*STREAMS, *GRPC_STREAMS):
             task, policy = self._stream_tasks.get(name), self.stream_policies.get(name)

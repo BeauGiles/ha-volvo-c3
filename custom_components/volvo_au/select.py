@@ -70,7 +70,7 @@ class VolvoClimateHeating(VolvoEntity, SelectEntity, RestoreEntity):
         self.async_write_ha_state()
 
 
-# ChargeTargetLevelSettingType: 1 DAILY, 2 LONG_TRIP, 3 CUSTOM (same values as the Polestar integration's select).
+# ChargeTargetLevelSettingType: 1 DAILY, 2 LONG_TRIP, 3 CUSTOM.
 TARGET_SOC_MODES = {"daily": 1, "long_trip": 2, "custom": 3}
 
 
@@ -107,7 +107,7 @@ class VolvoTargetSocMode(VolvoEntity, SelectEntity):
         level = target.get("batteryChargeTargetLevel")
         if not isinstance(level, int) or isinstance(level, bool) or not 1 <= level <= 100:
             level = 100
-        # Like the Polestar integration: send the current level with the new mode; the car applies its own preset.
+        # Send the current level with the new mode; the car applies its own preset.
         res = await self.coordinator.client.set_target_soc(level, TARGET_SOC_MODES[option])
         self.coordinator.note_command("set_target_soc")
         raise_if_command_failed(res, "Target SoC mode")

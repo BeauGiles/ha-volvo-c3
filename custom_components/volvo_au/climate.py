@@ -72,7 +72,7 @@ def running_temperature(snap: dict[str, Any] | None) -> float | None:
     """The cabin temperature a running climate is aiming for, as the car reports it; None when it is not running.
 
     The XC40 sends ``requestedCompartmentTemperatureCelsius`` only while the climate runs (22 in its climate-on dump,
-    29 Nov 2026). The Climate target temperature number shows it then, as Polestar C3's does.
+    29 Nov 2026). The Climate target temperature number shows it then.
     """
     pc = ((snap or {}).get("parking_climatization") or {}).get("parkingClimatization") or {}
     if pc.get("runningStatus") not in ("RUNNING_STATUS_ON", "RUNNING_STATUS_PENDING"):

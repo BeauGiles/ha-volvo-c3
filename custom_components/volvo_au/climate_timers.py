@@ -1,6 +1,6 @@
 """Parking climate timers: the gateway's GetTimers reply, and conversions to and from calendar events.
 
-Ported from the Polestar integration's calendar (the same chronos ParkingClimateTimerService), working on the
+Built on the chronos ParkingClimateTimerService, working on the
 gateway's JSON instead of decoded protobuf. Pure module: no Home Assistant imports, so it is easy to test.
 """
 
@@ -11,7 +11,7 @@ from typing import Any
 
 from dateutil.rrule import DAILY, WEEKLY, rrulestr
 
-# Three calendars at most, like the Polestar integration; fewer when the car allows fewer timers.
+# Three calendars at most; fewer when the car allows fewer timers.
 CALENDAR_SLOTS = 3
 
 WEEKDAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")  # enum values 1..7
@@ -38,7 +38,7 @@ def slot_count(car: dict[str, Any] | None) -> int:
 
 
 def slot_label(slot: int, maximum: int, prefix: str) -> str:
-    """Name of a slot, without a number when the car has only one timer (as in the Polestar integration)."""
+    """Name of a slot, without a number when the car has only one timer."""
     return prefix if maximum == 1 else f"{prefix} {slot + 1}"
 
 
@@ -94,7 +94,7 @@ def timer_in_slot(reply: dict[str, Any] | None, slot: int) -> dict[str, Any] | N
 
 
 def attributes(timer: dict[str, Any]) -> dict[str, Any]:
-    """Entity attributes, the same keys as the Polestar integration."""
+    """Entity attributes."""
     return {
         "timer_id": timer["timer_id"],
         "index": timer["index"],

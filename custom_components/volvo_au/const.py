@@ -19,8 +19,8 @@ DEFAULT_SETTINGS_MINUTES = 30
 CONF_ACTIVE_INTERVAL = "active_interval"  # options: seconds between polls while something is happening
 
 # Cadence (seconds)
-POLL_IDLE = 600       # 10 min when the car is dormant (live updates bring changes; same as Polestar C3)
-POLL_ACTIVE = 120     # 2 min when "interesting" (charging, doors open, in use); same as Polestar C3
+POLL_IDLE = 600       # 10 min when the car is dormant (live updates bring changes)
+POLL_ACTIVE = 120     # 2 min when "interesting" (charging, doors open, in use)
 
 # Volvo OAuth / API
 ISSUER = "https://volvoid.eu.volvocars.com"
