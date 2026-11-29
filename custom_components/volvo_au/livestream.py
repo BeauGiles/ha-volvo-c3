@@ -21,6 +21,10 @@ BACKOFF_MAX = 600.0
 # happening, wait this long before reconnecting; the first line of the new connection is the current state, so a
 # change in the gap is only delayed, not lost. Activity (a command, the car waking, charging) ends the wait early.
 PARKED_RECONNECT_SECONDS = 300.0
+# Lookout streams: while parked they still reconnect after LOOKOUT_RECONNECT_SECONDS, so a door, lock, unlock, the
+# alarm or someone getting in shows within about 30 s, and wakes the other streams.
+LOOKOUT_STREAMS = frozenset({"exterior", "availability"})
+LOOKOUT_RECONNECT_SECONDS = 30.0
 
 # A stream connection that has delivered nothing for this many idle poll intervals is restarted after the next good
 # poll (the gateway may be keeping it open with blank keep-alive lines). Same as Polestar C3.
@@ -58,6 +62,7 @@ class StreamPolicy:
         self.updates = 0
         self.last_update: float | None = None  # epoch seconds
         self.last_connection_seconds: float | None = None  # how long the last connection stayed open
+        self.last_end_healthy = False  # the last connection ended normally (Volvo closed a working stream)
 
     def connection_opened(self) -> None:
         self.connected = True
@@ -93,7 +98,8 @@ class StreamPolicy:
         """Seconds to wait before reconnecting, or None to stop (this stream is a snapshot only)."""
         self.connected = False
         self.last_connection_seconds = seconds
-        if lines >= 2 or seconds >= PROVEN_AFTER_SECONDS:
+        self.last_end_healthy = lines >= 2 or seconds >= PROVEN_AFTER_SECONDS
+        if self.last_end_healthy:
             self.proven = True
             self._backoff = BACKOFF_START  # a healthy session: start the backoff over
         elif not self.proven and lines <= 1 and seconds < SNAPSHOT_ONLY_BELOW_SECONDS:
