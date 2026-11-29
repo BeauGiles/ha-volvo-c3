@@ -6,6 +6,12 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.15b1 (29 November, prerelease)
+
+### Fixed
+
+- Diagnostics count each stream's pushed updates exactly (lines after the first of a connection). They were worked out as lines minus connections, which undercounted, often to 0, whenever a connection ended without sending anything, such as a quiet timeout while parked. This shows which streams actually push changes, to decide which could be polled instead.
+
 ## 0.5.14 (29 November)
 
 ### Changed
