@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.16b2 (29 November)
+
 ### Added
 
 - A Car images sensor with every picture Volvo has of the car as built (paint, wheels and trim), read with one request a day. Each picture is an attribute named after it, such as `exterior_studio_side_left`, `exterior_studio_rear`, `interior_studio_driver`, and the app's top-view layers (`top_view_component_lfdo` for the left front door open, `top_view_component_chargingcable_charging`, and so on; a layer with several frames is a list). `exterior_back`, `exterior_front`, `exterior_side_left` and `exterior_side_right` repeat the studio pictures under the names Lovelace car cards look for, and `paint_colour` gives the paint as a hex colour. The state is the number of pictures and the sensor's own picture is the car. The links load in the browser straight from Volvo, and the attributes are kept out of the recorder database.
