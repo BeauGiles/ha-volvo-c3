@@ -26,7 +26,7 @@ Reports of what works and what doesn't on your model are welcome. Please [open a
 
 Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to the same Volvo Cars C3 platform, so most features are the same. Both READMEs share this table, each with its own integration in the first column.
 
-✅ supported · 🧪 experimental (limited testing) · ◐ only on cars that report it · ➖ not available
+✅ supported · 🧪 experimental (limited testing: see [TESTING.md](TESTING.md) to help confirm it) · ◐ only on cars that report it · ➖ not available
 
 ### Read
 
