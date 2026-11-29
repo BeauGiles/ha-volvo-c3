@@ -1231,14 +1231,14 @@ def test_a_parked_car_waits_5_minutes_before_reconnecting_a_closed_stream(volvo,
     assert waits == [("parked", 300.0)]
 
 
-def test_lookout_streams_keep_reconnecting_every_30_seconds_while_parked(volvo, monkeypatch):
+def test_the_doors_and_locks_lookout_keeps_reconnecting_every_30_seconds_while_parked(volvo, monkeypatch):
     import asyncio
 
     parked = {"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}
     coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, parked)
     asyncio.run(coordinator._reconnect_pause("exterior", 30.0))
-    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
-    assert waits == [("sleep", 30.0), ("sleep", 30.0)]
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))  # usage mode: the normal parked wait
+    assert waits == [("sleep", 30.0), ("parked", 300.0)]
 
 
 def test_a_door_or_lock_change_on_the_lookout_keeps_every_stream_live(volvo, monkeypatch):

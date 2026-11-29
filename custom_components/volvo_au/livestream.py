@@ -21,9 +21,10 @@ BACKOFF_MAX = 600.0
 # happening, wait this long before reconnecting; the first line of the new connection is the current state, so a
 # change in the gap is only delayed, not lost. Activity (a command, the car waking, charging) ends the wait early.
 PARKED_RECONNECT_SECONDS = 300.0
-# Lookout streams: while parked they still reconnect after LOOKOUT_RECONNECT_SECONDS, so a door, lock, unlock, the
-# alarm or someone getting in shows within about 30 s, and wakes the other streams.
-LOOKOUT_STREAMS = frozenset({"exterior", "availability"})
+# Lookout stream: while parked it still reconnects after LOOKOUT_RECONNECT_SECONDS, so a door, lock, unlock or the
+# alarm shows within about 30 s, and wakes the other streams. Doors and locks only, as on Polestar C3: getting in
+# unlocks the car first, so usage mode (0.5.11-0.5.13) mostly saw the same moment twice.
+LOOKOUT_STREAMS = frozenset({"exterior"})
 LOOKOUT_RECONNECT_SECONDS = 30.0
 
 # A stream connection that has delivered nothing for this many idle poll intervals is restarted after the next good
