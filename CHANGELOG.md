@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.12 (29 November)
+
 ### Fixed
 
 - A parked car swapping between Inactive and Abandoned no longer counts as someone at the car. On a hot afternoon an XC40 swapped about 30 times an hour after parking, and each swap kept every stream reconnecting every 2 minutes (about 8,700 requests a day). Both modes mean parked, so streams now keep the 5 minute wait. Getting in, a door, a lock or the alarm still wakes them at once.
