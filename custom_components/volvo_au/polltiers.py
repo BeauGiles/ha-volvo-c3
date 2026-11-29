@@ -253,6 +253,36 @@ def car_awake(snap: dict[str, Any]) -> bool:
         return False
 
 
+def active_reason(snap: dict[str, Any], *, charging_counts: bool = True) -> str | None:
+    """Why the car counts as active (see is_active), or None when it doesn't. Shown in diagnostics."""
+    try:
+        batt = (snap.get("battery") or {}).get("battery") or {}
+        if charging_counts and batt.get("chargingStatus", "").startswith("CHARGING_STATUS_CHARGING"):
+            return "charging"
+
+        ext = (snap.get("exterior") or {}).get("exterior") or {}
+        for key, v in ext.items():
+            if not isinstance(v, str):
+                continue
+            # Door/hood/tailgate/window/sunroof status enums end with _OPEN / _AJAR. Unlocked alone does not count.
+            if v.endswith("_OPEN") or v.endswith("_AJAR"):
+                return f"open: {key}"
+            # Alarm status enum ends with _TRIGGERED (exterior field 15, CarAlarmStatus).
+            if v.endswith("_TRIGGERED"):
+                return f"alarm: {key}"
+
+        um = _usage_mode(snap)
+        if um in AWAKE_MODES:
+            return f"usage mode {um.removeprefix('USAGE_MODE_').lower()}"
+        if _running(snap.get("parking_climatization"), "parkingClimatization"):
+            return "climate running"
+        if _running(snap.get("pre_cleaning"), "preCleaning"):
+            return "air purification running"
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 def is_active(snap: dict[str, Any], *, charging_counts: bool = True) -> bool:
     """Heuristic: is something happening that needs the faster poll?
 
@@ -261,26 +291,7 @@ def is_active(snap: dict[str, Any], *, charging_counts: bool = True) -> bool:
     sit like that all night, and nothing changes quickly (a live stream still reports any change).
     ``charging_counts=False`` when a proven battery stream already pushes the charge level.
     """
-    try:
-        batt = (snap.get("battery") or {}).get("battery") or {}
-        if charging_counts and batt.get("chargingStatus", "").startswith("CHARGING_STATUS_CHARGING"):
-            return True
-
-        ext = (snap.get("exterior") or {}).get("exterior") or {}
-        for v in ext.values():
-            if not isinstance(v, str):
-                continue
-            # Door/hood/tailgate/window/sunroof status enums end with _OPEN / _AJAR. Unlocked alone does not count.
-            if v.endswith("_OPEN") or v.endswith("_AJAR"):
-                return True
-            # Alarm status enum ends with _TRIGGERED (exterior field 15, CarAlarmStatus).
-            if v.endswith("_TRIGGERED"):
-                return True
-
-        return car_awake(snap)
-    except Exception:  # noqa: BLE001
-        pass
-    return False
+    return active_reason(snap, charging_counts=charging_counts) is not None
 
 
 def plugged_in(snap: dict[str, Any]) -> bool:

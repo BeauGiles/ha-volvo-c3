@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -59,6 +59,7 @@ from .polltiers import (
     UNREACHABLE_FACTOR,
     UNREACHABLE_MAX_SECONDS,
     car_awake,
+    active_reason,
     is_active,
     merge_sections,
     on_a_trip,
@@ -118,6 +119,18 @@ def _lookout_view(value: Any) -> Any:
     if isinstance(value, list):
         return [_lookout_view(v) for v in value]
     return value
+
+
+def _lookout_change(previous: Any, current: Any, path: str = "") -> str:
+    """The first field the lookout saw change, as ``path: old -> new``, for diagnostics."""
+    a, b = _lookout_view(previous), _lookout_view(current)
+    if isinstance(a, dict) and isinstance(b, dict):
+        for key in sorted(set(a) | set(b)):
+            if a.get(key) != b.get(key):
+                return _lookout_change(a.get(key), b.get(key), f"{path}.{key}" if path else key)
+    if a != b:
+        return f"{path or 'value'}: {a} -> {b}"
+    return "?"
 
 
 # Charging errors: listen while plugged in, or for this long after a command (2 or 3 connections of ~2 minutes).
@@ -226,7 +239,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Before 30 Nov 2026 every command started a minute of full 5 s polls (about 24 calls each).
         """
         self._last_command_at = time.time()
-        self._wake_streams()
+        self._wake_streams("command")
         sections = COMMAND_SECTIONS.get(method or "")
         if sections == ():
             return  # horn, flash: nothing to read back
@@ -385,7 +398,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         was_plugged_in = self.client._tiers.plugged_in
         self.client._tiers.plugged_in = plugged_in(snap)
         if self.client._tiers.plugged_in and not was_plugged_in:
-            self._wake_streams()  # start listening for charging errors
+            self._wake_streams("plugged in")  # start listening for charging errors
 
         if unreachable(snap):
             self._unreachable_since = self._unreachable_since or now
@@ -394,7 +407,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # A proven battery stream pushes the charge level, so charging alone doesn't need the faster poll.
         if post_trip or is_active(snap):
-            self._wake_streams()  # reconnect parked streams now: something is happening
+            # reconnect parked streams now: something is happening
+            self._wake_streams("trip just ended" if post_trip else active_reason(snap) or "active")
         if post_trip or is_active(snap, charging_counts=not self._stream_proven("battery")):
             seconds = float(self._active_interval)
         elif self._unreachable_since is not None and now - self._unreachable_since >= UNREACHABLE_AFTER_SECONDS:
@@ -442,14 +456,38 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _streams_lively(self) -> bool:
         """Reconnect closed streams at once: the car is active (charging, awake, a door open, climate), a trip
         just ended, or a command was sent in the last PARKED_RECONNECT_SECONDS."""
+        return self._lively_reason() is not None
+
+    def _lively_reason(self) -> str | None:
+        """Why closed streams reconnect at once right now (see _streams_lively), or None while they wait."""
         now = time.time()
         if now - getattr(self, "_last_command_at", 0.0) < PARKED_RECONNECT_SECONDS:
-            return True
+            return "command in the last 5 min"
         if getattr(self, "_activity_until", 0.0) > now:
-            return True
+            return f"lookout change in the last 5 min ({getattr(self, '_activity_cause', '?')})"
         if getattr(self, "_post_trip_until", 0.0) > now:
-            return True
-        return self.data is None or is_active(self.data)
+            return "trip ended in the last 5 min"
+        if self.data is None:
+            return "no data yet"
+        return active_reason(self.data)
+
+    def _note_reconnect(self, how: str) -> None:
+        counts = self.__dict__.setdefault("_reconnects", {})
+        counts[how] = counts.get(how, 0) + 1
+
+    def stream_pacing(self) -> dict[str, Any]:
+        """For diagnostics: why streams reconnect when they do. ``reconnects`` counts each decision after Volvo
+        closed a stream; ``wakes`` counts what cut a parked wait short."""
+        last = getattr(self, "_last_wake", None)
+        return {
+            "lively_now": self._lively_reason(),
+            "reconnects": dict(sorted(getattr(self, "_reconnects", {}).items())),
+            "wakes": dict(sorted(getattr(self, "_wakes", {}).items())),
+            "last_wake": (
+                {"reason": last[0], "at": datetime.fromtimestamp(last[1], tz=timezone.utc).isoformat()}
+                if last else None
+            ),
+        }
 
     def _driving(self) -> bool:
         return bool(self.data) and on_a_trip(self.data) is True
@@ -475,9 +513,13 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             reason = "waiting: unplugged and no recent command"
         return {"listening": bool(getattr(self, "_errors_connected", False)), "reason": reason}
 
-    def _wake_streams(self) -> None:
+    def _wake_streams(self, reason: str = "other") -> None:
         wake = self.__dict__.get("_stream_wake")
         if wake is not None:
+            if not wake.is_set():  # count what actually cuts waits short, not every frame while already awake
+                wakes = self.__dict__.setdefault("_wakes", {})
+                wakes[reason] = wakes.get(reason, 0) + 1
+                self._last_wake = (reason, time.time())
             wake.set()
 
     async def _reconnect_pause(self, name: str, delay: float, *, healthy: bool = True) -> None:
@@ -492,15 +534,20 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._wait_until_trip_ends()
             return
         wake.clear()
-        if self._streams_lively():
+        lively = self._lively_reason()
+        if lively is not None:
             wait = 0.0 if healthy else delay
+            self._note_reconnect(f"at once: {lively}")
         elif name in LOOKOUT_STREAMS:
             wait = max(delay, LOOKOUT_RECONNECT_SECONDS) if not healthy else LOOKOUT_RECONNECT_SECONDS
+            self._note_reconnect("lookout wait")
         else:
             try:
                 await asyncio.wait_for(wake.wait(), timeout=max(delay, PARKED_RECONNECT_SECONDS))
+                last = getattr(self, "_last_wake", None)
+                self._note_reconnect(f"parked wait cut short: {last[0] if last else '?'}")
             except TimeoutError:
-                pass
+                self._note_reconnect("parked wait (5 min)")
             return
         if wait > 0:
             await asyncio.sleep(wait)
@@ -653,7 +700,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # A door, lock, the alarm or usage mode changed (not just INACTIVE <-> ABANDONED): someone is at the car. Keep every stream live for a
             # while and reconnect the waiting ones now.
             self._activity_until = time.time() + PARKED_RECONNECT_SECONDS
-            self._wake_streams()
+            self._activity_cause = _lookout_change(previous, frame)
+            self._wake_streams(f"lookout: {self._activity_cause}")
         data = {**self.data, name: frame}
         self.data = data
         self.last_update_success = True
