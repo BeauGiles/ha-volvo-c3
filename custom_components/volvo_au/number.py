@@ -145,7 +145,7 @@ class VolvoTargetSoc(VolvoEntity, NumberEntity):
 class VolvoClimateTemperature(VolvoEntity, NumberEntity, RestoreEntity):
     """Temperature to use the next time climatization is started (EXPERIMENTAL, untested on a real car).
 
-    While the climate runs it shows the temperature the car reports it is aiming for, as Polestar C3's number does;
+    While the climate runs it shows the temperature the car reports it is aiming for;
     the saved setting is kept in the ``saved_setting`` attribute and is what the next start sends.
     """
 

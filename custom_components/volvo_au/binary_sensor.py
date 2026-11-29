@@ -44,7 +44,7 @@ _DOORS = ("frontLeftDoor", "frontRightDoor", "rearLeftDoor", "rearRightDoor")
 
 
 def any_door_open(snap: dict[str, Any]) -> bool | None:
-    """True when any of the four doors is open (the boot and bonnet are not doors), as on Polestar C3."""
+    """True when any of the four doors is open (the boot and bonnet are not doors)."""
     states = [_open(snap, door) for door in _DOORS]
     if all(v is None for v in states):
         return None

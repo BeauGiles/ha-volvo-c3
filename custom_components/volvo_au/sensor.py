@@ -59,8 +59,8 @@ def _path(snap: dict[str, Any], *keys: str) -> Any:
 
 _LOGGER = logging.getLogger(__name__)
 
-# The states of the three enum sensors. The stored state is the lowercase key (same as the Polestar
-# integration); strings.json turns it into text such as "Smart charging paused" for display.
+# The states of the three enum sensors. The stored state is the lowercase key; strings.json turns it into text
+# such as "Smart charging paused" for display.
 CHARGING_STATUS_OPTIONS = (
     "charging", "idle", "scheduled", "discharging", "error", "smart_charging", "done", "smart_charging_paused",
     # Only in chargingStatusV2, which the sensor reads first.
@@ -77,8 +77,7 @@ UNAVAILABLE_REASON_OPTIONS = (
 )
 CHARGER_POWER_STATUS_OPTIONS = ("no_power", "initializing", "available_but_inactive", "providing_power", "fault")
 USAGE_MODE_OPTIONS = ("abandoned", "inactive", "convenience", "active", "driving", "engine_on", "engine_off")
-# Climate states use the Polestar integration's keys, so automations read the same on both: "undefined" is
-# "Not running" (climate off), as it is there.
+# Climate states: "undefined" is "Not running" (climate off).
 CLIMATE_RUNNING_STATUS_OPTIONS = ("undefined", "start_attempt", "active")
 CLIMATE_REQUEST_TYPE_OPTIONS = ("undefined", "now_from_hmi", "now_from_remote", "timer", "keep_climate")
 _CLIMATE_RUNNING = {"RUNNING_STATUS_ON": "active", "RUNNING_STATUS_PENDING": "start_attempt"}
@@ -118,7 +117,7 @@ def charge_minutes(snap: dict[str, Any], field: str) -> int | None:
     """A charge-time estimate from the battery reply, or 0 when the reply arrived without it.
 
     Volvo sends the reply as JSON, which leaves out fields whose value is 0 (not charging), so a missing
-    estimate in a reply that has data means 0 minutes, as the Polestar integration shows it.
+    estimate in a reply that has data means 0 minutes.
     """
     record = _path(snap, "battery", "battery")
     if not isinstance(record, dict) or not record:
@@ -128,7 +127,7 @@ def charge_minutes(snap: dict[str, Any], field: str) -> int | None:
 
 
 def charger_power_status_raw(snap: dict[str, Any]) -> Any:
-    """Volvo's charger power status, with its ``NO_POWER_AVAILABLE`` read as Polestar's ``no_power``."""
+    """Volvo's charger power status, with its ``NO_POWER_AVAILABLE`` read as ``no_power``."""
     raw = _path(snap, "battery", "battery", "chargerPowerStatus")
     if isinstance(raw, str) and raw.endswith("NO_POWER_AVAILABLE"):
         return raw[: -len("_AVAILABLE")]
@@ -136,7 +135,7 @@ def charger_power_status_raw(snap: dict[str, Any]) -> Any:
 
 
 def unavailable_reason(snap: dict[str, Any]) -> str | None:
-    """Why the car cannot be reached, or ``none`` while it is available (as on Polestar C3)."""
+    """Why the car cannot be reached, or ``none`` while it is available."""
     avail = _path(snap, "availability", "availability")
     if not isinstance(avail, dict) or not avail:
         return None
@@ -151,7 +150,7 @@ def _climate(snap: dict[str, Any]) -> dict[str, Any] | None:
     return pc if isinstance(pc, dict) and pc else None
 
 
-# WeatherProtos.WeatherCondition in the Volvo app (Polestar C3 uses the same names).
+# WeatherProtos.WeatherCondition in the Volvo app (the app's names).
 WEATHER_CONDITIONS = {1: "Cloudy", 2: "Partly cloudy", 3: "Sunny", 4: "Rainy", 5: "Snowy"}
 
 
@@ -262,7 +261,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda s: charge_minutes(s, "estimatedChargingTimeToFullMinutes"),
     ),
-    # Battery fields 9 and 19, as in the Volvo app (and the Polestar integration's sensors of the same name).
+    # Battery fields 9 and 19, as in the Volvo app.
     VolvoSensorDescription(
         key="time_to_target",
         translation_key="time_to_target",
@@ -307,7 +306,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
             "CHARGER_CONNECTION_STATUS_",
         ),
     ),
-    # Battery fields 17 and 26, as in the Polestar integration. Hidden when the car's battery reply never has them.
+    # Battery fields 17 and 26. Hidden when the car's battery reply never has them.
     VolvoSensorDescription(
         key="cold_battery_status",
         translation_key="cold_battery_status",
@@ -566,7 +565,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         native_unit_of_measurement="µg/m³",
         value_fn=lambda s: _path(s, "pre_cleaning", "preCleaning", "measuredParticulateMatter25"),
     ),
-    # Climate (parkingClimatization), matching the Polestar integration's climate sensors.
+    # Climate (parkingClimatization).
     VolvoSensorDescription(
         key="climate_running_status",
         requires_data="parking_climatization",

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 # Seconds between real reads. The charge limits and schedules are changed in the Volvo app without any push to us, so they
-# are re-read every 5 minutes (and straight after a change from Home Assistant), as on Polestar C3. Anything not listed is
+# are re-read every 5 minutes (and straight after a change from Home Assistant). Anything not listed is
 # read on every poll.
 SLOW_TTLS: dict[str, float] = {
     "software_info": 3600.0,
@@ -55,7 +55,7 @@ IN_USE_TTLS: dict[str, float] = {
 }
 
 # A section whose live stream has proven it pushes updates is polled only as a safety net, at most this often
-# (a pushed update counts as a read). Same as Polestar C3.
+# (a pushed update counts as a read).
 STREAMED_POLL_SECONDS = 1800.0
 
 # While a charger is connected.
@@ -101,8 +101,8 @@ class RateLimit:
         if self._clock() >= self.until:
             self._next = RATE_LIMIT_START_SECONDS
 
-# After a command only what it changes is re-read, at these delays (seconds), stopping as soon as it changes
-# (ported from Polestar C3). When every section involved has a live stream that has proven it pushes, the
+# After a command only what it changes is re-read, at these delays (seconds), stopping as soon as it changes.
+# When every section involved has a live stream that has proven it pushes, the
 # stream does the work and these are only a fallback.
 POST_COMMAND_DELAYS: tuple[int, ...] = (3, 5, 10, 15, 30, 60)
 STREAMED_POST_COMMAND_DELAYS: tuple[int, ...] = (10, 60)
@@ -136,7 +136,7 @@ COMMAND_SECTIONS: dict[str, tuple[str, ...]] = {
     "delete_climate_timer": ("climate_timers",),
 }
 
-# For POST_TRIP_SECONDS after a trip the car counts as active (as on Polestar C3), whether or not it is locked;
+# For POST_TRIP_SECONDS after a trip the car counts as active, whether or not it is locked;
 # the doors and locks stream shows the lock. The parked location is re-read at these delays (seconds) after the
 # trip ends, since Volvo may only update it a little after parking. 0.5.13 and earlier re-read the exterior every
 # 10 s instead and ended the window when the car locked, which could leave the new parked spot 15 minutes late.
@@ -224,7 +224,7 @@ class SlowTiers:
 
 # Usage modes in which someone is using the car. Not INACTIVE: a Polestar 2 and an XC40 report it while charging
 # and for about 10 minutes after parking (28-29 Nov 2026 dumps), so counting it polled every minute all night on
-# the charger. Same set as Polestar C3's car_awake.
+# the charger.
 AWAKE_MODES = frozenset(
     f"USAGE_MODE_{m}" for m in ("CONVENIENCE", "ACTIVE", "DRIVING", "ENGINE_ON", "ENGINE_OFF")
 )

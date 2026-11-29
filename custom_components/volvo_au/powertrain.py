@@ -284,7 +284,7 @@ WATCHED_SECTIONS = (
 )
 # Fields that not every car sends, as (section, record, field). The entity is hidden when the first reply for
 # that section has data but leaves the field out or says ``..._UNSPECIFIED`` (a car that supports cold battery
-# status says NORMAL, as on Polestar C3). Named here as ``<section>.<field>``.
+# status says NORMAL). Named here as ``<section>.<field>``.
 WATCHED_FIELDS = (
     ("battery", "battery", "chargingType"),
     ("battery", "battery", "chargerPowerStatus"),

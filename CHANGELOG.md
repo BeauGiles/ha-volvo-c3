@@ -35,7 +35,7 @@ Dates are 2026.
 
 ### Added
 
-- **Settings check interval** option (minutes, default 30, between 5 and 60): how often the charge and timer settings are read while the car is parked and unplugged. They are still read every 5 minutes while the car is in use or plugged in. Matches Polestar C3.
+- **Settings check interval** option (minutes, default 30, between 5 and 60): how often the charge and timer settings are read while the car is parked and unplugged. They are still read every 5 minutes while the car is in use or plugged in.
 
 ### Fixed
 
@@ -43,12 +43,12 @@ Dates are 2026.
 
 ### Changed
 
-- After a trip, the doors and locks are no longer re-read every 10 seconds: the doors and locks stream already shows the lock. The car counts as active for the full 5 minutes after a trip even once locked, as on Polestar C3.
-- New default poll intervals, the same as Polestar C3: idle 600 seconds (was 300) and active 120 (was 60). Live updates bring most changes as they happen, so polling only fills in the rest. A value you saved in the options is kept; set 600 and 120 there to use the new defaults. The active interval's minimum is now 30 seconds (was 10), as on Polestar C3.
-- The options screen is worded the same as Polestar C3's and no longer mentions Polestar. It also no longer says an unlocked car counts as active, which is no longer the case.
+- After a trip, the doors and locks are no longer re-read every 10 seconds: the doors and locks stream already shows the lock. The car counts as active for the full 5 minutes after a trip even once locked.
+- New default poll intervals: idle 600 seconds (was 300) and active 120 (was 60). Live updates bring most changes as they happen, so polling only fills in the rest. A value you saved in the options is kept; set 600 and 120 there to use the new defaults. The active interval's minimum is now 30 seconds (was 10).
+- The options screen is reworded and no longer mentions Polestar. It also no longer says an unlocked car counts as active, which is no longer the case.
 - Charge and timer settings (target charge level, amp limit, charge timer, climate timers) are read every 30 minutes while the car is parked, unplugged and quiet, instead of every 5. While the car is in use or plugged in (charging or not) they are still read every 5 minutes, and a change made from Home Assistant still shows at once. About 950 fewer requests a day while parked.
 - Health (service due, warning lights) is read every 5 minutes while the car is in use instead of every poll. On a 29 November drive it was a quarter of all requests. Still every 15 minutes while parked.
-- Only the doors and locks stream is the lookout while parked, as on Polestar C3. Usage mode waits 5 minutes between reconnects like the other streams: getting in unlocks the car first, which the lookout already catches. About 370 fewer requests a day while parked.
+- Only the doors and locks stream is the lookout while parked. Usage mode waits 5 minutes between reconnects like the other streams: getting in unlocks the car first, which the lookout already catches. About 370 fewer requests a day while parked.
 
 ## 0.5.13 (29 November)
 
@@ -91,17 +91,17 @@ Dates are 2026.
 
 ### Changed
 
-- After a command, only what it changes is re-read (for example the locks after Lock, the climate after Start climate), at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change. Horn and Flash re-read nothing. Before, every command started a minute of full 5-second polls of about 24 calls each. Same approach as Polestar C3.
+- After a command, only what it changes is re-read (for example the locks after Lock, the climate after Start climate), at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change. Horn and Flash re-read nothing. Before, every command started a minute of full 5-second polls of about 24 calls each.
 - After a trip, only the doors and locks are re-read, every 10 seconds for up to 5 minutes, until the car is locked; the rest is polled at the active interval. Before, everything was polled every 5 seconds for those 5 minutes.
 - Diagnostics show more about each live update stream: whether it is connected, how many connections and readings there have been, how many were pushed updates, and when the last arrived. A stream now counts as proven as soon as a second reading arrives, rather than only when its connection closes.
-- The car no longer counts as in use just because it is unlocked or reports the Inactive usage mode. Both cars report Inactive while charging, so a car on the charger was polled every minute all night. In use now means Convenience, Active, Driving, Engine on or Engine off (the same as Polestar C3), a door or window open, the alarm, charging or the climate running.
+- The car no longer counts as in use just because it is unlocked or reports the Inactive usage mode. Both cars report Inactive while charging, so a car on the charger was polled every minute all night. In use now means Convenience, Active, Driving, Engine on or Engine off, a door or window open, the alarm, charging or the climate running.
 - Health, fuel and the parked location are read every 15 minutes while the car is parked, and on every poll while it is in use or just after a trip. Weather is read every 15 minutes, or every 5 while the car is in use.
 - The car record (powertrain and capabilities) is re-read once a day. It used to be read only when Home Assistant started.
 - The Refresh button now reads everything: the slow readers (weather, software update, settings, charge locations), the trip journal and the car record. Before, it skipped anything still inside its slow-read window.
 - A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval, at most every 30 minutes.
 - A live update connection that times out after a quiet spell reconnects at once rather than backing off as if it had failed.
-- Charge settings, charge and climate timers and engine remote start are read every 5 minutes instead of every 2 (and still straight after a change from Home Assistant), as on Polestar C3.
-- Once a live stream has proven Volvo pushes updates on it, what it delivers (battery, doors and locks, odometer, usage mode, climate, air purification, parked location) is polled only every 30 minutes as a safety net, and charging alone no longer needs the 1 minute poll when the battery stream is proven. Same rules as Polestar C3.
+- Charge settings, charge and climate timers and engine remote start are read every 5 minutes instead of every 2 (and still straight after a change from Home Assistant).
+- Once a live stream has proven Volvo pushes updates on it, what it delivers (battery, doors and locks, odometer, usage mode, climate, air purification, parked location) is polled only every 30 minutes as a safety net, and charging alone no longer needs the 1 minute poll when the battery stream is proven.
 
 ### Added
 
@@ -119,7 +119,7 @@ Dates are 2026.
 
 ### Changed
 
-- The Climate target temperature setting shows the temperature the car reports while the climate runs (the XC40 sends it only then), as Polestar C3's does. The saved setting, which the next start sends, is on its `saved_setting` attribute.
+- The Climate target temperature setting shows the temperature the car reports while the climate runs (the XC40 sends it only then). The saved setting, which the next start sends, is on its `saved_setting` attribute.
 
 ### Fixed
 
@@ -131,7 +131,7 @@ Dates are 2026.
 ### Added
 
 - Engine remote start, for petrol, diesel and plug-in hybrid cars that report it: an Engine remote start status sensor (off, starting, running, stopping, with start and end times), an Engine remote start refused sensor with the car's reason (key in car, door open, not in Park, low fuel and so on), an Engine remote stop button, and an Engine remote start run time setting, which starts at the car's own default and is sent with every start. Never created on an electric car. Experimental until a hybrid owner confirms.
-- Parking climate timers, as calendars like Polestar C3: one per timer slot, up to three (fewer if the car allows fewer), in the Configuration category and off by default. Add, move or delete an event to set, change or delete the timer in the car; a weekly repeat on chosen days is supported. A timer switched off in the app shows no event (its details are on the calendar's attributes); creating an event in its slot replaces it and switches it on. Hidden on cars that report no weekday timers. Experimental until tested from Home Assistant.
+- Parking climate timers, as calendars: one per timer slot, up to three (fewer if the car allows fewer), in the Configuration category and off by default. Add, move or delete an event to set, change or delete the timer in the car; a weekly repeat on chosen days is supported. A timer switched off in the app shows no event (its details are on the calendar's attributes); creating an event in its slot replaces it and switches it on. Hidden on cars that report no weekday timers. Experimental until tested from Home Assistant.
 - Target SoC mode select (Daily, Long trip, Custom), only on cars that report `supportsTargetChargeLevelPresets`, such as the EX30, EX90 and Polestar 4. The XC40 does not, so it never appears there.
 - At charge location binary sensor, on when the car is parked at one of the charge locations saved in the app, with the location's name and arrival time as attributes. It is only created once the car has a saved charge location.
 
@@ -173,17 +173,17 @@ Dates are 2026.
 
 ### Fixed
 
-- **A refused command says "in use" plainly.** While the car is being driven, a command now fails with "The car is in use, so it can't take commands", instead of calling the car offline or repeating "in use" twice. A car that really is offline gets "The car has been offline since 20:18 (…)". Matches Polestar C3.
+- **A refused command says "in use" plainly.** While the car is being driven, a command now fails with "The car is in use, so it can't take commands", instead of calling the car offline or repeating "in use" twice. A car that really is offline gets "The car has been offline since 20:18 (…)".
 
 ### Changed
 
-- **Live updates are no longer marked experimental** in the options dialog. They have been tested on an XC40, and every stream it offers pushes updates. The dialog also says live updates bring most changes and polling fills in the rest. Matches Polestar C3.
+- **Live updates are no longer marked experimental** in the options dialog. They have been tested on an XC40, and every stream it offers pushes updates. The dialog also says live updates bring most changes and polling fills in the rest.
 
 ## 0.5.2 (28 November)
 
 ### Changed
 
-- **The trip sensors say which trip they follow.** The car sends these for the trip meter you reset yourself, so they're now called Trip meter (manual trip), Average speed (trip) and Average consumption (trip), next to Trip meter (auto) and Average speed (auto). Only the display names change: entity IDs, history and automations stay the same. Matches Polestar C3.
+- **The trip sensors say which trip they follow.** The car sends these for the trip meter you reset yourself, so they're now called Trip meter (manual trip), Average speed (trip) and Average consumption (trip), next to Trip meter (auto) and Average speed (auto). Only the display names change: entity IDs, history and automations stay the same.
 
 ## 0.5.1 (28 November)
 
@@ -200,7 +200,7 @@ Dates are 2026.
   - Target SoC and Charge current show `updated_at` and `changed_by`. These settings have no sync status.
   - Climate timers aren't included, because neither car sends a sync status for them.
 
-  Matches Polestar C3.
+ 
 - **Air purification last cycle has attributes:**
   - `started_at`: when the cycle started.
   - `measured_at`: when the cabin air was last measured.
@@ -209,10 +209,10 @@ Dates are 2026.
   - `last_cycle_valid`.
   - `air_filter_health`, when the car reports it.
 
-  An XC40 sends 0 for both readings, so those two stay hidden until it measures something. Matches Polestar C3.
-- **Climate time remaining shows the longest climate run** as `max_runtime_minutes`, from the car record (30 on an XC40). Matches Polestar C3.
-- **Charge now.** A binary sensor shows whether charge now is overriding the charge timer, from the same state the app reads (`GetEnabledOverrideChargeTimerAction`). Its attributes say the exact state, including pending, and which charge-now button the app offers (`charge_now`, `resume_schedule` or `not_applicable`). It's shown when the car record says `supportsChargeNowTimerOverride`, as an XC40's does. Matches Polestar C3.
-- **Last charging error.** A diagnostic timestamp sensor listens to the backend's error stream, which stays silent until the car can't apply a change to charging or the climate timers. It then shows when that happened, with `setting`, `error` and `action` attributes, for example charge now, `car`, `start_override_charge_timer`. Its state changes, so automations can trigger on it. It runs with the live updates option. Matches Polestar C3.
+  An XC40 sends 0 for both readings, so those two stay hidden until it measures something.
+- **Climate time remaining shows the longest climate run** as `max_runtime_minutes`, from the car record (30 on an XC40).
+- **Charge now.** A binary sensor shows whether charge now is overriding the charge timer, from the same state the app reads (`GetEnabledOverrideChargeTimerAction`). Its attributes say the exact state, including pending, and which charge-now button the app offers (`charge_now`, `resume_schedule` or `not_applicable`). It's shown when the car record says `supportsChargeNowTimerOverride`, as an XC40's does.
+- **Last charging error.** A diagnostic timestamp sensor listens to the backend's error stream, which stays silent until the car can't apply a change to charging or the climate timers. It then shows when that happened, with `setting`, `error` and `action` attributes, for example charge now, `car`, `start_override_charge_timer`. Its state changes, so automations can trigger on it. It runs with the live updates option.
 - **The software update shows when the current software was installed.** An `installed_at` attribute comes from a field in the gRPC car record that neither app names (92); the REST car record doesn't have it. On an XC40 it's 4 Oct 2026, about 47 s after the 5.2.16 install finished. It's read every 6 hours and right after an install completes.
 - **Vehicle info shows the data sharing consent:** `data_sharing_enabled`, `data_sharing_car_in_sync` and `data_sharing_read_only`. Remote commands can fail while it's off. Read every hour.
 - **The VIN sensor shows the vehicle type code** from the car record: 536 for an XC40 / EX40, 534 for a Polestar 2.
@@ -222,38 +222,38 @@ Dates are 2026.
 
 ### Changed
 
-- **The Cabin air quality index sensor is now called Cabin PM2.5.** It has always shown PM2.5 in µg/m³, not the car's air quality index, which is now the `air_quality_index` attribute on Air purification last cycle. Only the display name changes: the entity ID, history and automations are the same. Matches Polestar C3.
+- **The Cabin air quality index sensor is now called Cabin PM2.5.** It has always shown PM2.5 in µg/m³, not the car's air quality index, which is now the `air_quality_index` attribute on Air purification last cycle. Only the display name changes: the entity ID, history and automations are the same.
 
 ### Fixed
 
-- **The OTA schedule's `relative_time` in diagnostics is now -2 when nothing is scheduled.** It used to show as 18446744073709551614, because the negative number was read as unsigned. Matches Polestar C3.
-- **The alarm sensor now reads the car's alarm.** It looked for `alarmStatus`, which the car never sends. The car sends `alarm`, for example `ALARM_STATUS_IDLE` on a parked XC40, so Alarm triggered could never turn on. The old key is still read as a fallback. Matches Polestar C3.
+- **The OTA schedule's `relative_time` in diagnostics is now -2 when nothing is scheduled.** It used to show as 18446744073709551614, because the negative number was read as unsigned.
+- **The alarm sensor now reads the car's alarm.** It looked for `alarmStatus`, which the car never sends. The car sends `alarm`, for example `ALARM_STATUS_IDLE` on a parked XC40, so Alarm triggered could never turn on. The old key is still read as a fallback.
 - **The quick polling after a trip starts when the car is parked.** At the end of a trip the integration polls every 5 seconds for 5 minutes, so the lock state catches up when the car is locked, and checks the trip journal for the new trip more often. It used to wait for the car to report Abandoned, which an XC40 only does 7–10 minutes after parking, by when the driver has usually locked it and left. It now starts as soon as the car stops reporting Driving (or Engine on). A missing or unknown usage mode no longer counts as the end of a trip.
 - **The tailgate lock reads the car's own tailgate lock signal.** It used to guess from the central lock and remember a tailgate unlock sent from Home Assistant, because no separate signal was known. The exterior reply carries `tailgateLock` (seen on an XC40), so it's used when present. After an unlock from Home Assistant, the lock shows unlocked until the car sends a newer reading. Cars without the signal keep the old behaviour.
 - **The charge current slider follows the car's own range.** The car record says which currents the car accepts: 6–32 A on an Australian XC40, up to 48 A in North America. The slider was fixed at 6–32 A.
 - **The Target SoC slider starts at the car's own minimum.** The car record says the lowest target charge level the car accepts (50 % on an XC40). The slider used to start at 20 %, so values the car would refuse could be picked. When the car record doesn't say, it still starts at 20 %.
-- **Start charging, Stop charging, Charge current and Charge limit report it when the car's service says no.** These charging commands only checked that Volvo's server took the request, so a refusal looked like a success. Their reply is now read too: a charge-now reply with a validation, internal or not-found error, or a SetAmpLimit or SetTargetSoc reply that says the car is offline or reported an error, raises an error in Home Assistant. A reply without a status is let through as before. Volvo's replies to these commands are now logged at INFO, like the other commands, so we can confirm the format on a real car. Matches Polestar C3 ([#52](https://github.com/BeauGiles/ha-polestar-c3/pull/52)), from ericyew ([67952fd](https://github.com/ericyew/unofficial-polestar-api/commit/67952fdf5d5bf453d52fc3a7a992b613c288598b)).
+- **Start charging, Stop charging, Charge current and Charge limit report it when the car's service says no.** These charging commands only checked that Volvo's server took the request, so a refusal looked like a success. Their reply is now read too: a charge-now reply with a validation, internal or not-found error, or a SetAmpLimit or SetTargetSoc reply that says the car is offline or reported an error, raises an error in Home Assistant. A reply without a status is let through as before. Volvo's replies to these commands are now logged at INFO, like the other commands, so we can confirm the format on a real car., from ericyew ([67952fd](https://github.com/ericyew/unofficial-polestar-api/commit/67952fdf5d5bf453d52fc3a7a992b613c288598b)).
 
 ## 0.4.1 (27 November)
 
 ### Added
 
-- **Charging type** (none, AC, DC, wireless) and **Charger power status** sensors, matching Polestar C3 (battery fields 17 and 26). Read as `chargingType` and `chargerPowerStatus`, which an XC40 sends (Volvo's `NO_POWER_AVAILABLE` shows as No power); a car whose battery reply never has them gets them hidden on the first poll, like other features it lacks.
-- **Cold battery status**, **Average speed (auto)**, **Unavailable reason**, **Any door open** and **Climate active**, matching Polestar C3. Cold battery status is hidden on a car whose first battery reply says `UNSPECIFIED` (an XC40 does, like the Polestar 2), and Average speed (auto) on one that never sends it. Climate active follows parking climatization, so it is hidden with the other climate sensors on a car without it.
+- **Charging type** (none, AC, DC, wireless) and **Charger power status** sensors (battery fields 17 and 26). Read as `chargingType` and `chargerPowerStatus`, which an XC40 sends (Volvo's `NO_POWER_AVAILABLE` shows as No power); a car whose battery reply never has them gets them hidden on the first poll, like other features it lacks.
+- **Cold battery status**, **Average speed (auto)**, **Unavailable reason**, **Any door open** and **Climate active**. Cold battery status is hidden on a car whose first battery reply says `UNSPECIFIED` (an XC40 does, like the Polestar 2), and Average speed (auto) on one that never sends it. Climate active follows parking climatization, so it is hidden with the other climate sensors on a car without it.
 - Diagnostics downloads now also redact the battery pack serial number and Plug & Charge ID.
 
 ### Fixed
 
-- **Time to full charge**, **Time to target charge** and **Time to minimum SoC** read 0 min when not charging, instead of unknown. Volvo's JSON reply leaves out fields that are 0; Polestar C3 already showed 0.
+- **Time to full charge**, **Time to target charge** and **Time to minimum SoC** read 0 min when not charging, instead of unknown. Volvo's JSON reply leaves out fields that are 0.
 
 ## 0.4.0 (27 November)
 
 ### Added
 
-- **Software update** entity, matching Polestar C3: the update Volvo offers for the car, with its state, schedule and release title. **Install** starts it now, and the `volvo_au.schedule_ota` (delay in minutes) and `volvo_au.cancel_ota` services schedule or cancel it, using the Volvo app's own OTA scheduler (`ota_mobcache.SchedulerService`). The installed version comes from the car record and is kept across restarts. Install is offered only when the car says it allows remote install scheduling (an XC40 does). Reads correctly on an XC40 (5.2.16, up to date); install, schedule and cancel are untested, as no update was waiting.
-- **Battery thermal event** binary sensor (safety): a high-voltage battery thermal event reported by the car (`batteryThermalEventTriggered`, health field 48, as named in the Volvo app, which has a help screen for it). The car leaves the field out when there is no event, so it reads off. Listed under Diagnostic. Matches Polestar C3.
-- **Time to target charge** and **Time to minimum SoC** (diagnostic): the car's own charging time estimates (battery fields 9 and 19, as in the Volvo app). Matches Polestar C3.
-- **Climate running status** (Active, Start attempt, Not running), **Climate request type** (diagnostic: now from car, now from remote, timer, keep climate) and **Climate time remaining**, from the parking climatization record the Climate switch already reads. The state keys match Polestar C3's, so automations read the same on both. Not yet seen from a real car.
+- **Software update** entity: the update Volvo offers for the car, with its state, schedule and release title. **Install** starts it now, and the `volvo_au.schedule_ota` (delay in minutes) and `volvo_au.cancel_ota` services schedule or cancel it, using the Volvo app's own OTA scheduler (`ota_mobcache.SchedulerService`). The installed version comes from the car record and is kept across restarts. Install is offered only when the car says it allows remote install scheduling (an XC40 does). Reads correctly on an XC40 (5.2.16, up to date); install, schedule and cancel are untested, as no update was waiting.
+- **Battery thermal event** binary sensor (safety): a high-voltage battery thermal event reported by the car (`batteryThermalEventTriggered`, health field 48, as named in the Volvo app, which has a help screen for it). The car leaves the field out when there is no event, so it reads off. Listed under Diagnostic.
+- **Time to target charge** and **Time to minimum SoC** (diagnostic): the car's own charging time estimates (battery fields 9 and 19, as in the Volvo app).
+- **Climate running status** (Active, Start attempt, Not running), **Climate request type** (diagnostic: now from car, now from remote, timer, keep climate) and **Climate time remaining**, from the parking climatization record the Climate switch already reads. Not yet seen from a real car.
 
 ### Fixed
 
@@ -261,11 +261,11 @@ Dates are 2026.
 
 ### Changed
 
-- **Charge port hidden on electric XC40 and C40.** On these cars (CMA platform, like the Polestar 2) the charge port status stays closed even with a cable in, so the sensor is disabled. It is decided from the car's model and engine type, as no capability flag covers it; you can still enable it. Matches Polestar C3 on the Polestar 2.
+- **Charge port hidden on electric XC40 and C40.** On these cars (CMA platform, like the Polestar 2) the charge port status stays closed even with a cable in, so the sensor is disabled. It is decided from the car's model and engine type, as no capability flag covers it; you can still enable it.
 - **Honk and flash is now Lights and horn, and Honk is now Horn**, as the Polestar app calls them (Flash lights already matched). The entity IDs are unchanged.
-- **Boot and bonnet, not tailgate and hood.** Hood is now **Bonnet** (Australian and UK wording). The Tailgate binary sensor is now **Boot**, and the Tailgate control and Close tailgate buttons are **Open boot** and **Close boot**, matching Boot lock and the Australian wording. Their icons were blank (`mdi:truck-tailgate` is not a Material Design icon) and are now `mdi:arrow-up-box` and `mdi:arrow-down-box`. Only names and icons change; existing entity IDs stay. Matches Polestar C3.
-- **Connection reads "In use" while the car is being used**, matching the Volvo app, instead of "Offline: car in use" ("In use from the app" for Volvo's remote-use reason). Volvo reports the car unavailable for remote commands while it is driven, so it never really was offline. Other reasons still read "Offline: …". The In use binary sensor is unchanged. Matches Polestar C3.
-- **Entity sections tidied**, matching Polestar C3: **12V battery**, **Brake fluid**, **Light status**, **Engine coolant low**, **Oil level low** and **Software version** move to Diagnostic (health warnings that normally read OK, and versions).
+- **Boot and bonnet, not tailgate and hood.** Hood is now **Bonnet** (Australian and UK wording). The Tailgate binary sensor is now **Boot**, and the Tailgate control and Close tailgate buttons are **Open boot** and **Close boot**, matching Boot lock and the Australian wording. Their icons were blank (`mdi:truck-tailgate` is not a Material Design icon) and are now `mdi:arrow-up-box` and `mdi:arrow-down-box`. Only names and icons change; existing entity IDs stay.
+- **Connection reads "In use" while the car is being used**, matching the Volvo app, instead of "Offline: car in use" ("In use from the app" for Volvo's remote-use reason). Volvo reports the car unavailable for remote commands while it is driven, so it never really was offline. Other reasons still read "Offline: …". The In use binary sensor is unchanged.
+- **Entity sections tidied**: **12V battery**, **Brake fluid**, **Light status**, **Engine coolant low**, **Oil level low** and **Software version** move to Diagnostic (health warnings that normally read OK, and versions).
 - **README:** an unofficial and unsupported warning at the top and a fuller Disclaimer, pointing to Volvo's official Home Assistant integration for the regions its API supports.
 - Documentation uses GitHub alert boxes (note, tip, important, warning) for the points that matter.
 - **FAQ: new Volvo sign-in page.** Since late November Volvo ID forwards sign-in to a new page on `auth.volvocars.com`. The integration works with it unchanged (tested 27 November with Reconfigure); the FAQ explains what to expect.
@@ -284,7 +284,7 @@ Dates are 2026.
 - **The Connection sensor state is short:** `Online`, `Offline: <short reason>` or `Unknown`. The longer explanation and `offline_since` are attributes.
 - **Entities were removed or merged** (see Removed). Registry entries for them are deleted at setup.
 - **Display names changed**, entity IDs did not. Cards that show the entity's own name will look different; cards with hand-typed names will not.
-- **Why it is called "Volvo C3":** the integration uses Volvo's C3 services, the same ones the Volvo Cars app uses, not Volvo's official public API (which is not available in some countries, including Australia). Nothing in it is specific to one market, so it is named after the platform, not a country, in the same way as Polestar C3.
+- **Why it is called "Volvo C3":** the integration uses Volvo's C3 services, the same ones the Volvo Cars app uses, not Volvo's official public API (which is not available in some countries, including Australia). Nothing in it is specific to one market, so it is named after the platform, not a country.
 - The domain is still `volvo_au`. Changing it would orphan existing entries and entity IDs, so it is left for a later migration.
 
 ### Harmonised with Polestar C3

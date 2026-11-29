@@ -1583,7 +1583,7 @@ class VolvoClient:
         """Create (empty ``timer_id``) or update one timer: SetTimers {1 request, 2 ParkingClimateTimer}.
 
         ParkingClimateTimer: 1 timer_id, 2 index, 3 ready_at {1 hour, 2 minute}, 4 activated, 5 repeat,
-        6 weekdays (packed, MONDAY 1 .. SUNDAY 7). Same message as the Polestar integration sends.
+        6 weekdays (packed, MONDAY 1 .. SUNDAY 7).
         """
         def _v(field: int, value: int) -> bytes:
             return self._pb_varint(field, value) if value else b""

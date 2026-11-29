@@ -22,7 +22,7 @@ BACKOFF_MAX = 600.0
 # change in the gap is only delayed, not lost. Activity (a command, the car waking, charging) ends the wait early.
 PARKED_RECONNECT_SECONDS = 300.0
 # Lookout stream: while parked it still reconnects after LOOKOUT_RECONNECT_SECONDS, so a door, lock, unlock or the
-# alarm shows within about 30 s, and wakes the other streams. Doors and locks only, as on Polestar C3: getting in
+# alarm shows within about 30 s, and wakes the other streams. Doors and locks only: getting in
 # unlocks the car first, so usage mode (0.5.11-0.5.13) mostly saw the same moment twice.
 LOOKOUT_STREAMS = frozenset({"exterior"})
 LOOKOUT_RECONNECT_SECONDS = 30.0
@@ -34,7 +34,7 @@ DRIVING_PAUSED_STREAMS = frozenset({"odometer", "parking_climatization", "pre_cl
 DRIVING_RECHECK_SECONDS = 15.0  # a timer, not a request
 
 # A stream connection that has delivered nothing for this many idle poll intervals is restarted after the next good
-# poll (the gateway may be keeping it open with blank keep-alive lines). Same as Polestar C3.
+# poll (the gateway may be keeping it open with blank keep-alive lines).
 STALE_POLL_INTERVALS = 3
 
 # Snapshot key -> service path. Same calls as the one-off readers in volvo_api.py.
