@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.9 (29 November)
+
 ### Fixed
 
 - A live update stream now counts as reliable only once Volvo has actually pushed an update on it. In 0.5.8 a connection that merely stayed open for 2 minutes also counted, so the poll could stop reading the locks and charge level (to every 30 minutes) for a stream that never delivers. Diagnostics show `pushes_updates` per stream.
