@@ -27,6 +27,64 @@ SLOW_TTLS: dict[str, float] = {
     "software_installed": 21600.0,
 }
 
+# After a command only what it changes is re-read, at these delays (seconds), stopping as soon as it changes
+# (ported from Polestar C3). When every section involved has a live stream that has proven it pushes, the
+# stream does the work and these are only a fallback.
+POST_COMMAND_DELAYS: tuple[int, ...] = (3, 5, 10, 15, 30, 60)
+STREAMED_POST_COMMAND_DELAYS: tuple[int, ...] = (10, 60)
+
+# Client method -> the snapshot sections it changes. An empty tuple changes nothing we can read (horn,
+# flash); a method that isn't listed gets a full refresh at the delays above.
+_EXTERIOR = ("exterior",)
+COMMAND_SECTIONS: dict[str, tuple[str, ...]] = {
+    "lock": _EXTERIOR,
+    "unlock": _EXTERIOR,
+    "unlock_tailgate": _EXTERIOR,
+    "reduced_alarm": _EXTERIOR,
+    "window_control": _EXTERIOR,
+    "sunroof_control": _EXTERIOR,
+    "tailgate_control": _EXTERIOR,
+    "flash": (),
+    "honk": (),
+    "honk_and_flash": (),
+    "engine_remote_start": ("engine_remote_start", "availability"),
+    "engine_remote_stop": ("engine_remote_start", "availability"),
+    "charge_start": ("battery", "charge_now"),
+    "charge_stop": ("battery", "charge_now"),
+    "set_amp_limit": ("amp_limit",),
+    "set_target_soc": ("target_soc",),
+    "set_global_charge_timer": ("global_charge_timer",),
+    "climatization_start": ("parking_climatization",),
+    "climatization_stop": ("parking_climatization",),
+    "precleaning_start": ("pre_cleaning",),
+    "precleaning_stop": ("pre_cleaning",),
+    "set_climate_timer": ("climate_timers",),
+    "delete_climate_timer": ("climate_timers",),
+}
+
+# After a trip, only the exterior is re-read (every POST_TRIP_LOCK_EVERY seconds, for up to POST_TRIP_SECONDS)
+# until the car is centrally locked. Before 30 Nov 2026 this was a full 5 s poll for the whole 5 minutes.
+POST_TRIP_SECONDS = 300
+POST_TRIP_LOCK_EVERY = 10
+
+
+def sections_changed(before: dict[str, Any], data: dict[str, Any] | None) -> bool:
+    """True when any section differs from what it was when the command was sent (the car has reported back)."""
+    data = data or {}
+    return any(data.get(name) != value for name, value in before.items())
+
+
+def merge_sections(data: dict[str, Any] | None, fresh: dict[str, Any]) -> dict[str, Any]:
+    """A targeted read merged into the snapshot. A section that failed keeps its previous value."""
+    data = dict(data or {})
+    for name, value in fresh.items():
+        failed = isinstance(value, dict) and "_error" in value
+        if failed and data.get(name) and "_error" not in data[name]:
+            continue
+        data[name] = value
+    return data
+
+
 # Readers whose cache must be dropped when we change the value ourselves.
 INVALIDATED_BY: dict[str, tuple[str, ...]] = {
     "set_target_soc": ("target_soc",),

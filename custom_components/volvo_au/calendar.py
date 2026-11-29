@@ -139,6 +139,6 @@ class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
     async def _done(self, res: Any, what: str) -> None:
         if not isinstance(res, dict):
             res = {"ok": False, "error": f"unexpected reply {res!r}"}
-        self.coordinator.note_command()
+        self.coordinator.note_command("set_climate_timer")
         raise_if_command_failed(res, what)
         await self.coordinator.async_request_refresh()

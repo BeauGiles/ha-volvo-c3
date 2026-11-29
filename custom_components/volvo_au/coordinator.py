@@ -3,7 +3,9 @@
 Cadence:
 - idle: POLL_IDLE (5 min, an option) -> parked, even when plugged in but not charging
 - active: POLL_ACTIVE (1 min, an option) -> charging, in use, a door/window/lock open, climate running
-- post-command burst: POLL_POST_CMD_FAST (5 s) for POLL_POST_CMD_WINDOW (60 s)
+- after a command: only the sections it changes are re-read, at 3, 5, 10, 15, 30 and 60 s, stopping as soon
+  as they change (10 and 60 s when a proven live stream covers them); see polltiers.COMMAND_SECTIONS
+- after a trip: the active interval, plus an exterior-only read every 10 s until the car is locked (up to 5 min)
 """
 
 from __future__ import annotations
@@ -23,12 +25,20 @@ from .const import (
     DOMAIN,
     POLL_ACTIVE,
     POLL_IDLE,
-    POLL_POST_CMD_FAST,
-    POLL_POST_CMD_WINDOW,
 )
 from . import ota
 from .livestream import BACKOFF_MAX, BACKOFF_START, PROVEN_AFTER_SECONDS, STREAMS, StreamPolicy
-from .polltiers import is_active, on_a_trip
+from .polltiers import (
+    COMMAND_SECTIONS,
+    POST_COMMAND_DELAYS,
+    POST_TRIP_LOCK_EVERY,
+    POST_TRIP_SECONDS,
+    STREAMED_POST_COMMAND_DELAYS,
+    is_active,
+    merge_sections,
+    on_a_trip,
+    sections_changed,
+)
 from .climate_timers import max_timers
 from .powertrain import capability, has_combustion_engine, sections_without_data, supports_engine_remote_start
 from .volvo_api import VolvoApiError, VolvoAuthError, VolvoClient
@@ -113,24 +123,64 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.climate_temperature: float | None = None
         self.climate_seats: dict[str, str] = {}
 
-    def note_command(self) -> None:
-        """Call right after a Lock/Unlock so we re-poll fast for a minute."""
+    def note_command(self, method: str | None = None) -> None:
+        """Call right after a command. Re-reads what ``method`` (the client method) changes until it changes.
+
+        Before 30 Nov 2026 every command started a minute of full 5 s polls (about 24 calls each).
+        """
         self._last_command_at = time.time()
-        # Schedule a fast refresh in 2s (give the car time to react)
-        self.hass.async_create_task(self._burst_refresh())
+        sections = COMMAND_SECTIONS.get(method or "")
+        if sections == ():
+            return  # horn, flash: nothing to read back
+        self.hass.async_create_background_task(
+            self._command_refresh(sections), name=f"volvo-{self.client.vin}-{method or 'command'}-refresh"
+        )
 
-    async def _burst_refresh(self) -> None:
-        """Short polling burst right after a command."""
-        import asyncio
-
-        for delay in (2, 5, 10, 20, 40):
+    async def _command_refresh(self, sections: tuple[str, ...] | None) -> None:
+        """Re-read ``sections`` (everything when None) after a command, stopping once the car has reported back."""
+        names = sections or tuple((self.data or {}).keys())
+        before = {name: (self.data or {}).get(name) for name in names}
+        streamed = bool(sections) and all(self._stream_proven(name) for name in sections)
+        for delay in STREAMED_POST_COMMAND_DELAYS if streamed else POST_COMMAND_DELAYS:
             await asyncio.sleep(delay)
-            try:
-                await self.async_request_refresh()
-            except Exception:  # noqa: BLE001
-                pass
-            if time.time() - self._last_command_at > POLL_POST_CMD_WINDOW:
+            if sections_changed(before, self.data):
                 return
+            try:
+                if sections:
+                    await self.async_refresh_sections(*sections)
+                else:
+                    await self.async_request_refresh()
+            except Exception as err:  # noqa: BLE001 - a follow-up read must never raise into the event loop
+                _LOGGER.debug("Follow-up read after a command failed: %s", err)
+
+    async def async_refresh_sections(self, *sections: str) -> None:
+        """Read only these sections and merge them in, without moving the scheduled poll."""
+        if self.data is None:
+            await self.async_request_refresh()
+            return
+        fresh = await self.client.snapshot(only=sections)
+        data = merge_sections(self.data, fresh)
+        if data == self.data:
+            return
+        self.data = data
+        self.last_update_success = True
+        if self._adapt_interval(data):
+            self._schedule_refresh()
+        self.async_update_listeners()
+
+    async def _post_trip_lock_watch(self) -> None:
+        """After a trip, re-read the exterior until the car is centrally locked (up to POST_TRIP_SECONDS)."""
+        while self._post_trip_until > time.time():
+            await asyncio.sleep(POST_TRIP_LOCK_EVERY)
+            try:
+                await self.async_refresh_sections("exterior")
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Post-trip exterior read failed: %s", err)
+
+    def _stream_proven(self, name: str) -> bool:
+        """A live stream for this section is running and has shown that Volvo pushes updates on it."""
+        task, policy = self._stream_tasks.get(name), self.stream_policies.get(name)
+        return task is not None and not task.done() and policy is not None and policy.proven
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -168,15 +218,19 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = time.time()
         # Detect the end of a trip: the car stops being driven. It goes DRIVING -> INACTIVE as soon as it's
         # parked and only reaches ABANDONED minutes later, after the driver has usually locked it and left, so
-        # waiting for ABANDONED started the burst too late. Start a 5-min 5 s burst so the lock state catches up
-        # when the car is locked after parking. The burst clears early once the car is fully centrally locked.
+        # waiting for ABANDONED started the burst too late. For 5 minutes the exterior is re-read every 10 s so the
+        # lock state catches up when the car is locked after parking; that stops once it is centrally locked.
         try:
             trip = on_a_trip(snap)
             if trip is not None:  # a missing or unknown reading neither starts nor ends a trip
                 if self._prev_in_use and not trip:
-                    self._post_trip_until = now + 300
+                    self._post_trip_until = now + POST_TRIP_SECONDS
                     self.client.expect_new_trip()
-                    _LOGGER.debug("end of trip detected; starting 5 min lock burst")
+                    _LOGGER.debug("end of trip detected; watching the locks for up to 5 min")
+                    if self.hass is not None:
+                        self.hass.async_create_background_task(
+                            self._post_trip_lock_watch(), name=f"volvo-{self.client.vin}-post-trip-locks"
+                        )
                 self._prev_in_use = trip
         except Exception:  # noqa: BLE001
             pass
@@ -192,11 +246,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except Exception:  # noqa: BLE001
                 pass
 
-        if now - self._last_command_at < POLL_POST_CMD_WINDOW:
-            self.update_interval = timedelta(seconds=POLL_POST_CMD_FAST)
-        elif self._post_trip_until > now:
-            self.update_interval = timedelta(seconds=POLL_POST_CMD_FAST)
-        elif is_active(snap):
+        if self._post_trip_until > now or is_active(snap):
             self.update_interval = timedelta(seconds=self._active_interval)
         else:
             self.update_interval = timedelta(seconds=self._idle_interval)
@@ -234,11 +284,13 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         while True:
             started = time.monotonic()
             lines = 0
+            policy.connection_opened()
             try:
                 async for frame in self.client.stream_ndjson(path, self.client._vid_body()):
                     lines += 1
                     if lines == 2 and not policy.proven:
                         _LOGGER.info("Volvo pushes %s updates: live updates work for this service", name)
+                    policy.line_received(lines, time.time())
                     self._apply_stream_frame(name, frame)
             except asyncio.CancelledError:
                 raise

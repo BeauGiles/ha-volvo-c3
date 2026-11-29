@@ -214,8 +214,8 @@ During config-flow, you'll be sent to Volvo ID in a browser to sign in (+ 2FA). 
 
 Open **Settings → Devices & Services → Volvo C3 → Configure**.
 
-- **Idle poll interval** (default 300 seconds, between 60 and 86400) and **active poll interval** (default 60 seconds, between 10 and 3600, never slower than idle). The active interval is used while charging, with a door open, with climate on or while the car is in use. After a trip ends the integration polls every 5 seconds for 5 minutes (until you lock the car), and for 60 seconds after any command.
-- **Live updates** (experimental): keep a connection open to Volvo so changes arrive as they happen. If Volvo only ever sends one reading for a service, that service falls back to polling by itself.
+- **Idle poll interval** (default 300 seconds, between 60 and 86400) and **active poll interval** (default 60 seconds, between 10 and 3600, never slower than idle). The active interval is used while charging, with a door open, with climate on or while the car is in use. After a trip ends it re-reads only the doors and locks every 10 seconds for up to 5 minutes (until you lock the car). After a command it re-reads only what that command changes, at 3, 5, 10, 15, 30 and 60 seconds, and stops as soon as the car reports the change.
+- **Live updates** (experimental): keep a connection open to Volvo so changes arrive as they happen. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Diagnostics show, per service, whether a connection is open, how many readings arrived and when the last one did, so you can see whether Volvo pushes updates for your car.
 - **Driving journal** (off by default): adds Last trip, Trips this month and Distance this month, and the `get_trips` and `get_trips_summary` services. Off by default because trips include where you drove. The journal must also be turned on in the Volvo app.
 
 > [!NOTE]

@@ -6,6 +6,12 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- After a command, only what it changes is re-read (for example the locks after Lock, the climate after Start climate), at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change. Horn and Flash re-read nothing. Before, every command started a minute of full 5-second polls of about 24 calls each. Same approach as Polestar C3.
+- After a trip, only the doors and locks are re-read, every 10 seconds for up to 5 minutes, until the car is locked; the rest is polled at the active interval. Before, everything was polled every 5 seconds for those 5 minutes.
+- Diagnostics show more about each live update stream: whether it is connected, how many connections and readings there have been, how many were pushed updates, and when the last arrived. A stream now counts as proven as soon as a second reading arrives, rather than only when its connection closes.
+
 ## 0.5.7 (29 November)
 
 ### Added

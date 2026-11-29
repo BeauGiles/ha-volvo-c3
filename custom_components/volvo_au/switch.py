@@ -79,7 +79,7 @@ class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
         res = await getattr(self.coordinator.client, method)()
         if not isinstance(res, dict):
             res = {"ok": False, "error": f"unexpected reply {res!r}"}
-        self.coordinator.note_command()
+        self.coordinator.note_command(method)
         raise_if_command_failed(res, what)
         await self.coordinator.async_request_refresh()
 
@@ -129,7 +129,7 @@ class VolvoChargeScheduleSwitch(VolvoEntity, SwitchEntity):
         )
         if not res.get("ok"):
             _LOGGER.warning("SetGlobalChargeTimer failed: %s", res)
-        self.coordinator.note_command()
+        self.coordinator.note_command("set_global_charge_timer")
 
 
 class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
@@ -180,7 +180,7 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         )
         if not res.get("ok"):
             _LOGGER.warning("ClimatizationStart failed: %s", res)
-        self.coordinator.note_command()
+        self.coordinator.note_command("climatization_start")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         ensure_car_online(self.coordinator)
@@ -188,7 +188,7 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         res = await self.coordinator.client.climatization_stop()
         if not res.get("ok"):
             _LOGGER.warning("ClimatizationStop failed: %s", res)
-        self.coordinator.note_command()
+        self.coordinator.note_command("climatization_stop")
 
 
 class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
@@ -219,7 +219,7 @@ class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
         res = await self.coordinator.client.precleaning_start()
         if not res.get("ok"):
             _LOGGER.warning("PreCleaning start failed: %s", res)
-        self.coordinator.note_command()
+        self.coordinator.note_command("precleaning_start")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         ensure_car_online(self.coordinator)
@@ -227,4 +227,4 @@ class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
         res = await self.coordinator.client.precleaning_stop()
         if not res.get("ok"):
             _LOGGER.warning("PreCleaning stop failed: %s", res)
-        self.coordinator.note_command()
+        self.coordinator.note_command("precleaning_stop")

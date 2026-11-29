@@ -58,3 +58,25 @@ def test_stream_is_wired_into_setup_options_and_unload():
     coordinator = (ROOT / "coordinator.py").read_text()
     assert "self._adapt_interval(data)" in coordinator  # a pushed frame can change the poll speed too
     assert "CONF_LIVE_UPDATES" in (ROOT / "config_flow.py").read_text()
+
+
+def test_a_second_line_proves_the_stream_while_it_is_still_open():
+    # A connection that never closes was never judged before, so diagnostics could not say whether Volvo pushes.
+    policy = livestream.StreamPolicy()
+    policy.connection_opened()
+    policy.line_received(1, 1795900000.0)
+    assert policy.proven is False and policy.connected is True
+    policy.line_received(2, 1795900060.0)
+    assert policy.proven is True
+    summary = policy.summary()
+    assert summary["lines_received"] == 2 and summary["pushed_updates"] == 1 and summary["connections"] == 1
+    assert summary["last_line_at"].startswith("2026-11-28T")
+    policy.connection_ended(lines=2, seconds=90)
+    assert policy.summary()["connected"] is False
+
+
+def test_a_fresh_stream_reports_no_lines():
+    assert livestream.StreamPolicy().summary() == {
+        "proven": False, "snapshot_only": False, "connected": False, "connections": 0,
+        "lines_received": 0, "pushed_updates": 0, "last_line_at": None,
+    }
