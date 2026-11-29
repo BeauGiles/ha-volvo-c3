@@ -102,3 +102,16 @@ def test_only_a_pushed_line_lets_the_poll_rely_on_a_stream():
     assert policy.proven and not policy.pushed  # open and quiet: a stream, but no evidence Volvo pushes
     policy.line_received(2, 1.0)
     assert policy.pushed and policy.summary()["pushes_updates"] is True
+
+
+def test_pushed_updates_ignore_connections_that_sent_nothing():
+    policy = livestream.StreamPolicy()
+    for _ in range(3):  # quiet connections while parked: opened, timed out, nothing sent
+        policy.connection_opened()
+        policy.connection_went_quiet(0, 120.0)
+    policy.connection_opened()
+    for line in (1, 2, 3):
+        policy.line_received(line, 0.0)
+    policy.connection_ended(3, 120.0)
+    summary = policy.summary()
+    assert summary["connections"] == 4 and summary["lines_received"] == 3 and summary["pushed_updates"] == 2

@@ -69,6 +69,7 @@ class StreamPolicy:
         self.connected = False
         self.connections = 0
         self.updates = 0
+        self.pushed_updates = 0  # lines after the first of a connection: updates Volvo pushed, not the opening state
         self.last_update: float | None = None  # epoch seconds
         self.last_connection_seconds: float | None = None  # how long the last connection stayed open
         self.last_end_healthy = False  # the last connection ended normally (Volvo closed a working stream)
@@ -83,6 +84,7 @@ class StreamPolicy:
         self.updates += 1
         self.last_update = now
         if line_in_connection >= 2:
+            self.pushed_updates += 1
             self.proven = True
             self.pushed = True
 
@@ -94,7 +96,7 @@ class StreamPolicy:
             "connected": self.connected,
             "connections": self.connections,
             "lines_received": self.updates,
-            "pushed_updates": max(0, self.updates - self.connections),
+            "pushed_updates": self.pushed_updates,
             "last_connection_s": (
                 round(self.last_connection_seconds) if self.last_connection_seconds is not None else None
             ),
