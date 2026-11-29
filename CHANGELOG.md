@@ -6,6 +6,12 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.15b2 (29 November, prerelease)
+
+### Added
+
+- Diagnostics show why the streams reconnect when they do (`stream_pacing`): whether they are reconnecting at once right now and why (a trip ended, a command, a door or lock change and which one, or the car being active and how), how many reconnects followed each reason, how many waited the full 5 minutes while parked, and what cut a parked wait short. On 29 November the odometer, climate and air purification streams kept reconnecting every 2 minutes for at least 16 minutes after a trip ended, when they should have been waiting 5 minutes; this shows the cause.
+
 ## 0.5.15b1 (29 November, prerelease)
 
 ### Fixed

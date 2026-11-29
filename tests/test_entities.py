@@ -1347,7 +1347,7 @@ def test_charging_errors_are_listened_for_only_while_plugged_in_or_after_a_comma
 def test_plugging_in_wakes_the_error_stream(volvo, monkeypatch):
     coordinator, _ = _interval_coordinator(volvo, monkeypatch)
     woken = []
-    coordinator._wake_streams = lambda: woken.append(1)
+    coordinator._wake_streams = lambda reason="": woken.append(1)
     plugged = {"battery": {"battery": {"chargerConnectionStatus": "CHARGER_CONNECTION_STATUS_CONNECTED"}}}
     coordinator._adapt_interval(plugged)
     coordinator._adapt_interval(plugged)
@@ -1381,3 +1381,34 @@ def test_diagnostics_say_why_the_charging_error_stream_is_open(volvo, monkeypatc
     coordinator.client._tiers.plugged_in = True
     coordinator._errors_connected = True
     assert coordinator.charging_error_listener() == {"listening": True, "reason": "plugged in"}
+
+
+def test_diagnostics_say_why_streams_reconnect_when_they_do(volvo, monkeypatch):
+    import asyncio
+
+    locked = {"exterior": {"centralLock": "LOCK_STATUS_LOCKED", "timestamp": {"seconds": "1"}}}
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, {"exterior": locked})
+    coordinator._streamed, coordinator.async_update_listeners = set(), lambda: None
+    coordinator._schedule_refresh = lambda: None
+    coordinator.data = {"exterior": locked}
+    assert coordinator.stream_pacing()["lively_now"] is None
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    coordinator._apply_stream_frame("exterior", {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}})
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    pacing = coordinator.stream_pacing()
+    cause = "exterior.centralLock: LOCK_STATUS_LOCKED -> LOCK_STATUS_UNLOCKED"
+    assert pacing["lively_now"] == f"lookout change in the last 5 min ({cause})"
+    assert pacing["reconnects"] == {
+        "at once: " + pacing["lively_now"]: 1, "parked wait (5 min)": 1,
+    }
+    assert pacing["wakes"] == {f"lookout: {cause}": 1}
+    assert pacing["last_wake"]["reason"] == f"lookout: {cause}"
+
+
+def test_the_active_reason_names_what_is_happening(volvo):
+    from_polltiers = volvo.polltiers if hasattr(volvo, "polltiers") else None
+    reason = (from_polltiers or volvo.coordinator).active_reason
+    assert reason({"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}) is None
+    assert reason({"availability": {"availability": {"usageMode": "USAGE_MODE_CONVENIENCE"}}}) == "usage mode convenience"
+    assert reason({"exterior": {"exterior": {"tailgate": "OPEN_STATUS_OPEN"}}}) == "open: tailgate"
+    assert reason({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}) == "charging"
