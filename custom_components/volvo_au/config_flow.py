@@ -97,8 +97,10 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(CONF_IDLE_INTERVAL, default=opts.get(CONF_IDLE_INTERVAL, POLL_IDLE)): vol.All(
                         int, vol.Range(min=60, max=86400)
                     ),
-                    vol.Optional(CONF_ACTIVE_INTERVAL, default=opts.get(CONF_ACTIVE_INTERVAL, POLL_ACTIVE)): vol.All(
-                        int, vol.Range(min=10, max=3600)
+                    vol.Optional(
+                        CONF_ACTIVE_INTERVAL, default=max(30, opts.get(CONF_ACTIVE_INTERVAL, POLL_ACTIVE))
+                    ): vol.All(
+                        int, vol.Range(min=30, max=3600)
                     ),
                     vol.Optional(CONF_LIVE_UPDATES, default=opts.get(CONF_LIVE_UPDATES, True)): bool,
                     vol.Optional(CONF_DRIVING_JOURNAL, default=opts.get(CONF_DRIVING_JOURNAL, False)): bool,
