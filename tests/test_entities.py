@@ -1198,3 +1198,46 @@ def test_a_quiet_open_stream_does_not_replace_the_poll(volvo, monkeypatch):
     assert coordinator._streamed_sections_to_skip() == set()
     coordinator._adapt_interval({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}})
     assert coordinator.update_interval.total_seconds() == 60
+
+
+def _pause_coordinator(volvo, monkeypatch, data):
+    import asyncio
+
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    coordinator.data = data
+    coordinator._last_command_at = 0.0
+    coordinator._stream_wake = asyncio.Event()
+    waits = []
+
+    async def fake_wait_for(awaitable, timeout):
+        awaitable.close()
+        waits.append(("parked", timeout))
+        raise TimeoutError
+
+    async def fake_sleep(seconds):
+        waits.append(("sleep", seconds))
+
+    monkeypatch.setattr(volvo.coordinator.asyncio, "wait_for", fake_wait_for)
+    monkeypatch.setattr(volvo.coordinator.asyncio, "sleep", fake_sleep)
+    return coordinator, clock, waits
+
+
+def test_a_parked_car_waits_5_minutes_before_reconnecting_a_closed_stream(volvo, monkeypatch):
+    import asyncio
+
+    parked = {"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, parked)
+    asyncio.run(coordinator._reconnect_pause(30.0))
+    assert waits == [("parked", 300.0)]
+
+
+def test_an_active_car_or_a_recent_command_reconnects_at_once(volvo, monkeypatch):
+    import asyncio
+
+    charging = {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, charging)
+    asyncio.run(coordinator._reconnect_pause(0.0))
+    coordinator.data = {}
+    coordinator._last_command_at = clock[0] - 60  # a command a minute ago
+    asyncio.run(coordinator._reconnect_pause(30.0))
+    assert waits == [("sleep", 0.0), ("sleep", 30.0)]

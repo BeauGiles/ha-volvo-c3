@@ -6,6 +6,11 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- Volvo ends each live update connection after about 2 minutes, and every reconnect is a request: about 6,000 a day across the streams (29 November diagnostics). While the car is parked and nothing is happening, a closed stream now waits 5 minutes before reconnecting. Nothing is lost: the first reading of the new connection is the current state. A command, the car waking up, charging, an open door or the climate running reconnects at once, as before. About 70% fewer stream requests while parked.
+- Diagnostics show how long each stream's last connection stayed open (`last_connection_s`).
+
 ## 0.5.9 (29 November)
 
 ### Fixed

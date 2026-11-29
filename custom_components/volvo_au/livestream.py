@@ -16,6 +16,11 @@ PROVEN_AFTER_SECONDS = 120.0
 SNAPSHOT_ONLY_BELOW_SECONDS = 60.0
 BACKOFF_START = 30.0
 BACKOFF_MAX = 600.0
+# Volvo ends each stream connection after about 2 minutes even while it is healthy (29 Nov 2026 diagnostics: 6
+# connections per stream in 13.5 minutes), and every reconnect is a request. While the car is parked and nothing is
+# happening, wait this long before reconnecting; the first line of the new connection is the current state, so a
+# change in the gap is only delayed, not lost. Activity (a command, the car waking, charging) ends the wait early.
+PARKED_RECONNECT_SECONDS = 300.0
 
 # A stream connection that has delivered nothing for this many idle poll intervals is restarted after the next good
 # poll (the gateway may be keeping it open with blank keep-alive lines). Same as Polestar C3.
@@ -52,6 +57,7 @@ class StreamPolicy:
         self.connections = 0
         self.updates = 0
         self.last_update: float | None = None  # epoch seconds
+        self.last_connection_seconds: float | None = None  # how long the last connection stayed open
 
     def connection_opened(self) -> None:
         self.connected = True
@@ -75,6 +81,9 @@ class StreamPolicy:
             "connections": self.connections,
             "lines_received": self.updates,
             "pushed_updates": max(0, self.updates - self.connections),
+            "last_connection_s": (
+                round(self.last_connection_seconds) if self.last_connection_seconds is not None else None
+            ),
             "last_line_at": (
                 datetime.fromtimestamp(self.last_update, tz=timezone.utc).isoformat() if self.last_update else None
             ),
@@ -83,6 +92,7 @@ class StreamPolicy:
     def connection_ended(self, lines: int, seconds: float) -> float | None:
         """Seconds to wait before reconnecting, or None to stop (this stream is a snapshot only)."""
         self.connected = False
+        self.last_connection_seconds = seconds
         if lines >= 2 or seconds >= PROVEN_AFTER_SECONDS:
             self.proven = True
             self._backoff = BACKOFF_START  # a healthy session: start the backoff over
@@ -97,6 +107,7 @@ class StreamPolicy:
         """The connection timed out after a long silence. For a stream that has delivered, that is a normal end
         (nothing changed on a parked car), so reconnect at once; otherwise it counts as a failure."""
         self.connected = False
+        self.last_connection_seconds = seconds
         if lines >= 1 and (self.proven or seconds >= PROVEN_AFTER_SECONDS):
             self.proven = True
             self._backoff = BACKOFF_START
