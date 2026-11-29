@@ -6,6 +6,15 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- A live update stream now counts as reliable only once Volvo has actually pushed an update on it. In 0.5.8 a connection that merely stayed open for 2 minutes also counted, so the poll could stop reading the locks and charge level (to every 30 minutes) for a stream that never delivers. Diagnostics show `pushes_updates` per stream.
+
+### Changed
+
+- The charge now override state is read on every poll only while a charger is connected, and hourly otherwise (it only matters when a charge timer can be overridden).
+- The remote data sharing setting is read once a day instead of hourly.
+
 ## 0.5.8 (29 November)
 
 ### Changed
