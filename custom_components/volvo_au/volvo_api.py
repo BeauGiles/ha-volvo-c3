@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-from . import chronos, climate, journal, ota
+from . import chronos, climate, images, journal, ota
 from .polltiers import RateLimit, SlowTiers
 from .powertrain import CHARGING_SECTIONS
 from .const import (
@@ -1300,6 +1300,13 @@ class VolvoClient:
         frame = await self._grpc_first_frame(path, payload, timeout=timeout)
         return chronos.describe(frame) if frame else "no reply message"
 
+    async def get_car_images(self) -> dict[str, Any] | None:
+        """Every picture of the car in one request (see images.py). ``None`` when Volvo sends none."""
+        reply = await self.read_raw(
+            "/visualizationprovider.ImageUrlService/GetImageUrlCollections", self._pb_len_delim(1, self.vin.encode("ascii"))
+        )
+        return images.parse(reply)
+
     def stream_errors(self):
         """The chronos error stream: silent until a charging or climate timer change can't be applied."""
         return self.stream_ndjson("/chronos.services.v1.ErrorService/GetErrors", self._chronos_body())
@@ -1713,6 +1720,7 @@ class VolvoClient:
             "weather": self.get_weather_report,
             "last_trip": self.get_last_trip,
             "trips_month": self.get_trips_month,
+            "car_images": self.get_car_images,
         }
         if skip:
             readers = {n: fn for n, fn in readers.items() if n not in skip}

@@ -490,6 +490,9 @@
       "range_km": {
         "name": "Range"
       },
+      "car_images": {
+        "name": "Car images"
+      },
       "software_version": {
         "name": "Software version"
       },

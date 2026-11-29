@@ -143,6 +143,7 @@ def test_charge_settings_and_timers_every_30_minutes_parked_and_5_in_use_or_plug
     assert not any(tiers.cached(name)[0] for name in settings)  # 30 minutes on
     assert polltiers.SLOW_TTLS["engine_remote_start"] == 300.0
     assert polltiers.STREAMED_POLL_SECONDS == 1800.0
+    assert polltiers.SLOW_TTLS["car_images"] == 86400.0  # one request a day for every picture
 
 
 def test_unlocked_or_inactive_alone_is_not_active():

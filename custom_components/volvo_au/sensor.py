@@ -36,7 +36,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import chronos, engine_start, ota
+from . import chronos, engine_start, images, ota
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
@@ -671,7 +671,7 @@ async def async_setup_entry(
             "async_get_trips_summary",
             supports_response=SupportsResponse.ONLY,
         )
-    async_add_entities([VolvoLocationAddress(coordinator), VolvoSoftwareVersion(coordinator), VolvoVin(coordinator), VolvoVehicleInfo(coordinator), VolvoConnection(coordinator), VolvoChargingError(coordinator)])
+    async_add_entities([VolvoLocationAddress(coordinator), VolvoSoftwareVersion(coordinator), VolvoVin(coordinator), VolvoVehicleInfo(coordinator), VolvoConnection(coordinator), VolvoChargingError(coordinator), VolvoCarImages(coordinator)])
 
 
 class VolvoSensor(VolvoEntity, SensorEntity):
@@ -1062,6 +1062,42 @@ class VolvoSoftwareVersion(VolvoEntity, SensorEntity):
         if notes:
             attrs["release_notes"] = notes
         return attrs
+
+
+class VolvoCarImages(VolvoEntity, SensorEntity):
+    """The car's own pictures (as built: paint, wheels, trim), one attribute per picture, read once a day.
+
+    The state is the number of pictures. Attribute names are the picture names in snake_case
+    (``exterior_studio_side_left``, ``top_view_component_lfdo``, ...); a top-view layer with several frames is a list.
+    ``exterior_back``, ``exterior_front``, ``exterior_side_left`` and ``exterior_side_right`` repeat the studio
+    pictures under the names Lovelace car cards look for. The links load in the browser straight from Volvo.
+    """
+
+    _attr_translation_key = "car_images"
+    _attr_icon = "mdi:image-multiple"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unrecorded_attributes = frozenset({MATCH_ALL})  # about 60 links: keep them out of the database
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_car_images"
+
+    def _parsed(self) -> dict[str, Any] | None:
+        value = (self.coordinator.data or {}).get("car_images")
+        return value if isinstance(value, dict) and "images" in value else None
+
+    @property
+    def native_value(self) -> int | None:
+        parsed = self._parsed()
+        return len(parsed["images"]) if parsed else None
+
+    @property
+    def entity_picture(self) -> str | None:
+        return images.picture(self._parsed())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return images.attributes(self._parsed())
 
 
 class VolvoConnection(VolvoEntity, SensorEntity):
