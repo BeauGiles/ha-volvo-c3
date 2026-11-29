@@ -1257,6 +1257,24 @@ def test_a_door_or_lock_change_on_the_lookout_keeps_every_stream_live(volvo, mon
     assert waits == [("parked", 300.0)]  # live now: reconnected at once, no further wait
 
 
+def test_a_parked_car_swapping_inactive_and_abandoned_is_not_activity(volvo, monkeypatch):
+    import asyncio
+
+    def mode(m):
+        return {"availability": {"usageMode": f"USAGE_MODE_{m}", "timestamp": {"seconds": "1"}}}
+
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, {"availability": mode("ABANDONED")})
+    coordinator._streamed, coordinator.async_update_listeners = set(), lambda: None
+    coordinator._schedule_refresh = lambda: None
+    coordinator._apply_stream_frame("availability", mode("INACTIVE"))
+    coordinator._apply_stream_frame("availability", mode("ABANDONED"))
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    assert waits == [("parked", 300.0)]  # still parked: the 5-minute wait
+    coordinator._apply_stream_frame("availability", mode("CONVENIENCE"))
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    assert waits == [("parked", 300.0)]  # someone got in: reconnected at once
+
+
 def test_an_active_car_or_a_recent_command_reconnects_at_once(volvo, monkeypatch):
     import asyncio
 

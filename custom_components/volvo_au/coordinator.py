@@ -99,6 +99,24 @@ def _without_timestamps(value: Any) -> Any:
     return value
 
 
+# Usage modes that both mean parked. An XC40 can swap between them every few minutes for an hour or more after
+# parking on a hot day (29 Nov 2026: about 30 swaps an hour), so a swap is not someone at the car.
+_PARKED_USAGE_MODES = frozenset({"USAGE_MODE_INACTIVE", "USAGE_MODE_ABANDONED"})
+
+
+def _lookout_view(value: Any) -> Any:
+    """What the lookout compares: the reading without timestamps, with INACTIVE and ABANDONED counted as one."""
+    if isinstance(value, dict):
+        return {
+            k: ("PARKED" if k == "usageMode" and v in _PARKED_USAGE_MODES else _lookout_view(v))
+            for k, v in value.items()
+            if k != "timestamp" and not k.endswith("Timestamp")
+        }
+    if isinstance(value, list):
+        return [_lookout_view(v) for v in value]
+    return value
+
+
 class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Polls the iOS gateway with adaptive cadence."""
 
@@ -564,8 +582,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self.data is None or self.data.get(name) == frame:
             return
         previous = self.data.get(name)
-        if name in LOOKOUT_STREAMS and previous and _without_timestamps(previous) != _without_timestamps(frame):
-            # A door, lock, the alarm or usage mode changed: someone is at the car. Keep every stream live for a
+        if name in LOOKOUT_STREAMS and previous and _lookout_view(previous) != _lookout_view(frame):
+            # A door, lock, the alarm or usage mode changed (not just INACTIVE <-> ABANDONED): someone is at the car. Keep every stream live for a
             # while and reconnect the waiting ones now.
             self._activity_until = time.time() + PARKED_RECONNECT_SECONDS
             self._wake_streams()
