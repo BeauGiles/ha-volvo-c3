@@ -98,6 +98,51 @@ def fuel_tank_litres(car: dict[str, Any] | None) -> float | None:
     return None
 
 
+# Marker in the coordinator's no_data_sections: an engine car's first battery read had no charge level.
+NO_CHARGING = "no_charging"
+
+# Sections only a car with a charging plug has: the battery and charging services.
+CHARGING_SECTIONS = frozenset(
+    {"battery", "target_soc", "amp_limit", "global_charge_timer", "charge_locations", "at_charge_location", "charge_now"}
+)
+
+
+# Engine types with no charging plug. Volvo's public API gives a plug-in hybrid its own fuel type (PETROL/ELECTRIC)
+# and a mild hybrid plain PETROL or DIESEL; the C3 record is taken to do the same with PETROL_HYBRID and PETROL.
+_NO_PLUG_ENGINE_TYPES = frozenset({"petrol", "diesel"})
+
+
+def has_charging(car: dict[str, Any] | None) -> bool | None:
+    """False when the record says the car has an engine and no plug: petrol, diesel or mild hybrid.
+
+    An assumption, as no such car has been seen yet: the engine type is plain petrol or diesel, or the record gives
+    an engine and a battery capacity of 0. An electric car is never counted, and ``None`` means the record doesn't
+    say (a hybrid without a capacity), which keeps everything. See also ``battery_reports_charge``.
+    """
+    kind = engine_type(car)
+    if kind == "electric" or has_combustion_engine(car) is not True:
+        return None
+    if kind in _NO_PLUG_ENGINE_TYPES:
+        return False
+    value = _first(car, ("batteryCapacity",), ("propulsion", "batteryCapacityKwh"))
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        return float(value) > 0
+    except ValueError:
+        return None
+
+
+def battery_reports_charge(snapshot: dict[str, Any] | None) -> bool | None:
+    """Whether a battery read gave a charge level; ``None`` when it failed or wasn't made (not proof either way)."""
+    section = (snapshot or {}).get("battery")
+    if not isinstance(section, dict) or "_error" in section:
+        return None
+    record = section.get("battery")
+    level = record.get("batteryChargeLevelPercentage") if isinstance(record, dict) else None
+    return level not in (None, "")
+
+
 def has_combustion_engine(car: dict[str, Any] | None) -> bool | None:
     """True or False when the car says, ``None`` when it did not (so callers keep the entity)."""
     tank = _first(car, ("fuelTankVolume",), ("propulsion", "fuelTankVolume"))

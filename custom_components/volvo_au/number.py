@@ -43,6 +43,7 @@ async def async_setup_entry(
 
 class VolvoChargeCurrentLimit(VolvoEntity, NumberEntity):
     _attr_translation_key = "charge_current_limit"
+    requires_charging = True
     requires_capability = "supportsChargeAmperageLimitSetting"
     requires_data = "amp_limit"
     _attr_icon = "mdi:current-ac"
@@ -96,6 +97,7 @@ class VolvoTargetSoc(VolvoEntity, NumberEntity):
     """Target state-of-charge for charging, set as a custom (one-off) target."""
 
     _attr_translation_key = "target_soc"
+    requires_charging = True
     requires_capability = "supportsTargetChargeLevelSetting"
     requires_data = "target_soc"
     _attr_icon = "mdi:battery-charging-high"

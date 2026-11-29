@@ -39,6 +39,7 @@ class VolvoScheduleTime(VolvoEntity, TimeEntity):
     _attr_entity_category = EntityCategory.CONFIG
     # The same feature as the Charging Schedule switch.
     requires_capability = "supportsGlobalChargeTimer"
+    requires_charging = True
     requires_data = "global_charge_timer"
 
     def __init__(self, coordinator: VolvoCoordinator, *, kind: str) -> None:

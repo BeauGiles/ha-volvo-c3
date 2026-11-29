@@ -983,6 +983,93 @@ def test_engine_entities_are_hidden_on_an_electric_car(volvo):
     assert volvo.number.VolvoEngineRunTime.requires_engine_remote_start
 
 
+def test_charging_entities_are_marked_for_cars_without_a_plug(volvo):
+    charging = {d.key for d in volvo.sensor.SENSORS if d.requires_charging}
+    assert {"battery_soc", "range_km", "charging_status", "charging_power", "avg_consumption"} <= charging
+    assert not {"fuel_range", "odometer_km", "exterior_temperature"} & charging
+    binary = {d.key for d in volvo.binary_sensor.DESCRIPTIONS if d.requires_charging}
+    assert binary == {"plugged_in", "at_charge_location", "charge_now"}  # the charge port stays (the fuel flap)
+    for cls in (volvo.switch.VolvoChargingSwitch, volvo.switch.VolvoChargeScheduleSwitch, volvo.number.VolvoTargetSoc,
+                volvo.number.VolvoChargeCurrentLimit, volvo.select.VolvoTargetSocMode, volvo.time.VolvoScheduleTime,
+                volvo.sensor.VolvoChargingError):
+        assert cls.requires_charging, cls
+    assert not volvo.switch.VolvoClimatizationSwitch.requires_charging
+    petrol = {"engineType": "PETROL", "batteryCapacity": 0}
+    entity = SimpleNamespace(requires_combustion_engine=False, requires_engine_remote_start=False, requires_capability=None,
+                             requires_data=None, requires_charge_port_status=False, requires_charging=True)
+    assert volvo.entity._is_unsupported(entity, petrol)
+    assert not volvo.entity._is_unsupported(entity, {"engineType": "PETROL_HYBRID"})  # capacity not given: kept
+    assert volvo.entity._is_unsupported(entity, {"engineType": "PETROL_HYBRID"}, frozenset({"no_charging"}))
+
+
+def _first_poll(volvo, monkeypatch, car_info, battery):
+    import asyncio
+
+    coordinator, _ = _interval_coordinator(volvo, monkeypatch)
+    coordinator.car_info, coordinator.data, coordinator._first_poll_done = car_info, None, False
+    coordinator._streamed, coordinator._last_software_state, coordinator._live_updates = set(), None, False
+    coordinator.no_data_sections = frozenset()
+    coordinator.client.has_charging = True
+
+    async def snapshot(only=None, skip=frozenset()):
+        return {"battery": battery, "odometer": {"odometer": {"odometerMeters": 1000}}}
+
+    async def no_car_record(force=False):
+        return None
+
+    coordinator.client.snapshot = snapshot
+    coordinator._maybe_reload_car_info = no_car_record
+    asyncio.run(coordinator._async_update_data())
+    return coordinator
+
+
+def test_an_engine_cars_empty_first_battery_read_means_no_plug(volvo, monkeypatch):
+    hybrid = {"engineType": "PETROL_HYBRID"}  # a mild or plug-in hybrid: the record can't tell
+    coordinator = _first_poll(volvo, monkeypatch, hybrid, {"battery": {}})
+    assert "no_charging" in coordinator.no_data_sections and coordinator.client.has_charging is False
+    coordinator = _first_poll(volvo, monkeypatch, hybrid, {"battery": {"batteryChargeLevelPercentage": 60}})
+    assert "no_charging" not in coordinator.no_data_sections and coordinator.client.has_charging is True
+    coordinator = _first_poll(volvo, monkeypatch, hybrid, {"_error": "VolvoApiError: 500"})
+    assert coordinator.client.has_charging is True  # a failed read proves nothing
+    coordinator = _first_poll(volvo, monkeypatch, {"engineType": "ELECTRIC"}, {"battery": {}})
+    assert coordinator.client.has_charging is True  # never on an electric car
+
+
+def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo):
+    import asyncio
+
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator.client = SimpleNamespace(has_charging=True)
+    assert "battery" in coordinator._wanted_streams()
+    coordinator.client.has_charging = False
+    assert "battery" not in coordinator._wanted_streams()
+    assert {"odometer", "exterior", "availability"} <= set(coordinator._wanted_streams())
+
+    names = ["snapshot"]
+    client = _client_methods(names, lambda: None)
+    client.snapshot.__func__.__globals__.update(
+        asyncio=asyncio, CHARGING_SECTIONS=volvo.powertrain.CHARGING_SECTIONS,
+        VolvoRateLimitedError=type("RateLimited", (Exception,), {}), VolvoAuthError=type("Auth", (Exception,), {}),
+    )
+    read = []
+    for name in ("battery", "odometer", "fuel", "exterior", "health", "availability", "parking_climatization",
+                 "pre_cleaning", "last_parked_location", "target_soc", "amp_limit", "global_charge_timer",
+                 "climate_timers", "engine_remote_start", "charge_locations", "at_charge_location", "charge_now_state",
+                 "data_sharing", "software_installed", "software_info", "ota_schedule", "weather_report", "last_trip",
+                 "trips_month"):
+        async def reader(name=name):
+            read.append(name)
+            return {"x": 1}
+        setattr(client, f"get_{name}", reader)
+    client.rate_limit = volvo.polltiers.RateLimit(lambda: 0.0)
+    client._tiers = SimpleNamespace(is_slow=lambda n: False, cached=lambda n: (False, None), has=lambda n: False)
+    client.has_charging = False
+    asyncio.run(client.snapshot())
+    assert "odometer" in read and "fuel" in read
+    assert not {"battery", "target_soc", "amp_limit", "global_charge_timer", "charge_locations",
+                "at_charge_location", "charge_now_state"} & set(read)
+
+
 def test_engine_start_and_stop_requests():
     import asyncio
     from datetime import datetime, timezone
