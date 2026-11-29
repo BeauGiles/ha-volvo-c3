@@ -271,12 +271,30 @@ def test_climate_action_reads_ventilation_field():
         ({"engineType": "DIESEL", "batteryCapacity": 0.0}, False),
         ({"engineType": "PETROL_HYBRID", "batteryCapacity": "0"}, False),  # a mild hybrid
         ({"engineType": "PETROL_HYBRID", "batteryCapacity": 18.8}, True),  # a plug-in hybrid
-        ({"engineType": "PETROL"}, None),  # capacity not given: keep everything
-        ({"engineType": "PETROL", "batteryCapacity": None}, None),
+        ({"engineType": "PETROL"}, False),  # plain petrol: no plug (a plug-in hybrid is PETROL_HYBRID)
+        ({"propulsion": {"engineType": "ENGINE_TYPE_DIESEL"}}, False),
+        ({"engineType": "PETROL_HYBRID"}, None),  # capacity not given: keep everything
+        ({"engineType": "DIESEL_HYBRID", "batteryCapacity": None}, None),
         ({"engineType": "ELECTRIC", "batteryCapacity": 0}, None),  # never hidden on an electric car
         ({"batteryCapacity": 0}, None),  # engine not given
         (None, None),
     ],
 )
-def test_no_charging_only_for_an_engine_car_with_zero_battery_capacity(car, expected):
+def test_no_charging_for_plain_petrol_or_diesel_or_zero_battery_capacity(car, expected):
     assert powertrain.has_charging(car) is expected
+
+
+@pytest.mark.parametrize(
+    ("snapshot", "expected"),
+    [
+        ({"battery": {"battery": {"batteryChargeLevelPercentage": 90}}}, True),
+        ({"battery": {"battery": {"batteryChargeLevelPercentage": 0}}}, True),
+        ({"battery": {"battery": {}}}, False),
+        ({"battery": {}}, False),
+        ({"battery": {"_error": "VolvoApiError: 500"}}, None),  # a failed read proves nothing
+        ({}, None),
+        (None, None),
+    ],
+)
+def test_battery_reports_charge(snapshot, expected):
+    assert powertrain.battery_reports_charge(snapshot) is expected

@@ -998,7 +998,41 @@ def test_charging_entities_are_marked_for_cars_without_a_plug(volvo):
     entity = SimpleNamespace(requires_combustion_engine=False, requires_engine_remote_start=False, requires_capability=None,
                              requires_data=None, requires_charge_port_status=False, requires_charging=True)
     assert volvo.entity._is_unsupported(entity, petrol)
-    assert not volvo.entity._is_unsupported(entity, {"engineType": "PETROL"})  # capacity not given: kept
+    assert not volvo.entity._is_unsupported(entity, {"engineType": "PETROL_HYBRID"})  # capacity not given: kept
+    assert volvo.entity._is_unsupported(entity, {"engineType": "PETROL_HYBRID"}, frozenset({"no_charging"}))
+
+
+def _first_poll(volvo, monkeypatch, car_info, battery):
+    import asyncio
+
+    coordinator, _ = _interval_coordinator(volvo, monkeypatch)
+    coordinator.car_info, coordinator.data, coordinator._first_poll_done = car_info, None, False
+    coordinator._streamed, coordinator._last_software_state, coordinator._live_updates = set(), None, False
+    coordinator.no_data_sections = frozenset()
+    coordinator.client.has_charging = True
+
+    async def snapshot(only=None, skip=frozenset()):
+        return {"battery": battery, "odometer": {"odometer": {"odometerMeters": 1000}}}
+
+    async def no_car_record(force=False):
+        return None
+
+    coordinator.client.snapshot = snapshot
+    coordinator._maybe_reload_car_info = no_car_record
+    asyncio.run(coordinator._async_update_data())
+    return coordinator
+
+
+def test_an_engine_cars_empty_first_battery_read_means_no_plug(volvo, monkeypatch):
+    hybrid = {"engineType": "PETROL_HYBRID"}  # a mild or plug-in hybrid: the record can't tell
+    coordinator = _first_poll(volvo, monkeypatch, hybrid, {"battery": {}})
+    assert "no_charging" in coordinator.no_data_sections and coordinator.client.has_charging is False
+    coordinator = _first_poll(volvo, monkeypatch, hybrid, {"battery": {"batteryChargeLevelPercentage": 60}})
+    assert "no_charging" not in coordinator.no_data_sections and coordinator.client.has_charging is True
+    coordinator = _first_poll(volvo, monkeypatch, hybrid, {"_error": "VolvoApiError: 500"})
+    assert coordinator.client.has_charging is True  # a failed read proves nothing
+    coordinator = _first_poll(volvo, monkeypatch, {"engineType": "ELECTRIC"}, {"battery": {}})
+    assert coordinator.client.has_charging is True  # never on an electric car
 
 
 def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo):

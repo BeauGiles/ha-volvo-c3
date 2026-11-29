@@ -11,6 +11,7 @@ from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .powertrain import (
     capability,
+    NO_CHARGING,
     has_charging,
     has_combustion_engine,
     reports_charge_port,
@@ -91,7 +92,7 @@ def _is_unsupported(entity: VolvoEntity, car: dict | None, no_data: frozenset[st
         return True
     if entity.requires_charge_port_status and reports_charge_port(car) is False:
         return True
-    if entity.requires_charging and has_charging(car) is False:
+    if entity.requires_charging and (has_charging(car) is False or NO_CHARGING in no_data):
         return True
     return bool(entity.requires_capability) and capability(car, entity.requires_capability) is False
 

@@ -72,6 +72,8 @@ from .polltiers import (
 from .climate_timers import max_timers
 from .powertrain import (
     CHARGING_SECTIONS,
+    NO_CHARGING,
+    battery_reports_charge,
     capability,
     has_charging,
     has_combustion_engine,
@@ -382,6 +384,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self._first_poll_done:
             self._first_poll_done = True
             self.no_data_sections = sections_without_data(snap)
+            if has_combustion_engine(self.car_info) is True and battery_reports_charge(snap) is False:
+                # A car with an engine whose battery read has no charge level has no plug, whatever its record says.
+                self.client.has_charging = False
+                self.no_data_sections |= {NO_CHARGING}
             if self.no_data_sections:
                 _LOGGER.info("No data for %s on the first poll; those entities are hidden", sorted(self.no_data_sections))
         self._adapt_interval(snap)
