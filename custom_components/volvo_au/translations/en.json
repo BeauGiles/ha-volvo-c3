@@ -60,16 +60,18 @@
         "data": {
           "idle_interval": "Idle poll interval (seconds)",
           "active_interval": "Active poll interval (seconds)",
-          "registration_plate": "Registration plate (optional)",
+          "settings_interval": "Settings check interval (minutes)",
           "live_updates": "Live updates",
-          "driving_journal": "Driving journal (trips)"
+          "driving_journal": "Driving journal (trips)",
+          "registration_plate": "Registration plate (optional)"
         },
         "data_description": {
-          "registration_plate": "Shown in the device name. Volvo normally supplies this itself; only fill it in to override it. Leave blank to use the plate Volvo reports.",
           "idle_interval": "Default 600 (10 minutes). Between 60 and 86400.",
           "active_interval": "Default 120 (2 minutes). Between 30 and 3600. Never slower than the idle interval.",
+          "settings_interval": "Default 30. Between 5 and 60. How often the charge and timer settings (target charge level, amp limit, charge timer, climate timers) are read while the car is parked and unplugged; every 5 minutes while it is in use or plugged in. A change made here shows at once; one made in the Volvo app shows within this time.",
           "live_updates": "On by default. Keeps a connection open to Volvo so changes arrive as they happen. A service Volvo doesn't push updates for falls back to polling by itself. Turn off to poll only.",
-          "driving_journal": "Read your trips from the Volvo driving journal: adds a Last trip sensor and the get_trips and get_trips_summary services. Off by default because trips include where you drove. The journal must be turned on in the Volvo app."
+          "driving_journal": "Read your trips from the Volvo driving journal: adds a Last trip sensor and the get_trips and get_trips_summary services. Off by default because trips include where you drove. The journal must be turned on in the Volvo app.",
+          "registration_plate": "Shown in the device name. Volvo normally supplies this itself; only fill it in to override it. Leave blank to use the plate Volvo reports."
         },
         "description": "How often to ask Volvo for updates. Live updates bring most changes as they happen; polling fills in the rest. Idle is used while the car is parked, including while plugged in but not charging. Active is used while it is charging, in use, has a door or window open or is running its climate, and for 5 minutes after a trip. A command always triggers quick checks for a minute or so."
       }

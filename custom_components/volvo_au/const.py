@@ -14,6 +14,8 @@ CONF_REGISTRATION_PLATE = "registration_plate"
 CONF_IDLE_INTERVAL = "idle_interval"      # options: seconds between polls while the car is quiet
 CONF_DRIVING_JOURNAL = "driving_journal"      # options: read the trip journal (opt in, default off)
 CONF_LIVE_UPDATES = "live_updates"          # options: keep update streams open (default on)
+CONF_SETTINGS_INTERVAL = "settings_interval"  # options: minutes between charge/timer settings reads while parked
+DEFAULT_SETTINGS_MINUTES = 30
 CONF_ACTIVE_INTERVAL = "active_interval"  # options: seconds between polls while something is happening
 
 # Cadence (seconds)

@@ -38,8 +38,9 @@ SLOW_TTLS: dict[str, float] = {
     "software_installed": 21600.0,
 }
 
-_SETTINGS = ("target_soc", "amp_limit", "global_charge_timer", "climate_timers")
-_SETTINGS_ACTIVE = {name: 300.0 for name in _SETTINGS}
+SETTINGS = ("target_soc", "amp_limit", "global_charge_timer", "climate_timers")
+
+_SETTINGS_ACTIVE = {name: 300.0 for name in SETTINGS}
 
 # While someone is using the car (or the climate runs) these readers follow the main poll (0) or a shorter tier.
 # Health (service and warning lights) every 5 minutes: on a 29 Nov drive reading it every poll was a quarter of
@@ -135,10 +136,12 @@ COMMAND_SECTIONS: dict[str, tuple[str, ...]] = {
     "delete_climate_timer": ("climate_timers",),
 }
 
-# After a trip, only the exterior is re-read (every POST_TRIP_LOCK_EVERY seconds, for up to POST_TRIP_SECONDS)
-# until the car is centrally locked. Before 30 Nov 2026 this was a full 5 s poll for the whole 5 minutes.
+# For POST_TRIP_SECONDS after a trip the car counts as active (as on Polestar C3), whether or not it is locked;
+# the doors and locks stream shows the lock. The parked location is re-read at these delays (seconds) after the
+# trip ends, since Volvo may only update it a little after parking. 0.5.13 and earlier re-read the exterior every
+# 10 s instead and ended the window when the car locked, which could leave the new parked spot 15 minutes late.
 POST_TRIP_SECONDS = 300
-POST_TRIP_LOCK_EVERY = 10
+POST_TRIP_LOCATION_READS: tuple[int, ...] = (60, 180)
 
 
 def sections_changed(before: dict[str, Any], data: dict[str, Any] | None) -> bool:
@@ -181,12 +184,16 @@ class SlowTiers:
         # (PLUGGED_IN_TTLS).
         self.in_use = False
         self.plugged_in = False
+        # The Settings check interval option: how often SETTINGS are read while parked and unplugged.
+        self.settings_seconds: float | None = None
 
     def ttl(self, name: str) -> float:
         if self.plugged_in and name in PLUGGED_IN_TTLS:
             return PLUGGED_IN_TTLS[name]
         if self.in_use and name in self._in_use_ttls:
             return self._in_use_ttls[name]
+        if self.settings_seconds is not None and name in SETTINGS:
+            return self.settings_seconds
         return self._ttls.get(name, 0.0)
 
     def is_slow(self, name: str) -> bool:

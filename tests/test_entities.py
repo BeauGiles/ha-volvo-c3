@@ -1285,3 +1285,47 @@ def test_an_active_car_or_a_recent_command_reconnects_at_once(volvo, monkeypatch
     coordinator._last_command_at = clock[0] - 60  # a command a minute ago
     asyncio.run(coordinator._reconnect_pause("battery", 30.0, healthy=False))  # after an error: the backoff
     assert waits == [("sleep", 30.0)]
+
+
+def test_after_a_trip_the_parked_location_is_re_read_twice_and_locking_does_not_end_the_window(volvo, monkeypatch):
+    import asyncio
+
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    started, reads, sleeps = [], [], []
+    coordinator.hass = type("H", (), {"async_create_background_task": lambda self, coro, name: started.append(coro)})()
+    coordinator.client.vin = "VIN"
+    tiers = coordinator.client._tiers
+    tiers.put("location", {"spot": "old"})
+
+    async def refresh(*sections):
+        reads.append(sections)
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    coordinator.async_refresh_sections = refresh
+    monkeypatch.setattr(volvo.coordinator.asyncio, "sleep", fake_sleep)
+    driving = {"availability": {"availability": {"usageMode": "USAGE_MODE_DRIVING"}}}
+    parked_locked = {
+        "availability": {"availability": {"usageMode": "USAGE_MODE_INACTIVE"}},
+        "exterior": {"exterior": {"centralLock": "LOCK_STATUS_LOCKED"}},
+    }
+    coordinator._adapt_interval(driving)
+    coordinator._adapt_interval(parked_locked)
+    assert not tiers.has("location")  # the spot read during the drive is dropped
+    assert coordinator._post_trip_until == clock[0] + 300  # locked, but the window stays
+    assert coordinator.update_interval.total_seconds() == 60  # still the active interval
+    assert len(started) == 1
+    asyncio.run(started[0])
+    assert sleeps == [60, 120] and reads == [("location",), ("location",)]  # 1 and 3 minutes after parking
+
+
+def test_the_settings_check_interval_applies_while_parked_and_unplugged(volvo):
+    tiers = volvo.polltiers.SlowTiers()
+    tiers.settings_seconds = 600.0
+    assert tiers.ttl("target_soc") == 600.0
+    tiers.plugged_in = True
+    assert tiers.ttl("target_soc") == 300.0
+    tiers.plugged_in, tiers.in_use = False, True
+    assert tiers.ttl("climate_timers") == 300.0
+    assert tiers.ttl("weather") == 300.0  # other readers keep their own schedule
