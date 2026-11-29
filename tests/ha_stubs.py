@@ -140,10 +140,19 @@ def load_volvo(monkeypatch: Any, registry: Any = None) -> types.SimpleNamespace:
     class VolvoAuthError(VolvoApiError):
         pass
 
+    class VolvoRateLimitedError(VolvoApiError):
+        pass
+
     monkeypatch.setitem(
         sys.modules,
         f"{PACKAGE}.volvo_api",
-        types.SimpleNamespace(VolvoApiError=VolvoApiError, VolvoAuthError=VolvoAuthError, VolvoClient=object),
+        types.SimpleNamespace(
+            VolvoApiError=VolvoApiError,
+            VolvoAuthError=VolvoAuthError,
+            VolvoRateLimitedError=VolvoRateLimitedError,
+            VolvoClient=object,
+            STREAM_IDLE_TIMEOUT=900.0,
+        ),
     )
 
     modules: dict[str, Any] = {}

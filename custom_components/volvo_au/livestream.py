@@ -17,7 +17,12 @@ SNAPSHOT_ONLY_BELOW_SECONDS = 60.0
 BACKOFF_START = 30.0
 BACKOFF_MAX = 600.0
 
-# Snapshot key -> (service path, "what it is"). Same calls as the one-off readers in volvo_api.py.
+# A stream connection that has delivered nothing for this many idle poll intervals (and longer than the read
+# timeout) is restarted after the next good poll: the gateway may be keeping it open with blank keep-alive lines.
+STALE_POLL_INTERVALS = 3
+
+# Snapshot key -> service path. Same calls as the one-off readers in volvo_api.py. The parked location is a
+# gRPC stream instead (VolvoClient.stream_parked_locations); see GRPC_STREAMS.
 STREAMS: dict[str, str] = {
     "battery": "/services.vehiclestates.battery.BatteryService/GetBattery",
     "odometer": "/services.vehiclestates.odometer.OdometerService/GetOdometer",
@@ -28,6 +33,8 @@ STREAMS: dict[str, str] = {
     ),
     "pre_cleaning": "/services.vehiclestates.precleaning.PreCleaningService/GetPreCleaning",
 }
+# Snapshot key -> VolvoClient method that yields parsed messages.
+GRPC_STREAMS: dict[str, str] = {"location": "stream_parked_locations"}
 
 
 class StreamPolicy:
@@ -80,6 +87,16 @@ class StreamPolicy:
         delay = self._backoff
         self._backoff = min(self._backoff * 2, BACKOFF_MAX)
         return delay
+
+    def connection_went_quiet(self, lines: int, seconds: float) -> float:
+        """The connection timed out after a long silence. For a stream that has delivered, that is a normal end
+        (nothing changed on a parked car), so reconnect at once; otherwise it counts as a failure."""
+        self.connected = False
+        if lines >= 1 and (self.proven or seconds >= PROVEN_AFTER_SECONDS):
+            self.proven = True
+            self._backoff = BACKOFF_START
+            return 0.0
+        return self.connection_failed()
 
     def connection_failed(self) -> float:
         """Seconds to wait after an error (a refused or broken connection)."""

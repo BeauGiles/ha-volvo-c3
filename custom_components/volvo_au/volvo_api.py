@@ -19,6 +19,7 @@ import logging
 import struct
 import time
 import uuid
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode, urlparse
@@ -30,7 +31,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from . import chronos, climate, journal, ota
-from .polltiers import SlowTiers
+from .polltiers import RateLimit, SlowTiers
 from .const import (
     API_BASE,
     COMMAND_TIMEOUT_S,
@@ -44,6 +45,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # Seconds of silence on an open update stream before we give up on that connection and reconnect.
 STREAM_IDLE_TIMEOUT = 900.0
+_PARKED_LOCATIONS = "/dtlinternet.DtlInternetService/StreamLastParkedLocations"
 
 
 def _parse_parked_location_frame(frame: bytes) -> dict[str, Any] | None:
@@ -526,6 +528,22 @@ class VolvoApiError(Exception):
     """Data API returned non-200."""
 
 
+class VolvoRateLimitedError(VolvoApiError):
+    """Volvo said "too many requests" (HTTP 429 or gRPC RESOURCE_EXHAUSTED), or we are still pausing after it did."""
+
+
+# gRPC status 8 is RESOURCE_EXHAUSTED.
+_GRPC_RESOURCE_EXHAUSTED = "8"
+
+
+def _retry_after(headers: Any) -> float | None:
+    try:
+        value = headers.get("retry-after") or headers.get("Retry-After")
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Client
 # ---------------------------------------------------------------------------
@@ -544,6 +562,10 @@ class VolvoClient:
         app_installation_id: str = DEFAULT_APP_INSTALLATION_ID,
     ) -> None:
         self._tiers = SlowTiers()
+        # Requests per method since setup (shown in diagnostics), and the "too many requests" pause.
+        self.api_calls: Counter[str] = Counter()
+        self.api_calls_since = datetime.now(UTC)
+        self.rate_limit = RateLimit()
         self.supports_journal = True  # the coordinator turns this off for cars without a driving journal
         self.has_fuel = True  # the coordinator turns this off for electric cars (no fuel data to read)
         self.supports_climate_timers = True  # the coordinator turns this off for cars without weekday timers
@@ -574,6 +596,24 @@ class VolvoClient:
         """cb(refresh_token: str) -> None; called when refresh token rotates."""
         self._on_tokens_updated = cb
 
+    # -------- request accounting and "too many requests" --------
+
+    def _count(self, path: str) -> None:
+        self.api_calls[path.rsplit("/", 1)[-1].split("?", 1)[0] or path] += 1
+
+    def _check_limited(self, path: str, http_status: Any, grpc_status: Any = None, headers: Any = None) -> None:
+        """Raise VolvoRateLimitedError (and start the pause) when Volvo answered "too many requests"."""
+        if http_status == 429 or str(grpc_status) == _GRPC_RESOURCE_EXHAUSTED:
+            pause = self.rate_limit.hit(_retry_after(headers or {}))
+            _LOGGER.warning("Volvo asked us to slow down (%s); pausing polls for %.0f s", path, pause)
+            raise VolvoRateLimitedError(f"{path}: too many requests")
+
+    def force_full_read(self) -> None:
+        """The next snapshot reads every section, slow tiers and the trip journal included (the Refresh button)."""
+        self._tiers.expire_all()
+        self._last_trip_at = 0.0
+        self._month_at = 0.0
+
     # -------- access token lifecycle --------
 
     async def _ensure_access_token(self) -> str:
@@ -601,6 +641,7 @@ class VolvoClient:
         body = urlencode(
             {"grant_type": "refresh_token", "refresh_token": self._refresh_token}
         )
+        self._count("token refresh")
         async with self._session.post(TOKEN_URL, headers=headers, data=body) as r:
             text = await r.text()
             if r.status != 200:
@@ -659,8 +700,10 @@ class VolvoClient:
         headers["Accept"] = "application/json"
         if with_vin:
             headers["vin"] = self.vin
+        self._count(path)
         async with self._session.get(API_BASE + path, headers=headers) as r:
             if r.status != 200:
+                self._check_limited(path, r.status, headers=r.headers)
                 raise VolvoApiError(f"GET {path}: {r.status} {await r.text()}")
             return await r.json(content_type=None)
 
@@ -673,10 +716,12 @@ class VolvoClient:
                 "vin": self.vin,
             }
         )
+        self._count(path)
         async with self._session.post(
             API_BASE + path, headers=headers, data=json.dumps(body)
         ) as r:
             if r.status != 200:
+                self._check_limited(path, r.status, headers=r.headers)
                 txt = await r.text()
                 raise VolvoApiError(f"POST {path}: {r.status} {txt[:200]}")
             # Read the first non-empty line, then drop the connection
@@ -696,13 +741,51 @@ class VolvoClient:
         headers = await self._auth_headers()
         headers.update({"Accept": "application/x-ndjson", "Content-Type": "application/x-ndjson", "vin": self.vin})
         timeout = aiohttp.ClientTimeout(total=None, connect=15, sock_read=STREAM_IDLE_TIMEOUT)
+        self._count(path)
         async with self._session.post(API_BASE + path, headers=headers, data=json.dumps(body), timeout=timeout) as r:
             if r.status != 200:
+                self._check_limited(path, r.status, headers=r.headers)
                 raise VolvoApiError(f"POST {path}: {r.status} {(await r.text())[:200]}")
             async for raw in r.content:
                 line = raw.strip()
                 if line:
                     yield json.loads(line)
+
+    async def stream_parked_locations(self):
+        """Yield each parked position Volvo pushes on StreamLastParkedLocations (a gRPC server stream).
+
+        The first message is the current position, as the one-off read gets; any later one is a new parking spot.
+        Each is {"longitude", "latitude", "timestamp"} like get_last_parked_location().
+        """
+        body = self._grpc_frame(self._pb_len_delim(1, self.vin.encode("ascii")))
+        headers = await self._auth_headers()
+        headers.update({"content-type": "application/grpc", "te": "trailers", "vin": self.vin})
+        self._count(_PARKED_LOCATIONS)
+        timeout = httpx.Timeout(15.0, read=STREAM_IDLE_TIMEOUT)
+        try:
+            async for parsed in self._parked_location_frames(body, headers, timeout):
+                yield parsed
+        except httpx.ReadTimeout as err:
+            raise TimeoutError("parked-location stream silent for the read timeout") from err
+
+    async def _parked_location_frames(self, body: bytes, headers: dict[str, str], timeout: httpx.Timeout):
+        async with httpx.AsyncClient(http2=True, timeout=timeout) as cli:
+            async with cli.stream("POST", API_BASE + _PARKED_LOCATIONS, headers=headers, content=body) as r:
+                grpc_status = r.headers.get("grpc-status")
+                self._check_limited(_PARKED_LOCATIONS, r.status_code, grpc_status, r.headers)
+                if r.status_code != 200 or grpc_status not in (None, "0"):
+                    raise VolvoApiError(f"{_PARKED_LOCATIONS}: HTTP {r.status_code}, grpc-status {grpc_status}")
+                buf = bytearray()
+                async for chunk in r.aiter_bytes():
+                    buf.extend(chunk)
+                    while len(buf) >= 5:
+                        length = struct.unpack(">I", bytes(buf[1:5]))[0]
+                        if len(buf) < 5 + length:
+                            break
+                        frame, buf = bytes(buf[5 : 5 + length]), buf[5 + length :]
+                        parsed = _parse_parked_location_frame(frame)
+                        if parsed:
+                            yield parsed
 
     # -------- protobuf / gRPC bits (same as sync client) --------
 
@@ -859,6 +942,7 @@ class VolvoClient:
         # returns {"ok": False, "timeout": True} and the lock entity reports it, instead of an unexpected error.
         if path.startswith("/invocation."):
             timeout = max(timeout, COMMAND_TIMEOUT_S)
+        self._count(path)
         t0 = time.monotonic()
         # What arrived so far. _do fills it while it reads, so it is still there when a timeout ends the read.
         prog: dict[str, Any] = {"http_status": None, "headers": {}, "buf": b"", "times": [], "headers_at": None}
@@ -895,6 +979,8 @@ class VolvoClient:
         http_status = prog["http_status"]
         grpc_status = prog["headers"].get("grpc-status")
         grpc_message = prog["headers"].get("grpc-message")
+        if http_status == 429 or grpc_status == _GRPC_RESOURCE_EXHAUSTED:
+            self.rate_limit.hit(_retry_after(prog["headers"]))  # the command result below still reports the failure
         if path.startswith("/invocation.") or _is_chronos_command(path):
             # Kept at INFO while we learn what Volvo sends for a command (15 Nov 2026; chronos charging
             # commands added 28 Nov 2026).
@@ -1051,37 +1137,8 @@ class VolvoClient:
 
         Returns {"longitude": float, "latitude": float, "timestamp": int} or None.
         """
-        inner = self._pb_len_delim(1, self.vin.encode("ascii"))
-        body = self._grpc_frame(inner)
-        headers = await self._auth_headers()
-        headers.update(
-            {
-                "content-type": "application/grpc",
-                "te": "trailers",
-                "vin": self.vin,
-            }
-        )
-        loop = asyncio.get_running_loop()
-
-        def _do() -> bytes | None:
-            with httpx.Client(http2=True, timeout=20) as cli:
-                with cli.stream(
-                    "POST",
-                    API_BASE + "/dtlinternet.DtlInternetService/StreamLastParkedLocations",
-                    headers=headers,
-                    content=body,
-                ) as r:
-                    buf = bytearray()
-                    for chunk in r.iter_bytes():
-                        buf.extend(chunk)
-                        if len(buf) >= 5:
-                            length = struct.unpack(">I", bytes(buf[1:5]))[0]
-                            if len(buf) >= 5 + length:
-                                return bytes(buf[5 : 5 + length])
-                    return None
-
         try:
-            frame = await loop.run_in_executor(None, _do)
+            frame = await self._grpc_first_frame(_PARKED_LOCATIONS, self._pb_len_delim(1, self.vin.encode("ascii")))
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("parked-location stream failed: %s", exc)
             return None
@@ -1099,37 +1156,8 @@ class VolvoClient:
         payload = self._pb_len_delim(1, self.vin.encode("ascii")) + self._pb_len_delim(
             2, b"en-GB"
         )
-        body = self._grpc_frame(payload)
-        headers = await self._auth_headers()
-        headers.update(
-            {
-                "content-type": "application/grpc",
-                "te": "trailers",
-                "vin": self.vin,
-            }
-        )
-        loop = asyncio.get_running_loop()
-
-        def _do() -> bytes | None:
-            with httpx.Client(http2=True, timeout=20) as cli:
-                with cli.stream(
-                    "POST",
-                    API_BASE
-                    + "/ota_mobcache.OtaDiscoveryService/GetSoftwareInfo",
-                    headers=headers,
-                    content=body,
-                ) as r:
-                    buf = bytearray()
-                    for chunk in r.iter_bytes():
-                        buf.extend(chunk)
-                        if len(buf) >= 5:
-                            length = struct.unpack(">I", bytes(buf[1:5]))[0]
-                            if len(buf) >= 5 + length:
-                                return bytes(buf[5 : 5 + length])
-                    return None
-
         try:
-            frame = await loop.run_in_executor(None, _do)
+            frame = await self._grpc_first_frame("/ota_mobcache.OtaDiscoveryService/GetSoftwareInfo", payload)
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("software-info stream failed: %s", exc)
             return None
@@ -1152,10 +1180,13 @@ class VolvoClient:
         headers.update({"content-type": "application/grpc", "te": "trailers", "vin": self.vin})
         loop = asyncio.get_running_loop()
 
+        self._count(path)
+
         def _do() -> bytes | None:
             with httpx.Client(http2=True, timeout=timeout) as cli:
                 with cli.stream("POST", API_BASE + path, headers=headers, content=body) as r:
                     grpc_status = r.headers.get("grpc-status")
+                    self._check_limited(path, r.status_code, grpc_status, r.headers)
                     if r.status_code != 200 or (grpc_status not in (None, "0")):
                         raise VolvoApiError(
                             f"{path} failed: HTTP {r.status_code}, grpc-status {grpc_status} "
@@ -1215,37 +1246,10 @@ class VolvoClient:
         Returns {temperature_c, timestamp_ms, condition_code} or None.
         Volvo serves this to the iOS app to show outside temperature.
         """
-        payload = self._pb_len_delim(1, self.vin.encode("ascii"))
-        body = self._grpc_frame(payload)
-        headers = await self._auth_headers()
-        headers.update(
-            {
-                "content-type": "application/grpc",
-                "te": "trailers",
-                "vin": self.vin,
-            }
-        )
-        loop = asyncio.get_running_loop()
-
-        def _do() -> bytes | None:
-            with httpx.Client(http2=True, timeout=15) as cli:
-                with cli.stream(
-                    "POST",
-                    API_BASE + "/weather.WeatherService/GetWeatherReport",
-                    headers=headers,
-                    content=body,
-                ) as r:
-                    buf = bytearray()
-                    for chunk in r.iter_bytes():
-                        buf.extend(chunk)
-                        if len(buf) >= 5:
-                            length = struct.unpack(">I", bytes(buf[1:5]))[0]
-                            if len(buf) >= 5 + length:
-                                return bytes(buf[5 : 5 + length])
-                    return None
-
         try:
-            frame = await loop.run_in_executor(None, _do)
+            frame = await self._grpc_first_frame(
+                "/weather.WeatherService/GetWeatherReport", self._pb_len_delim(1, self.vin.encode("ascii")), timeout=15
+            )
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("weather-report stream failed: %s", exc)
             return None
@@ -1676,6 +1680,8 @@ class VolvoClient:
 
         ``only`` reads just those sections, always fresh (a command's follow-up read, see polltiers.py).
         """
+        if self.rate_limit.remaining() > 0:
+            raise VolvoRateLimitedError(f"pausing after too many requests for {self.rate_limit.remaining():.0f} s")
         out: dict[str, Any] = {}
         readers = {
             "battery": self.get_battery,
@@ -1731,6 +1737,9 @@ class VolvoClient:
         # real auth failure from a one-off flaky endpoint and never
         # prompts for reauth. If literally every reader failed with
         # VolvoAuthError, propagate one instead of swallowing it.
+        if self.rate_limit.remaining() > 0:
+            # Volvo answered "too many requests" during this read: keep what we had rather than show errors.
+            raise VolvoRateLimitedError("too many requests")
         auth_errors = [r for r in results if isinstance(r, VolvoAuthError)]
         if auth_errors and len(auth_errors) == len(results) and only is None:
             raise auth_errors[0]

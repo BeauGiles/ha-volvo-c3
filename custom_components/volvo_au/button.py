@@ -45,7 +45,7 @@ class VolvoRefreshButton(VolvoEntity, ButtonEntity):
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_refresh"
 
     async def async_press(self) -> None:
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_full_refresh()
 
 
 # (unique id suffix, name, icon, what (for messages), client method, keyword arguments).

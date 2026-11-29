@@ -1,8 +1,13 @@
 """DataUpdateCoordinator for Volvo C3 integration.
 
 Cadence:
-- idle: POLL_IDLE (5 min, an option) -> parked, even when plugged in but not charging
-- active: POLL_ACTIVE (1 min, an option) -> charging, in use, a door/window/lock open, climate running
+- idle: POLL_IDLE (5 min, an option) -> parked, even when plugged in, unlocked or INACTIVE (live streams still push)
+- active: POLL_ACTIVE (1 min, an option) -> charging, in use (convenience, active, driving, engine on/off), a door
+  or window open, the alarm, climate running
+- slow readers (weather, health, fuel, parked location, settings, OTA) follow polltiers.SLOW_TTLS, faster while the
+  car is awake (IN_USE_TTLS); the Refresh button reads everything
+- unreachable (power saving, no internet) for an hour: 3x the idle interval, at most 30 min
+- "too many requests" from Volvo: no polls for 5 min, doubling each time, up to an hour
 - after a command: only the sections it changes are re-read, at 3, 5, 10, 15, 30 and 60 s, stopping as soon
   as they change (10 and 60 s when a proven live stream covers them); see polltiers.COMMAND_SECTIONS
 - after a trip: the active interval, plus an exterior-only read every 10 s until the car is locked (up to 5 min)
@@ -27,26 +32,41 @@ from .const import (
     POLL_IDLE,
 )
 from . import ota
-from .livestream import BACKOFF_MAX, BACKOFF_START, PROVEN_AFTER_SECONDS, STREAMS, StreamPolicy
+from .livestream import (
+    BACKOFF_MAX,
+    BACKOFF_START,
+    GRPC_STREAMS,
+    PROVEN_AFTER_SECONDS,
+    STALE_POLL_INTERVALS,
+    STREAMS,
+    StreamPolicy,
+)
 from .polltiers import (
     COMMAND_SECTIONS,
     POST_COMMAND_DELAYS,
     POST_TRIP_LOCK_EVERY,
     POST_TRIP_SECONDS,
     STREAMED_POST_COMMAND_DELAYS,
+    UNREACHABLE_AFTER_SECONDS,
+    UNREACHABLE_FACTOR,
+    UNREACHABLE_MAX_SECONDS,
+    car_awake,
     is_active,
     merge_sections,
     on_a_trip,
     sections_changed,
+    unreachable,
 )
 from .climate_timers import max_timers
 from .powertrain import capability, has_combustion_engine, sections_without_data, supports_engine_remote_start
-from .volvo_api import VolvoApiError, VolvoAuthError, VolvoClient
+from .volvo_api import STREAM_IDLE_TIMEOUT, VolvoApiError, VolvoAuthError, VolvoClient, VolvoRateLimitedError
 
 _LOGGER = logging.getLogger(__name__)
 
 
 _AUTH_FAILURE_STATUS_CODES = ("400", "401", "403")
+# The car record (powertrain and capabilities) is re-read this often, and by the Refresh button.
+CAR_INFO_REFRESH_SECONDS = 24 * 3600
 
 
 def _is_auth_failure(err: VolvoAuthError) -> bool:
@@ -89,8 +109,39 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._idle_interval = idle_interval
         self._live_updates = live_updates
+        self._journal_wanted = driving_journal
+        self.client = client
+        self._apply_car_info(car_info)
+        self._car_info_read_at = time.monotonic()
+        client.local_now = dt_util.now
+        self._stream_tasks: dict[str, asyncio.Task[None]] = {}
+        # Sections a live stream has delivered; a failed or empty poll keeps their value.
+        self._streamed: set[str] = set()
+        self.stream_policies: dict[str, StreamPolicy] = {}
+        # The active poll is never slower than the idle one.
+        self._active_interval = min(active_interval, idle_interval)
+        self.model_name = model_name
+        self.model_year = model_year
+        self.registration_plate = registration_plate
+        self._last_command_at: float = 0.0
+        self._post_trip_until: float = 0.0
+        self._prev_in_use: bool | None = None
+        self._last_software_state: str | None = None
+        self._unreachable_since: float | None = None
+        # Snapshot sections the first poll found empty; entities that depend on them are hidden (see entity.py).
+        self.no_data_sections: frozenset[str] = frozenset()
+        self._first_poll_done = False
+        # Parking climate choices (temperature, seat and steering wheel heating), set by the number/select entities.
+        self.climate_temperature: float | None = None
+        self.climate_seats: dict[str, str] = {}
+
+    def _apply_car_info(self, car_info: dict[str, Any] | None) -> None:
+        """Take the car's own record (powertrain, capabilities) and set what the client reads from it."""
+        client = self.client
+        # The car's own record from /car-information/car; None if it could not be read.
+        self.car_info = car_info
         # Opt in (options). Needs a car whose own record says it has a journal (None = not stated, so try).
-        self.driving_journal = driving_journal and capability(car_info, "supportsDrivingJournal") is not False
+        self.driving_journal = self._journal_wanted and capability(car_info, "supportsDrivingJournal") is not False
         client.supports_journal = self.driving_journal
         # Fuel is read unless the car record says it has no engine (None = not stated, so try).
         client.has_fuel = has_combustion_engine(car_info) is not False
@@ -99,29 +150,27 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         client.supports_engine_remote_start = (
             has_combustion_engine(car_info) is not False and supports_engine_remote_start(car_info) is not False
         )
-        client.local_now = dt_util.now
-        self._stream_tasks: dict[str, asyncio.Task[None]] = {}
-        # Sections a live stream has delivered; a failed or empty poll keeps their value.
-        self._streamed: set[str] = set()
-        self.stream_policies: dict[str, StreamPolicy] = {}
-        # The active poll is never slower than the idle one.
-        self._active_interval = min(active_interval, idle_interval)
-        self.client = client
-        self.model_name = model_name
-        self.model_year = model_year
-        self.registration_plate = registration_plate
-        # The car's own record from /car-information/car (powertrain, capabilities); None if it could not be read.
-        self.car_info = car_info
-        self._last_command_at: float = 0.0
-        self._post_trip_until: float = 0.0
-        self._prev_in_use: bool | None = None
-        self._last_software_state: str | None = None
-        # Snapshot sections the first poll found empty; entities that depend on them are hidden (see entity.py).
-        self.no_data_sections: frozenset[str] = frozenset()
-        self._first_poll_done = False
-        # Parking climate choices (temperature, seat and steering wheel heating), set by the number/select entities.
-        self.climate_temperature: float | None = None
-        self.climate_seats: dict[str, str] = {}
+
+    async def _maybe_reload_car_info(self, force: bool = False) -> None:
+        """Re-read the car record once a day (it used to be read only at setup). A failed read keeps the old one."""
+        now = time.monotonic()
+        if not force and now - self._car_info_read_at < CAR_INFO_REFRESH_SECONDS:
+            return
+        self._car_info_read_at = now
+        try:
+            cars = await self.client.list_cars()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Could not re-read the car record: %s", err)
+            return
+        car = next((c for c in cars or () if isinstance(c, dict) and c.get("vin") == self.client.vin), None)
+        if car is not None:
+            self._apply_car_info(car)
+
+    async def async_full_refresh(self) -> None:
+        """The Refresh button: read everything now, the slow readers and the car record included."""
+        self.client.force_full_read()
+        await self._maybe_reload_car_info(force=True)
+        await self.async_request_refresh()
 
     def note_command(self, method: str | None = None) -> None:
         """Call right after a command. Re-reads what ``method`` (the client method) changes until it changes.
@@ -185,6 +234,12 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             snap = await self.client.snapshot()
+        except VolvoRateLimitedError as e:
+            pause = self.client.rate_limit.remaining()
+            self.update_interval = timedelta(seconds=max(pause, self._idle_interval))
+            if self.data is not None:
+                return self.data  # keep showing what we had; nothing new was read
+            raise UpdateFailed(f"api: {e}") from e
         except VolvoAuthError as e:
             if _is_auth_failure(e):
                 raise ConfigEntryAuthFailed(str(e)) from e
@@ -192,8 +247,11 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except VolvoApiError as e:
             raise UpdateFailed(f"api: {e}") from e
 
+        self.client.rate_limit.success()
         snap = self._keep_streamed(snap)
         self._note_software_state(snap)
+        await self._maybe_reload_car_info()
+        self._restart_dead_streams()
 
         if not self._first_poll_done:
             self._first_poll_done = True
@@ -246,10 +304,23 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except Exception:  # noqa: BLE001
                 pass
 
-        if self._post_trip_until > now or is_active(snap):
-            self.update_interval = timedelta(seconds=self._active_interval)
+        post_trip = self._post_trip_until > now
+        # Weather, health, fuel and the parked location follow the main poll while the car is awake or just parked.
+        self.client._tiers.in_use = post_trip or car_awake(snap)
+
+        if unreachable(snap):
+            self._unreachable_since = self._unreachable_since or now
         else:
-            self.update_interval = timedelta(seconds=self._idle_interval)
+            self._unreachable_since = None
+
+        if post_trip or is_active(snap):
+            seconds = float(self._active_interval)
+        elif self._unreachable_since is not None and now - self._unreachable_since >= UNREACHABLE_AFTER_SECONDS:
+            seconds = max(float(self._idle_interval), min(self._idle_interval * UNREACHABLE_FACTOR, UNREACHABLE_MAX_SECONDS))
+        else:
+            seconds = float(self._idle_interval)
+        seconds = max(seconds, self.client.rate_limit.remaining())
+        self.update_interval = timedelta(seconds=seconds)
         return self.update_interval != previous
 
     # ----- live update streams -----
@@ -262,10 +333,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         if not self._live_updates or self._stream_tasks:
             return
-        for name in STREAMS:
-            self._stream_tasks[name] = self.hass.async_create_background_task(
-                self._run_stream(name), name=f"volvo-{self.client.vin}-{name}-stream"
-            )
+        for name in (*STREAMS, *GRPC_STREAMS):
+            self._start_stream(name)
         self._stream_tasks["charging_error"] = self.hass.async_create_background_task(
             self._run_error_stream(), name=f"volvo-{self.client.vin}-charging-error-stream"
         )
@@ -278,22 +347,67 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await asyncio.gather(*tasks, return_exceptions=True)
         self._stream_tasks.clear()
 
+    def _start_stream(self, name: str) -> None:
+        self._stream_tasks[name] = self.hass.async_create_background_task(
+            self._run_stream(name), name=f"volvo-{self.client.vin}-{name}-stream"
+        )
+
+    def _open_stream(self, name: str):
+        if name in GRPC_STREAMS:
+            return getattr(self.client, GRPC_STREAMS[name])()
+        return self.client.stream_ndjson(STREAMS[name], self.client._vid_body())
+
+    def _restart_dead_streams(self) -> None:
+        """After a good poll: restart a state stream whose task died, or whose open connection has delivered
+        nothing for STALE_POLL_INTERVALS idle intervals (and longer than the read timeout)."""
+        if not self._live_updates or not self._stream_tasks:
+            return
+        stale_after = max(self._idle_interval * STALE_POLL_INTERVALS, STREAM_IDLE_TIMEOUT + 60)
+        now = time.time()
+        for name in (*STREAMS, *GRPC_STREAMS):
+            task, policy = self._stream_tasks.get(name), self.stream_policies.get(name)
+            if policy is not None and policy.snapshot_only:
+                continue  # a one-line snapshot: polled instead, on purpose
+            dead = task is None or task.done()
+            silent = (
+                not dead and policy is not None and policy.connected and policy.last_update is not None
+                and now - policy.last_update > stale_after
+            )
+            if not (dead or silent):
+                continue
+            _LOGGER.info("Volvo %s stream %s; restarting it", name, "stopped" if dead else "went silent")
+            if task is not None and not task.done():
+                task.cancel()
+            self._start_stream(name)
+
     async def _run_stream(self, name: str) -> None:
-        policy = self.stream_policies[name] = StreamPolicy()
-        path = STREAMS[name]
+        policy = self.stream_policies.get(name) or StreamPolicy()
+        self.stream_policies[name] = policy
         while True:
             started = time.monotonic()
             lines = 0
             policy.connection_opened()
             try:
-                async for frame in self.client.stream_ndjson(path, self.client._vid_body()):
+                async for frame in self._open_stream(name):
                     lines += 1
                     if lines == 2 and not policy.proven:
                         _LOGGER.info("Volvo pushes %s updates: live updates work for this service", name)
                     policy.line_received(lines, time.time())
                     self._apply_stream_frame(name, frame)
             except asyncio.CancelledError:
+                policy.connected = False
                 raise
+            except TimeoutError:
+                # Silent for the whole read timeout: on a parked car that just means nothing changed.
+                delay = policy.connection_went_quiet(lines, time.monotonic() - started)
+                if delay:
+                    _LOGGER.debug("Volvo %s stream timed out before delivering; retrying in %.0f s", name, delay)
+                    await asyncio.sleep(delay)
+                continue
+            except VolvoRateLimitedError:
+                policy.connected = False
+                await asyncio.sleep(max(self.client.rate_limit.remaining(), BACKOFF_START))
+                continue
             except Exception as err:  # noqa: BLE001 - a broken stream must never take the integration down
                 delay = policy.connection_failed()
                 _LOGGER.debug("Volvo %s stream failed (%s: %s); retrying in %.0f s", name, type(err).__name__, err, delay)
@@ -353,6 +467,9 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _apply_stream_frame(self, name: str, frame: dict[str, Any]) -> None:
         if frame:
             self._streamed.add(name)
+            tiers = getattr(self.client, "_tiers", None)
+            if tiers is not None and tiers.is_slow(name):
+                tiers.put(name, frame)  # a poll served from the cache must not undo a newer streamed value
         if self.data is None or self.data.get(name) == frame:
             return
         data = {**self.data, name: frame}

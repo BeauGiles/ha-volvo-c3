@@ -44,6 +44,20 @@ def test_backoff_is_capped_and_resets_after_a_healthy_session():
     assert policy.connection_ended(lines=10, seconds=600) == livestream.BACKOFF_START  # start over
 
 
+def test_a_quiet_timeout_after_data_reconnects_at_once():
+    policy = livestream.StreamPolicy()
+    policy.connection_failed()
+    assert policy.connection_went_quiet(lines=1, seconds=900) == 0.0  # parked, nothing changed
+    assert policy.proven
+    fresh = livestream.StreamPolicy()
+    assert fresh.connection_went_quiet(lines=0, seconds=900) == livestream.BACKOFF_START  # never delivered
+
+
+def test_the_parked_location_is_streamed_too():
+    assert livestream.GRPC_STREAMS == {"location": "stream_parked_locations"}
+    assert "async def stream_parked_locations" in (ROOT / "volvo_api.py").read_text()
+
+
 def test_streams_cover_the_state_services_the_poll_reads():
     assert set(livestream.STREAMS) == {
         "battery", "odometer", "exterior", "availability", "parking_climatization", "pre_cleaning"

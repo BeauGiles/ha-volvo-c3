@@ -15,6 +15,11 @@ SLOW_TTLS: dict[str, float] = {
     "software_info": 3600.0,
     "ota_schedule": 3600.0,
     "weather": 900.0,
+    # Slow-changing car state: every 15 minutes while parked, every poll while the car is awake (IN_USE_TTLS).
+    "health": 900.0,
+    "fuel": 900.0,
+    # The last parked position only changes after a trip; the coordinator drops it from the cache when one ends.
+    "location": 900.0,
     "target_soc": 120.0,
     "amp_limit": 120.0,
     "global_charge_timer": 120.0,
@@ -26,6 +31,55 @@ SLOW_TTLS: dict[str, float] = {
     # Car record field 92 (software install time) over raw gRPC; also re-read when an install completes.
     "software_installed": 21600.0,
 }
+
+# While someone is using the car (or the climate runs) these readers follow the main poll (0) or a shorter tier.
+IN_USE_TTLS: dict[str, float] = {
+    "weather": 300.0,
+    "health": 0.0,
+    "fuel": 0.0,
+    "location": 0.0,
+    "engine_remote_start": 0.0,
+}
+
+# A car that has said it is unreachable (power saving, no internet) for this long is polled at UNREACHABLE_FACTOR
+# times the idle interval, capped at UNREACHABLE_MAX_SECONDS. Live streams still show it waking up.
+UNREACHABLE_AFTER_SECONDS = 3600.0
+UNREACHABLE_FACTOR = 3
+UNREACHABLE_MAX_SECONDS = 1800.0
+
+# "Too many requests" (HTTP 429 / gRPC RESOURCE_EXHAUSTED): pause polling for this long, doubling each time it
+# happens again, up to the maximum. A Retry-After header from Volvo wins when it is longer.
+RATE_LIMIT_START_SECONDS = 300.0
+RATE_LIMIT_MAX_SECONDS = 3600.0
+
+
+class RateLimit:
+    """Tracks a "too many requests" pause. Pure Python, clock injectable for tests."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self.until = 0.0
+        self._next = RATE_LIMIT_START_SECONDS
+        self.hits = 0
+
+    def hit(self, retry_after: float | None = None) -> float:
+        """Volvo said slow down. Returns the pause in seconds."""
+        now = self._clock()
+        if now < self.until:
+            return self.until - now  # already paused: don't double again for the same burst of replies
+        pause = max(self._next, retry_after or 0.0)
+        self.until = now + pause
+        self._next = min(self._next * 2, RATE_LIMIT_MAX_SECONDS)
+        self.hits += 1
+        return pause
+
+    def remaining(self) -> float:
+        return max(0.0, self.until - self._clock())
+
+    def success(self) -> None:
+        """A normal poll went through: the next limit starts from the shortest pause again."""
+        if self._clock() >= self.until:
+            self._next = RATE_LIMIT_START_SECONDS
 
 # After a command only what it changes is re-read, at these delays (seconds), stopping as soon as it changes
 # (ported from Polestar C3). When every section involved has a live stream that has proven it pushes, the
@@ -94,10 +148,23 @@ INVALIDATED_BY: dict[str, tuple[str, ...]] = {
 
 
 class SlowTiers:
-    def __init__(self, ttls: dict[str, float] | None = None, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        ttls: dict[str, float] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        in_use_ttls: dict[str, float] | None = None,
+    ) -> None:
         self._ttls = SLOW_TTLS if ttls is None else ttls
+        self._in_use_ttls = IN_USE_TTLS if in_use_ttls is None else in_use_ttls
         self._clock = clock
         self._store: dict[str, tuple[float, Any]] = {}
+        # Set by the coordinator from the latest data: the car is awake, so IN_USE_TTLS apply.
+        self.in_use = False
+
+    def ttl(self, name: str) -> float:
+        if self.in_use and name in self._in_use_ttls:
+            return self._in_use_ttls[name]
+        return self._ttls.get(name, 0.0)
 
     def is_slow(self, name: str) -> bool:
         return name in self._ttls
@@ -108,7 +175,7 @@ class SlowTiers:
         if entry is None:
             return False, None
         stored_at, value = entry
-        return self._clock() - stored_at < self._ttls.get(name, 0.0), value
+        return self._clock() - stored_at < self.ttl(name), value
 
     def has(self, name: str) -> bool:
         return name in self._store
@@ -120,13 +187,48 @@ class SlowTiers:
         for name in names:
             self._store.pop(name, None)
 
+    def expire_all(self) -> None:
+        """Make every slow reader due on the next poll (the Refresh button). Values stay as stale fallbacks."""
+        self._store = {name: (float("-inf"), value) for name, (_, value) in self._store.items()}
+
+
+# Usage modes in which someone is using the car. Not INACTIVE: a Polestar 2 and an XC40 report it while charging
+# and for about 10 minutes after parking (28-29 Nov 2026 dumps), so counting it polled every minute all night on
+# the charger. Same set as Polestar C3's car_awake.
+AWAKE_MODES = frozenset(
+    f"USAGE_MODE_{m}" for m in ("CONVENIENCE", "ACTIVE", "DRIVING", "ENGINE_ON", "ENGINE_OFF")
+)
+
+
+def _usage_mode(snap: dict[str, Any]) -> str:
+    avail = ((snap.get("availability") or {}).get("availability") or {}) if isinstance(snap, dict) else {}
+    um = avail.get("usageMode")
+    return um if isinstance(um, str) else ""
+
+
+def _running(section: dict[str, Any] | None, key: str) -> bool:
+    rs = ((section or {}).get(key) or {}).get("runningStatus", "")
+    return bool(rs) and rs not in ("RUNNING_STATUS_OFF", "RUNNING_STATUS_UNSPECIFIED")
+
+
+def car_awake(snap: dict[str, Any]) -> bool:
+    """Someone is using the car (by usage mode), or the climate or air purification runs."""
+    try:
+        return (
+            _usage_mode(snap) in AWAKE_MODES
+            or _running(snap.get("parking_climatization"), "parkingClimatization")
+            or _running(snap.get("pre_cleaning"), "preCleaning")
+        )
+    except Exception:  # noqa: BLE001
+        return False
+
 
 def is_active(snap: dict[str, Any]) -> bool:
     """Heuristic: is something happening that needs the faster poll?
 
-    Charging, a door, window or lock open, the alarm, the climate or air purification running, or the car
-    being used. A car that is merely plugged in (not charging) is **not** active: it can sit on a charger all
-    night, and nothing changes quickly.
+    Charging, a door, window or hatch open, the alarm, the climate or air purification running, or the car
+    being used. A car that is merely plugged in (not charging), unlocked, or INACTIVE is **not** active: it can
+    sit like that all night, and nothing changes quickly (a live stream still reports any change).
     """
     try:
         batt = (snap.get("battery") or {}).get("battery") or {}
@@ -137,37 +239,25 @@ def is_active(snap: dict[str, Any]) -> bool:
         for v in ext.values():
             if not isinstance(v, str):
                 continue
-            # Door/hood/tailgate/window/lock status enums end with _OPEN / _UNLOCKED
-            if v.endswith("_OPEN") or v.endswith("_UNLOCKED") or v.endswith("_AJAR"):
+            # Door/hood/tailgate/window/sunroof status enums end with _OPEN / _AJAR. Unlocked alone does not count.
+            if v.endswith("_OPEN") or v.endswith("_AJAR"):
                 return True
-            # Alarm status enum ends with _TRIGGERED (AlarmStatus.ALARM_STATUS_TRIGGERED).
-            # Scanned by suffix like the rest of this loop since the exact flat
-            # JSON key it's exposed under (binary_sensor.py's _alarm() guesses
-            # "alarmStatus") isn't confirmed yet against a live payload.
+            # Alarm status enum ends with _TRIGGERED (exterior field 15, CarAlarmStatus).
             if v.endswith("_TRIGGERED"):
                 return True
 
-        pc = (snap.get("parking_climatization") or {}).get("parkingClimatization") or {}
-        rs = pc.get("runningStatus", "")
-        if rs and rs not in ("RUNNING_STATUS_OFF", "RUNNING_STATUS_UNSPECIFIED"):
-            return True
-
-        pre = (snap.get("pre_cleaning") or {}).get("preCleaning") or {}
-        rs2 = pre.get("runningStatus", "")
-        if rs2 and rs2 not in ("RUNNING_STATUS_OFF", "RUNNING_STATUS_UNSPECIFIED"):
-            return True
-
-        avail = (snap.get("availability") or {}).get("availability") or {}
-        um = avail.get("usageMode", "")
-        if um and um not in (
-            "USAGE_MODE_ABANDONED",
-            "USAGE_MODE_UNSPECIFIED",
-            "USAGE_MODE_UNKNOWN",
-        ):
-            return True
+        return car_awake(snap)
     except Exception:  # noqa: BLE001
         pass
     return False
+
+
+def unreachable(snap: dict[str, Any]) -> bool:
+    """The car says it cannot be reached (power saving, no internet, service mode), not just that it is in use."""
+    avail = ((snap.get("availability") or {}).get("availability") or {}) if isinstance(snap, dict) else {}
+    if avail.get("availabilityStatus") != "AVAILABILITY_STATUS_UNAVAILABLE":
+        return False
+    return avail.get("unavailableReason") != "UNAVAILABLE_REASON_CAR_IN_USE"
 
 
 # Usage modes that mean a trip is under way. An XC40 goes DRIVING -> INACTIVE as soon as it is parked and only
