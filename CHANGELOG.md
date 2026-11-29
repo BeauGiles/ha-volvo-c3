@@ -17,6 +17,7 @@ Dates are 2026.
 
 ### Fixed
 
+- Software version showed the *offered* update while one was waiting, because it read OTA discovery first. It now shows the installed version from the car record (re-read every 6 hours and right after an install), as the app's Garage screen does, and the update entity's installed version follows the car record too, so it catches up even when Volvo never reports the install as completed. Same fix as upstream Polestar #43 (kildahldev e96711e).
 - Charging status showed no state for the detailed states only the newer status field has: charge level good to go, charging en route, charging to minimum level, scheduled charging will or can't finish in time, smart charging won't finish in time, and discharging to home (V2H) or to devices (V2L). They now show, with translations.
 
 ## 0.5.6 (29 November)

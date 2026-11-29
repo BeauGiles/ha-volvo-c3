@@ -113,3 +113,11 @@ def test_sync_and_updated_at_attributes():
     assert chronos.updated_at_attributes(target_soc) == {
         "updated_at": "2026-11-23T12:23:03.461000+00:00", "changed_by": "mapp"}
     assert chronos.updated_at_attributes({"updatedAt": "0"}) == {}
+
+
+def test_installed_version_is_read_from_the_grpc_car_record():
+    # Field 9, consumer_software_version: 5.2.16 on the XC40 (29 Nov 2026).
+    reply = _my_cars("OTHERVIN", _f(9, "1.0")) + _my_cars("MYVIN", _f(5, "536"), _f(9, "5.2.16"))
+    assert chronos.installed_version_from_my_cars(reply, "MYVIN") == "5.2.16"
+    assert chronos.installed_version_from_my_cars(_my_cars("MYVIN", _f(5, "536")), "MYVIN") is None
+    assert chronos.installed_version_from_my_cars(None, "MYVIN") is None

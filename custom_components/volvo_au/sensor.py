@@ -36,7 +36,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import chronos, engine_start
+from . import chronos, engine_start, ota
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
@@ -1007,7 +1007,11 @@ class VolvoChargingError(VolvoEntity, SensorEntity):
 
 
 class VolvoSoftwareVersion(VolvoEntity, SensorEntity):
-    """Car software version reported by the OTA discovery service."""
+    """The installed software version (the car record's, as the app's Garage screen shows).
+
+    The attributes describe what OTA discovery offers. Its version is the *offered* update, so it is the state only
+    once that install is reported done (upstream #43).
+    """
 
     _attr_translation_key = "software_version"
     _attr_icon = "mdi:update"
@@ -1022,7 +1026,8 @@ class VolvoSoftwareVersion(VolvoEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | None:
-        return self._info().get("version")
+        record = ((self.coordinator.data or {}).get("software_installed") or {}).get("version")
+        return ota.installed_version(self._info(), self.coordinator.car_info, None, record)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

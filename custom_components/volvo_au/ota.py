@@ -126,8 +126,17 @@ def advertised_is_installed(info: dict[str, Any] | None) -> bool:
     return bool(info.get("version")) and info.get("status", 0) in INSTALLED_STATES
 
 
-def installed_version(info: dict[str, Any] | None, car: dict[str, Any] | None, cached: str | None) -> str | None:
-    """Best known installed version: the advertised one when nothing is pending, else the last known one."""
+def installed_version(
+    info: dict[str, Any] | None, car: dict[str, Any] | None, cached: str | None, record: str | None = None
+) -> str | None:
+    """Best known installed version.
+
+    ``record`` is the car record's version, re-read every 6 hours and right after an install: what is installed, as
+    the app's Garage screen shows, so it comes first. OTA discovery's version is the *offered* update and counts only
+    once it is reported installed. Then the last known version, then the car record read at setup.
+    """
+    if record:
+        return record
     if advertised_is_installed(info):
         return info["version"]
     return cached or (car or {}).get("consumerSoftwareVersion") or None

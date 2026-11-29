@@ -110,3 +110,13 @@ def test_weather_report_reads_the_condition():
     parse = _api_function("_parse_weather_report_frame")
     report = _var(1, 1795854661528) + bytes([(2 << 3) | 1]) + struct.pack("<d", 22.6) + _var(3, 4)
     assert parse(_len(1, report)) == {"timestamp_ms": 1795854661528, "temperature_c": 22.6, "condition_code": 4}
+
+
+def test_the_car_record_version_wins_over_an_offered_update():
+    # Upstream #43: a car on 4.2.11 with 4.3.0 offered showed 4.3.0.
+    offered = {"version": "4.3.0", "status": 1}
+    assert ota.installed_version(offered, {"consumerSoftwareVersion": "4.2.11"}, None, "4.2.11") == "4.2.11"
+    # Installed without OTA ever reporting it done: the re-read record still moves the version on.
+    assert ota.installed_version({}, {"consumerSoftwareVersion": "5.1.9"}, "5.1.9", "5.2.16") == "5.2.16"
+    # No record version: the old order.
+    assert ota.installed_version(offered, {"consumerSoftwareVersion": "4.2.11"}, None, None) == "4.2.11"
