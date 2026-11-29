@@ -181,6 +181,7 @@ class VolvoBinaryDescription(BinarySensorEntityDescription):
     requires_capability: str | None = None
     requires_charge_port_status: bool = False
     requires_data: str | None = None
+    requires_charging: bool = False
     icon_on: str | None = None
     icon_off: str | None = None
 
@@ -283,6 +284,7 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     ),
     VolvoBinaryDescription(
         key="at_charge_location",
+        requires_charging=True,
         translation_key="at_charge_location",
         icon="mdi:map-marker-radius",
         # Created only once the car has a saved charge location (set up in the Volvo app); the XC40 has none.
@@ -292,6 +294,7 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     ),
     VolvoBinaryDescription(
         key="plugged_in",
+        requires_charging=True,
         translation_key="plugged_in",
         device_class=BinarySensorDeviceClass.PLUG,
         value_fn=_connected,
@@ -385,6 +388,7 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     ),
     VolvoBinaryDescription(
         key="charge_now",
+        requires_charging=True,
         translation_key="charge_now",
         icon="mdi:ev-station",
         requires_capability="supportsChargeNowTimerOverride",
@@ -438,6 +442,7 @@ class VolvoBinarySensor(VolvoEntity, BinarySensorEntity):
         self.requires_capability = description.requires_capability
         self.requires_charge_port_status = description.requires_charge_port_status
         self.requires_data = description.requires_data
+        self.requires_charging = description.requires_charging
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_{description.key}"
         if description.key == "charge_port" and has_combustion_engine(coordinator.car_info):
             # The car reports one lid (exterior tankLid). On a car with an engine it is the fuel filler flap

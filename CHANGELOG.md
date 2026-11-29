@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- Cars without a charging plug (petrol, diesel and mild hybrid) no longer get battery and charging entities, battery stream or charging reads. A car counts as having no plug when its own record gives an engine and a battery capacity of 0. This is an assumption, as no such car has been tested yet: an electric car, a plug-in hybrid, or a record that leaves the battery capacity out keeps everything, as before. Hidden: state of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, current and voltage, time to full, time to charge for trip and to minimum SoC, average energy consumption, Plugged in, At charge location, Charging schedule overridden, Last charging error, the Charging and Charging schedule switches, charging schedule times, target SoC and its mode, and the charging amp limit. The Fuel filler flap stays. Entities hidden this way are disabled, not deleted, and come back by themselves if the record changes.
+
 ## 0.5.16b1 (29 November)
 
 ### Changed

@@ -262,3 +262,21 @@ def test_climate_action_reads_ventilation_field():
     assert powertrain.climate_action(pc) == "cooling"
     assert powertrain.climate_action({**pc, "ventilation": "VENTILATION_HEATING"}) == "heating"
     assert powertrain.climate_action({**pc, "ventilation": "VENTILATION_UNSPECIFIED"}) is None
+
+
+@pytest.mark.parametrize(
+    ("car", "expected"),
+    [
+        ({"propulsion": {"engineType": "ENGINE_TYPE_PETROL", "batteryCapacityKwh": 0}}, False),
+        ({"engineType": "DIESEL", "batteryCapacity": 0.0}, False),
+        ({"engineType": "PETROL_HYBRID", "batteryCapacity": "0"}, False),  # a mild hybrid
+        ({"engineType": "PETROL_HYBRID", "batteryCapacity": 18.8}, True),  # a plug-in hybrid
+        ({"engineType": "PETROL"}, None),  # capacity not given: keep everything
+        ({"engineType": "PETROL", "batteryCapacity": None}, None),
+        ({"engineType": "ELECTRIC", "batteryCapacity": 0}, None),  # never hidden on an electric car
+        ({"batteryCapacity": 0}, None),  # engine not given
+        (None, None),
+    ],
+)
+def test_no_charging_only_for_an_engine_car_with_zero_battery_capacity(car, expected):
+    assert powertrain.has_charging(car) is expected

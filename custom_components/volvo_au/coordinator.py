@@ -70,7 +70,14 @@ from .polltiers import (
     unreachable,
 )
 from .climate_timers import max_timers
-from .powertrain import capability, has_combustion_engine, sections_without_data, supports_engine_remote_start
+from .powertrain import (
+    CHARGING_SECTIONS,
+    capability,
+    has_charging,
+    has_combustion_engine,
+    sections_without_data,
+    supports_engine_remote_start,
+)
 from .volvo_api import VolvoApiError, VolvoAuthError, VolvoClient, VolvoRateLimitedError
 
 _LOGGER = logging.getLogger(__name__)
@@ -220,6 +227,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         client.supports_engine_remote_start = (
             has_combustion_engine(car_info) is not False and supports_engine_remote_start(car_info) is not False
         )
+        # Battery and charging are read unless the record says the car has no plug (None = not stated, so try).
+        client.has_charging = has_charging(car_info) is not False
 
     async def _maybe_reload_car_info(self, force: bool = False) -> None:
         """Re-read the car record once a day (it used to be read only at setup). A failed read keeps the old one."""
@@ -450,11 +459,19 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         if not self._live_updates or self._stream_tasks:
             return
-        for name in (*STREAMS, *GRPC_STREAMS):
+        for name in self._wanted_streams():
             self._start_stream(name)
-        self._stream_tasks["charging_error"] = self.hass.async_create_background_task(
-            self._run_error_stream(), name=f"volvo-{self.client.vin}-charging-error-stream"
-        )
+        if getattr(self.client, "has_charging", True):
+            self._stream_tasks["charging_error"] = self.hass.async_create_background_task(
+                self._run_error_stream(), name=f"volvo-{self.client.vin}-charging-error-stream"
+            )
+
+    def _wanted_streams(self) -> tuple[str, ...]:
+        """The state streams to run: all of them, less the battery on a car without a charging plug."""
+        names = (*STREAMS, *GRPC_STREAMS)
+        if getattr(self.client, "has_charging", True):
+            return names
+        return tuple(name for name in names if name not in CHARGING_SECTIONS)
 
     async def async_stop_streams(self) -> None:
         tasks = list(self._stream_tasks.values())
@@ -580,7 +597,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         stale_after = self._idle_interval * STALE_POLL_INTERVALS
         now = time.time()
-        for name in (*STREAMS, *GRPC_STREAMS):
+        for name in self._wanted_streams():
             task, policy = self._stream_tasks.get(name), self.stream_policies.get(name)
             if policy is not None and policy.snapshot_only:
                 continue  # a one-line snapshot: polled instead, on purpose

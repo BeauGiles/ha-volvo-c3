@@ -98,6 +98,30 @@ def fuel_tank_litres(car: dict[str, Any] | None) -> float | None:
     return None
 
 
+# Sections only a car with a charging plug has: the battery and charging services.
+CHARGING_SECTIONS = frozenset(
+    {"battery", "target_soc", "amp_limit", "global_charge_timer", "charge_locations", "at_charge_location", "charge_now"}
+)
+
+
+def has_charging(car: dict[str, Any] | None) -> bool | None:
+    """False for a car with an engine whose record gives its battery capacity as 0: petrol, diesel or mild hybrid.
+
+    An assumption: no car without a plug has been seen yet. Only an engine car with a battery capacity of exactly 0
+    counts, so an electric car, a plug-in hybrid, or a record that leaves the capacity out keeps every charging
+    entity (``None`` when the record doesn't say).
+    """
+    if has_combustion_engine(car) is not True:
+        return None
+    value = _first(car, ("batteryCapacity",), ("propulsion", "batteryCapacityKwh"))
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return None
+    try:
+        return float(value) > 0
+    except ValueError:
+        return None
+
+
 def has_combustion_engine(car: dict[str, Any] | None) -> bool | None:
     """True or False when the car says, ``None`` when it did not (so callers keep the entity)."""
     tank = _first(car, ("fuelTankVolume",), ("propulsion", "fuelTankVolume"))

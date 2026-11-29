@@ -89,6 +89,7 @@ class VolvoTargetSocMode(VolvoEntity, SelectEntity):
     """Daily, long trip or custom target, for cars with target charge level presets (untested: no such car yet)."""
 
     _attr_translation_key = "target_soc_setting_type"
+    requires_charging = True
     _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:battery-heart-variant"
     _attr_options = list(TARGET_SOC_MODES)

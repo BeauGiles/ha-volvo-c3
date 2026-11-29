@@ -214,6 +214,7 @@ class VolvoSensorDescription(SensorEntityDescription):
     requires_engine_remote_start: bool = False
     requires_capability: str | None = None
     requires_data: str | None = None
+    requires_charging: bool = False
 
 
 def _tyre(wheel: str, label: str) -> VolvoSensorDescription:
@@ -235,6 +236,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     # Battery
     VolvoSensorDescription(
         key="battery_soc",
+        requires_charging=True,
         translation_key="battery_soc",
         native_unit_of_measurement=PERCENTAGE,
         suggested_display_precision=0,
@@ -244,6 +246,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="range_km",
+        requires_charging=True,
         requires_capability="reportsElectricRange",
         translation_key="range_km",
         native_unit_of_measurement=UnitOfLength.KILOMETERS,
@@ -254,6 +257,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="time_to_full",
+        requires_charging=True,
         translation_key="time_to_full",
         native_unit_of_measurement=UnitOfTime.MINUTES,
         suggested_display_precision=0,
@@ -264,6 +268,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     # Battery fields 9 and 19, as in the Volvo app.
     VolvoSensorDescription(
         key="time_to_target",
+        requires_charging=True,
         translation_key="time_to_target",
         native_unit_of_measurement=UnitOfTime.MINUTES,
         suggested_display_precision=0,
@@ -273,6 +278,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="time_to_min_soc",
+        requires_charging=True,
         translation_key="time_to_min_soc",
         native_unit_of_measurement=UnitOfTime.MINUTES,
         suggested_display_precision=0,
@@ -282,6 +288,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="charging_status",
+        requires_charging=True,
         translation_key="charging_status",
         icon="mdi:power-plug-battery",
         device_class=SensorDeviceClass.ENUM,
@@ -296,6 +303,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="charger_connection",
+        requires_charging=True,
         translation_key="charger_connection",
         icon="mdi:ev-plug-type2",
         device_class=SensorDeviceClass.ENUM,
@@ -309,6 +317,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     # Battery fields 17 and 26. Hidden when the car's battery reply never has them.
     VolvoSensorDescription(
         key="cold_battery_status",
+        requires_charging=True,
         translation_key="cold_battery_status",
         icon="mdi:snowflake-thermometer",
         device_class=SensorDeviceClass.ENUM,
@@ -320,6 +329,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="charging_type",
+        requires_charging=True,
         translation_key="charging_type",
         icon="mdi:ev-station",
         device_class=SensorDeviceClass.ENUM,
@@ -329,6 +339,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="charger_power_status",
+        requires_charging=True,
         translation_key="charger_power_status",
         icon="mdi:power-plug-outline",
         device_class=SensorDeviceClass.ENUM,
@@ -340,6 +351,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="charging_power",
+        requires_charging=True,
         translation_key="charging_power",
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
@@ -348,6 +360,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="charging_current",
+        requires_charging=True,
         translation_key="charging_current",
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         suggested_display_precision=0,
@@ -357,6 +370,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="charging_voltage",
+        requires_charging=True,
         translation_key="charging_voltage",
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         suggested_display_precision=0,
@@ -366,6 +380,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     ),
     VolvoSensorDescription(
         key="avg_consumption",
+        requires_charging=True,
         requires_capability="reportsAvgElectricConsumption",
         translation_key="avg_consumption",
         icon="mdi:lightning-bolt",
@@ -673,6 +688,7 @@ class VolvoSensor(VolvoEntity, SensorEntity):
         self.requires_engine_remote_start = description.requires_engine_remote_start
         self.requires_capability = description.requires_capability
         self.requires_data = description.requires_data
+        self.requires_charging = description.requires_charging
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_{description.key}"
 
     @property
@@ -984,6 +1000,7 @@ class VolvoChargingError(VolvoEntity, SensorEntity):
     """
 
     _attr_translation_key = "charging_error"
+    requires_charging = True
     _attr_icon = "mdi:ev-plug-type2"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_entity_category = EntityCategory.DIAGNOSTIC

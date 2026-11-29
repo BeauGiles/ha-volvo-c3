@@ -20,6 +20,8 @@ The matching integration for Polestar cars is [Polestar C3](https://github.com/B
 
 Built and tested on an **Australian Volvo XC40 Recharge (2023)**. The integration uses Volvo's C3 platform, the same one the Volvo Cars app uses, so other Volvo cars on that platform should work, but features differ between models and not every model has been tested. The integration asks the car which features it supports and hides the rest, so a missing entity usually means the car doesn't offer it. For example, the XC40 reports no tyre pressures and no climate settings.
 
+Petrol, diesel and plug-in hybrid cars get fuel sensors and, where the car supports it, engine remote start. A car whose record gives an engine and a battery capacity of 0 (petrol, diesel or mild hybrid) is taken to have no charging plug, so its battery and charging entities are hidden and they aren't read. None of these has been tested on a real car yet, so a report from an owner is especially welcome.
+
 Reports of what works and what doesn't on your model are welcome. Please [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues).
 
 ## Features

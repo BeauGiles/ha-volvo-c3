@@ -9,7 +9,13 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
-from .powertrain import capability, has_combustion_engine, reports_charge_port, supports_engine_remote_start
+from .powertrain import (
+    capability,
+    has_charging,
+    has_combustion_engine,
+    reports_charge_port,
+    supports_engine_remote_start,
+)
 
 
 class VolvoEntity(CoordinatorEntity[VolvoCoordinator]):
@@ -28,6 +34,8 @@ class VolvoEntity(CoordinatorEntity[VolvoCoordinator]):
     requires_data: str | None = None
     # True for the charge port status, which electric XC40/C40s never update (see powertrain.reports_charge_port).
     requires_charge_port_status = False
+    # True for battery and charging entities, hidden on a car without a charging plug (see powertrain.has_charging).
+    requires_charging = False
 
     def __init__(self, coordinator: VolvoCoordinator) -> None:
         super().__init__(coordinator)
@@ -69,6 +77,7 @@ def _is_gated(entity: VolvoEntity) -> bool:
         or entity.requires_capability
         or entity.requires_data
         or entity.requires_charge_port_status
+        or entity.requires_charging
     )
 
 
@@ -81,6 +90,8 @@ def _is_unsupported(entity: VolvoEntity, car: dict | None, no_data: frozenset[st
     if entity.requires_engine_remote_start and supports_engine_remote_start(car) is False:
         return True
     if entity.requires_charge_port_status and reports_charge_port(car) is False:
+        return True
+    if entity.requires_charging and has_charging(car) is False:
         return True
     return bool(entity.requires_capability) and capability(car, entity.requires_capability) is False
 

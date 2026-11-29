@@ -50,6 +50,7 @@ class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
     """On while the car is charging. Turning it on or off sends Start or Stop charging."""
 
     _attr_translation_key = "charging"
+    requires_charging = True
     requires_capability = "supportsChargingFunctions"
     _attr_icon = "mdi:ev-station"
 
@@ -87,6 +88,7 @@ class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
 class VolvoChargeScheduleSwitch(VolvoEntity, SwitchEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_translation_key = "charging_schedule"
+    requires_charging = True
     requires_capability = "supportsGlobalChargeTimer"
     requires_data = "global_charge_timer"
     _attr_icon = "mdi:clock-outline"
