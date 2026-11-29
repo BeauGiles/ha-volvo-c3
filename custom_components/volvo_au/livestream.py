@@ -41,7 +41,10 @@ class StreamPolicy:
     """Decides what to do after a stream connection ends."""
 
     def __init__(self) -> None:
+        # proven: the connection behaves like a stream (a second line, or open for PROVEN_AFTER_SECONDS).
+        # pushed: Volvo has actually pushed an update on it (a second line). Only this lets the poll rely on it.
         self.proven = False
+        self.pushed = False
         self.snapshot_only = False
         self._backoff = BACKOFF_START
         # For diagnostics: whether a connection is open, how many lines arrived, and when the newest did.
@@ -61,10 +64,12 @@ class StreamPolicy:
         self.last_update = now
         if line_in_connection >= 2:
             self.proven = True
+            self.pushed = True
 
     def summary(self) -> dict:
         return {
             "proven": self.proven,
+            "pushes_updates": self.pushed,
             "snapshot_only": self.snapshot_only,
             "connected": self.connected,
             "connections": self.connections,

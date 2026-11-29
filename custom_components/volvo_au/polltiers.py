@@ -28,7 +28,10 @@ SLOW_TTLS: dict[str, float] = {
     "engine_remote_start": 300.0,
     # Saved in the app, rarely changed; "at a location" is asked every poll once there is one.
     "charge_locations": 900.0,
-    "data_sharing": 3600.0,
+    # A privacy setting that almost never changes.
+    "data_sharing": 86400.0,
+    # Charge now overriding the charge timer: hourly while unplugged, every poll while plugged in (PLUGGED_IN_TTLS).
+    "charge_now": 3600.0,
     # Car record field 92 (software install time) over raw gRPC; also re-read when an install completes.
     "software_installed": 21600.0,
 }
@@ -45,6 +48,9 @@ IN_USE_TTLS: dict[str, float] = {
 # A section whose live stream has proven it pushes updates is polled only as a safety net, at most this often
 # (a pushed update counts as a read). Same as Polestar C3.
 STREAMED_POLL_SECONDS = 1800.0
+
+# While a charger is connected.
+PLUGGED_IN_TTLS: dict[str, float] = {"charge_now": 0.0}
 
 # A car that has said it is unreachable (power saving, no internet) for this long is polled at UNREACHABLE_FACTOR
 # times the idle interval, capped at UNREACHABLE_MAX_SECONDS. Live streams still show it waking up.
@@ -163,10 +169,14 @@ class SlowTiers:
         self._in_use_ttls = IN_USE_TTLS if in_use_ttls is None else in_use_ttls
         self._clock = clock
         self._store: dict[str, tuple[float, Any]] = {}
-        # Set by the coordinator from the latest data: the car is awake, so IN_USE_TTLS apply.
+        # Set by the coordinator from the latest data: the car is awake (IN_USE_TTLS), a charger is connected
+        # (PLUGGED_IN_TTLS).
         self.in_use = False
+        self.plugged_in = False
 
     def ttl(self, name: str) -> float:
+        if self.plugged_in and name in PLUGGED_IN_TTLS:
+            return PLUGGED_IN_TTLS[name]
         if self.in_use and name in self._in_use_ttls:
             return self._in_use_ttls[name]
         return self._ttls.get(name, 0.0)
@@ -256,6 +266,15 @@ def is_active(snap: dict[str, Any], *, charging_counts: bool = True) -> bool:
     except Exception:  # noqa: BLE001
         pass
     return False
+
+
+def plugged_in(snap: dict[str, Any]) -> bool:
+    """A charger is connected (or the car is charging)."""
+    batt = ((snap.get("battery") or {}).get("battery") or {}) if isinstance(snap, dict) else {}
+    return (
+        batt.get("chargerConnectionStatus") == "CHARGER_CONNECTION_STATUS_CONNECTED"
+        or str(batt.get("chargingStatus", "")).startswith("CHARGING_STATUS_CHARGING")
+    )
 
 
 def unreachable(snap: dict[str, Any]) -> bool:

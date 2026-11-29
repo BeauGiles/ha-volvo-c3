@@ -56,6 +56,7 @@ from .polltiers import (
     is_active,
     merge_sections,
     on_a_trip,
+    plugged_in,
     sections_changed,
     unreachable,
 )
@@ -229,10 +230,14 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.debug("Post-trip exterior read failed: %s", err)
 
     def _stream_proven(self, name: str) -> bool:
-        """A live stream for this section is running and has shown that Volvo pushes updates on it."""
+        """A live stream for this section is running and Volvo has actually pushed an update on it.
+
+        A connection that merely stays open and quiet is not enough: the poll would then trust a stream that may
+        never deliver (0.5.8 counted that too).
+        """
         tasks, policies = getattr(self, "_stream_tasks", None) or {}, getattr(self, "stream_policies", None) or {}
         task, policy = tasks.get(name), policies.get(name)
-        return task is not None and not task.done() and policy is not None and policy.proven
+        return task is not None and not task.done() and policy is not None and policy.pushed
 
     def _streamed_sections_to_skip(self) -> set[str]:
         """Sections a proven stream delivers that a poll (or a pushed update) read within STREAMED_POLL_SECONDS."""
@@ -333,6 +338,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         post_trip = self._post_trip_until > now
         # Weather, health, fuel and the parked location follow the main poll while the car is awake or just parked.
         self.client._tiers.in_use = post_trip or car_awake(snap)
+        # The charge now override only matters while a charger is connected.
+        self.client._tiers.plugged_in = plugged_in(snap)
 
         if unreachable(snap):
             self._unreachable_since = self._unreachable_since or now

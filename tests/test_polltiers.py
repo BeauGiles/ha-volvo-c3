@@ -42,7 +42,7 @@ def test_only_listed_readers_are_slow():
     tiers = polltiers.SlowTiers()
     for slow in ("software_info", "weather", "health", "fuel", "location"):
         assert tiers.is_slow(slow)
-    for fast in ("battery", "exterior", "parking_climatization", "availability", "charge_now"):
+    for fast in ("battery", "exterior", "parking_climatization", "availability"):
         assert not tiers.is_slow(fast)
 
 
@@ -57,6 +57,20 @@ def test_awake_car_reads_weather_health_fuel_and_location_more_often():
     assert not tiers.cached("weather")[0]  # awake: 5 minutes
     assert not tiers.cached("health")[0] and not tiers.cached("location")[0]  # awake: every poll
     assert tiers.cached("software_info")[0]  # OTA stays hourly
+
+
+def test_charge_now_is_read_every_poll_only_while_plugged_in():
+    clock = Clock()
+    tiers = polltiers.SlowTiers(clock=clock)
+    tiers.put("charge_now", {"x": 1})
+    clock.t += 600
+    assert tiers.cached("charge_now")[0]  # unplugged: hourly
+    tiers.plugged_in = True
+    assert not tiers.cached("charge_now")[0]  # plugged in: every poll
+    plugged = {"battery": {"battery": {"chargerConnectionStatus": "CHARGER_CONNECTION_STATUS_CONNECTED"}}}
+    unplugged = {"battery": {"battery": {"chargerConnectionStatus": "CHARGER_CONNECTION_STATUS_DISCONNECTED"}}}
+    assert polltiers.plugged_in(plugged) and not polltiers.plugged_in(unplugged) and not polltiers.plugged_in({})
+    assert polltiers.SLOW_TTLS["data_sharing"] == 86400.0
 
 
 def test_refresh_makes_every_slow_reader_due_but_keeps_a_fallback():

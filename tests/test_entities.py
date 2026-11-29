@@ -1153,7 +1153,7 @@ def _proven(volvo, last_update):
     import types
 
     policy = volvo.livestream.StreamPolicy()
-    policy.proven, policy.connected, policy.last_update = True, True, last_update
+    policy.proven, policy.pushed, policy.connected, policy.last_update = True, True, True, last_update
     return types.SimpleNamespace(done=lambda: False), policy
 
 
@@ -1187,3 +1187,14 @@ def test_proven_streams_replace_the_poll_read_and_charging_alone_stays_idle(volv
     coordinator.stream_policies = {}
     coordinator._adapt_interval(charging)
     assert coordinator.update_interval.total_seconds() == 60  # no proven stream: charging polls fast
+
+
+def test_a_quiet_open_stream_does_not_replace_the_poll(volvo, monkeypatch):
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    task, policy = _proven(volvo, clock[0])
+    policy.pushed = False  # open for 15 minutes but Volvo never pushed
+    coordinator._stream_tasks, coordinator.stream_policies = {"battery": task}, {"battery": policy}
+    coordinator.data = {"battery": {}}
+    assert coordinator._streamed_sections_to_skip() == set()
+    coordinator._adapt_interval({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}})
+    assert coordinator.update_interval.total_seconds() == 60

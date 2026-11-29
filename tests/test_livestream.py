@@ -91,6 +91,15 @@ def test_a_second_line_proves_the_stream_while_it_is_still_open():
 
 def test_a_fresh_stream_reports_no_lines():
     assert livestream.StreamPolicy().summary() == {
-        "proven": False, "snapshot_only": False, "connected": False, "connections": 0,
+        "proven": False, "pushes_updates": False, "snapshot_only": False, "connected": False, "connections": 0,
         "lines_received": 0, "pushed_updates": 0, "last_line_at": None,
     }
+
+
+def test_only_a_pushed_line_lets_the_poll_rely_on_a_stream():
+    policy = livestream.StreamPolicy()
+    policy.line_received(1, 0.0)
+    assert policy.connection_went_quiet(lines=1, seconds=900) == 0.0
+    assert policy.proven and not policy.pushed  # open and quiet: a stream, but no evidence Volvo pushes
+    policy.line_received(2, 1.0)
+    assert policy.pushed and policy.summary()["pushes_updates"] is True
