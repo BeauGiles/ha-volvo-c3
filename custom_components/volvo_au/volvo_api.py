@@ -1275,9 +1275,13 @@ class VolvoClient:
         return chronos.data_sharing_from_reply(frame)
 
     async def get_software_installed(self) -> dict[str, Any]:
-        """{"installed_at": epoch seconds or None} from the gRPC car record (field 92; the REST record lacks it)."""
+        """From the gRPC car record, re-read every 6 hours and right after an install: {"installed_at": epoch seconds
+        or None (field 92; the REST record lacks it), "version": the installed software version or None (field 9)}."""
         frame = await self._grpc_first_frame("/car_information.CarInformation/GetMyCars", b"")
-        return {"installed_at": chronos.installed_at_from_my_cars(frame, self.vin)}
+        return {
+            "installed_at": chronos.installed_at_from_my_cars(frame, self.vin),
+            "version": chronos.installed_version_from_my_cars(frame, self.vin),
+        }
 
     def software_install_completed(self) -> None:
         """An OTA install just finished: re-read the install time on the next poll instead of within 6 hours."""

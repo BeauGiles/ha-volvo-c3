@@ -268,6 +268,32 @@ def installed_at_from_my_cars(reply: bytes | None, vin: str) -> int | None:
     return None
 
 
+def installed_version_from_my_cars(reply: bytes | None, vin: str) -> str | None:
+    """Car record field 9 (``consumer_software_version``) for ``vin`` in a raw GetMyCars reply: the installed version.
+
+    The same value the app's Garage screen shows (5.2.16 on the XC40, 29 Nov 2026). OTA discovery's version is the
+    *offered* update instead, so this comes first (as kildahldev e96711e does for Polestar, upstream #43).
+    """
+    if not reply:
+        return None
+    try:
+        for num, wire, my_car in fields(reply):
+            if num != 1 or wire != 2:
+                continue
+            car = next((v for n, w, v in fields(my_car) if n == 1 and w == 2), None)
+            if car is None:
+                continue
+            car_fields = fields(car)
+            car_vin = next((v for n, w, v in car_fields if n == 1 and w == 2), b"")
+            if car_vin.decode("utf-8", "replace") != vin:
+                continue
+            version = next((v for n, w, v in car_fields if n == 9 and w == 2), b"")
+            return version.decode("utf-8", "replace") or None
+    except ValueError:
+        return None
+    return None
+
+
 def data_sharing_from_reply(reply: bytes | None) -> dict[str, bool] | None:
     """{"enabled", "car_in_sync", "read_only"} from a raw GetRemoteFunctionDataSharing reply (fields 1, 2, 3).
 

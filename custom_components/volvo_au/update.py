@@ -85,8 +85,9 @@ class VolvoSoftwareUpdate(VolvoEntity, UpdateEntity, RestoreEntity):
 
     @property
     def installed_version(self) -> str | None:
-        version = ota.installed_version(self._info(), self.coordinator.car_info, self._installed_cache)
-        if version and ota.advertised_is_installed(self._info()):
+        record = ((self.coordinator.data or {}).get("software_installed") or {}).get("version")
+        version = ota.installed_version(self._info(), self.coordinator.car_info, self._installed_cache, record)
+        if version and (record or ota.advertised_is_installed(self._info())):
             self._installed_cache = version
         return version
 
