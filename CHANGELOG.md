@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.6 (29 November)
+
 ### Added
 
 - Engine remote start, for petrol, diesel and plug-in hybrid cars that report it: an Engine remote start status sensor (off, starting, running, stopping, with start and end times), an Engine remote start refused sensor with the car's reason (key in car, door open, not in Park, low fuel and so on), an Engine remote stop button, and an Engine remote start run time setting, which starts at the car's own default and is sent with every start. Never created on an electric car. Experimental until a hybrid owner confirms.
