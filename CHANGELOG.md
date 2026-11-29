@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.8 (29 November)
+
 ### Changed
 
 - After a command, only what it changes is re-read (for example the locks after Lock, the climate after Start climate), at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change. Horn and Flash re-read nothing. Before, every command started a minute of full 5-second polls of about 24 calls each. Same approach as Polestar C3.
