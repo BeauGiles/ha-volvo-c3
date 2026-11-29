@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.11 (29 November)
+
 ### Changed
 
 - While parked, the doors and locks stream and the usage mode stream still reconnect 30 seconds after Volvo closes them, so a door, lock, unlock, the alarm or someone getting in shows within about 30 seconds instead of up to 5 minutes. A change on either keeps every stream live for 5 minutes and reconnects the waiting ones at once. The other streams keep the 5 minute wait while parked.
