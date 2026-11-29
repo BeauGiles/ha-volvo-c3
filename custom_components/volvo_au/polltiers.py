@@ -36,6 +36,8 @@ SLOW_TTLS: dict[str, float] = {
     "charge_now": 3600.0,
     # Car record field 92 (software install time) over raw gRPC; also re-read when an install completes.
     "software_installed": 21600.0,
+    # The car's pictures: one request for all of them, once a day (they only change with a new paint or trim).
+    "car_images": 86400.0,
 }
 
 SETTINGS = ("target_soc", "amp_limit", "global_charge_timer", "climate_timers")

@@ -1531,3 +1531,16 @@ def test_a_new_message_id_on_the_same_reading_is_not_activity(volvo, monkeypatch
     assert coordinator.stream_pacing()["wakes"] == {}
     coordinator._apply_stream_frame("exterior", reading("3", "LOCK_STATUS_UNLOCKED"))
     assert coordinator.stream_pacing()["lively_now"].startswith("lookout change")
+
+
+def test_car_images_sensor_shows_every_picture(volvo):
+    url = "https://cas.volvocars.com/image/dynamic/x/default.png?angle={}"
+    parsed = {"images": {"exterior_studio_rear": url.format(3), "exterior_studio_side_left": url.format(5)},
+              "refresh_at": 1796039939, "paint_colour": "#677F9C"}
+    sensor = volvo.sensor.VolvoCarImages.__new__(volvo.sensor.VolvoCarImages)
+    sensor.coordinator = SimpleNamespace(data={"car_images": parsed})
+    assert sensor.native_value == 2
+    assert sensor.extra_state_attributes["exterior_back"] == url.format(3)
+    assert sensor.entity_picture == url.format(5)
+    sensor.coordinator = SimpleNamespace(data={"car_images": None})
+    assert sensor.native_value is None and sensor.extra_state_attributes == {} and sensor.entity_picture is None
