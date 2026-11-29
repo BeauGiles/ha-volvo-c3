@@ -370,6 +370,13 @@ def test_enum_states_are_lowercase_keys_with_translations(monkeypatch):
     # Unspecified and unknown values give no state rather than an invalid one.
     assert by_key["charging_status"].value_fn({"battery": {"battery": {"chargingStatusV2": "CHARGING_STATUS_V2_UNSPECIFIED"}}}) is None
     assert by_key["charging_status"].value_fn({"battery": {"battery": {"chargingStatusV2": "CHARGING_STATUS_V2_NEW_THING"}}}) is None
+    # States only the V2 field has, such as a schedule that won't finish in time.
+    v2_only = {"battery": {"battery": {"chargingStatusV2": "CHARGING_STATUS_V2_SCHEDULED_CHARGING_CANNOT_COMPLETE",
+                                       "chargingStatus": "CHARGING_STATUS_SCHEDULED"}}}
+    assert by_key["charging_status"].value_fn(v2_only) == "scheduled_charging_cannot_complete"
+    assert by_key["charging_status"].value_fn({"battery": {"battery": {"chargingStatusV2": "CHARGING_STATUS_V2_DISCHARGING_V2L"}}}) == "discharging_v2l"
+    # A car that sends only the older field still works.
+    assert by_key["charging_status"].value_fn({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_DONE"}}}) == "done"
 
     root = Path(__file__).parents[1] / "custom_components" / "volvo_au"
     for path in ("strings.json", "translations/en.json"):
@@ -528,6 +535,10 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
     assert by_key["climate_running_status"].value_fn(running) == "active"
     assert by_key["climate_request_type"].value_fn(running) == "now_from_remote"
     assert by_key["climate_time_remaining"].value_fn(running) == 27
+    # The XC40 sends the requested temperature while climate runs (22 in its climate-on dump, 29 Nov 2026).
+    assert by_key["climate_requested_temperature"].value_fn(
+        climate(runningStatus="RUNNING_STATUS_ON", requestedCompartmentTemperatureCelsius=22)) == 22.0
+    assert by_key["climate_requested_temperature"].value_fn(running) is None
 
     pending = climate(runningStatus="RUNNING_STATUS_PENDING", startReason="START_REASON_TIMER")
     assert by_key["climate_running_status"].value_fn(pending) == "start_attempt"
@@ -538,6 +549,9 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
     assert by_key["climate_running_status"].value_fn(off) == "undefined"
     assert by_key["climate_request_type"].value_fn(off) == "undefined"
     assert by_key["climate_time_remaining"].value_fn(off) == 0
+    # A stale requested temperature after the climate stops is not shown.
+    assert by_key["climate_requested_temperature"].value_fn(
+        climate(runningStatus="RUNNING_STATUS_OFF", requestedCompartmentTemperatureCelsius=22)) is None
 
     # No record at all: no state.
     assert by_key["climate_running_status"].value_fn({}) is None
