@@ -55,7 +55,11 @@ def test_awake_car_reads_weather_health_fuel_and_location_more_often():
     assert tiers.cached("weather")[0] and tiers.cached("health")[0]  # parked: 15 minutes
     tiers.in_use = True
     assert not tiers.cached("weather")[0]  # awake: 5 minutes
-    assert not tiers.cached("health")[0] and not tiers.cached("location")[0]  # awake: every poll
+    assert not tiers.cached("location")[0]  # awake: every poll
+    assert not tiers.cached("health")[0]  # awake: every 5 minutes (301 s since the read)
+    tiers.put("health", {"x": 2})
+    clock.t += 120
+    assert tiers.cached("health")[0]  # not every poll any more
     assert tiers.cached("software_info")[0]  # OTA stays hourly
 
 
@@ -122,9 +126,22 @@ def test_charging_counts_unless_a_stream_pushes_it():
     assert polltiers.is_active(charging, charging_counts=False) is False
 
 
-def test_charge_settings_and_timers_are_read_every_5_minutes_like_polestar():
-    for name in ("target_soc", "amp_limit", "global_charge_timer", "climate_timers", "engine_remote_start"):
-        assert polltiers.SLOW_TTLS[name] == 300.0
+def test_charge_settings_and_timers_every_30_minutes_parked_and_5_in_use_or_plugged_in():
+    settings = ("target_soc", "amp_limit", "global_charge_timer", "climate_timers")
+    clock = Clock()
+    tiers = polltiers.SlowTiers(clock=clock)
+    for name in settings:
+        tiers.put(name, {"x": 1})
+    clock.t += 301
+    assert all(tiers.cached(name)[0] for name in settings)  # parked, unplugged: 30 minutes
+    tiers.plugged_in = True
+    assert not any(tiers.cached(name)[0] for name in settings)  # plugged in: 5 minutes
+    tiers.plugged_in, tiers.in_use = False, True
+    assert not any(tiers.cached(name)[0] for name in settings)  # in use: 5 minutes
+    tiers.in_use = False
+    clock.t += 1500
+    assert not any(tiers.cached(name)[0] for name in settings)  # 30 minutes on
+    assert polltiers.SLOW_TTLS["engine_remote_start"] == 300.0
     assert polltiers.STREAMED_POLL_SECONDS == 1800.0
 
 

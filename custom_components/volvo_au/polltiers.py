@@ -21,10 +21,12 @@ SLOW_TTLS: dict[str, float] = {
     "fuel": 900.0,
     # The last parked position only changes after a trip; the coordinator drops it from the cache when one ends.
     "location": 900.0,
-    "target_soc": 300.0,
-    "amp_limit": 300.0,
-    "global_charge_timer": 300.0,
-    "climate_timers": 300.0,
+    # Charge and timer settings only change when someone changes them (a command here re-reads its own at once):
+    # every 30 minutes while parked, unplugged and quiet; every 5 while in use or plugged in (_SETTINGS_ACTIVE).
+    "target_soc": 1800.0,
+    "amp_limit": 1800.0,
+    "global_charge_timer": 1800.0,
+    "climate_timers": 1800.0,
     "engine_remote_start": 300.0,
     # Saved in the app, rarely changed; "at a location" is asked every poll once there is one.
     "charge_locations": 900.0,
@@ -36,10 +38,16 @@ SLOW_TTLS: dict[str, float] = {
     "software_installed": 21600.0,
 }
 
+_SETTINGS = ("target_soc", "amp_limit", "global_charge_timer", "climate_timers")
+_SETTINGS_ACTIVE = {name: 300.0 for name in _SETTINGS}
+
 # While someone is using the car (or the climate runs) these readers follow the main poll (0) or a shorter tier.
+# Health (service and warning lights) every 5 minutes: on a 29 Nov drive reading it every poll was a quarter of
+# the requests.
 IN_USE_TTLS: dict[str, float] = {
+    **_SETTINGS_ACTIVE,
     "weather": 300.0,
-    "health": 0.0,
+    "health": 300.0,
     "fuel": 0.0,
     "location": 0.0,
     "engine_remote_start": 0.0,
@@ -50,7 +58,7 @@ IN_USE_TTLS: dict[str, float] = {
 STREAMED_POLL_SECONDS = 1800.0
 
 # While a charger is connected.
-PLUGGED_IN_TTLS: dict[str, float] = {"charge_now": 0.0}
+PLUGGED_IN_TTLS: dict[str, float] = {**_SETTINGS_ACTIVE, "charge_now": 0.0}
 
 # A car that has said it is unreachable (power saving, no internet) for this long is polled at UNREACHABLE_FACTOR
 # times the idle interval, capped at UNREACHABLE_MAX_SECONDS. Live streams still show it waking up.
