@@ -58,6 +58,10 @@ IN_USE_TTLS: dict[str, float] = {
 # (a pushed update counts as a read).
 STREAMED_POLL_SECONDS = 1800.0
 
+# A section whose live stream delivered a line this recently isn't polled either, pushed updates or not: each
+# connection opens with the car's current state, and parked streams reconnect about every 7 minutes.
+STREAM_FRESH_SECONDS = 600.0
+
 # While a charger is connected.
 PLUGGED_IN_TTLS: dict[str, float] = {**_SETTINGS_ACTIVE, "charge_now": 0.0}
 

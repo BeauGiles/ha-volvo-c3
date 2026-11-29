@@ -4,7 +4,8 @@ Cadence:
 - idle: POLL_IDLE (10 min, an option) -> parked, even when plugged in, unlocked or INACTIVE (live streams still push)
 - active: POLL_ACTIVE (2 min, an option) -> charging (unless a proven battery stream pushes it), in use (convenience, active, driving, engine on/off), a door
   or window open, the alarm, climate running
-- sections a proven live stream delivers are polled at most every 30 min (polltiers.STREAMED_POLL_SECONDS)
+- sections a live stream delivered in the last 10 min aren't polled (polltiers.STREAM_FRESH_SECONDS); a proven
+  stream's sections are polled at most every 30 min (polltiers.STREAMED_POLL_SECONDS)
 - slow readers (weather, health, fuel, parked location, settings, OTA) follow polltiers.SLOW_TTLS, faster while the
   car is awake (IN_USE_TTLS); the Refresh button reads everything
 - unreachable (power saving, no internet) for an hour: 3x the idle interval, at most 30 min
@@ -53,6 +54,7 @@ from .polltiers import (
     POST_COMMAND_DELAYS,
     POST_TRIP_LOCATION_READS,
     POST_TRIP_SECONDS,
+    STREAM_FRESH_SECONDS,
     STREAMED_POLL_SECONDS,
     STREAMED_POST_COMMAND_DELAYS,
     UNREACHABLE_AFTER_SECONDS,
@@ -312,13 +314,25 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return task is not None and not task.done() and policy is not None and policy.pushed
 
     def _streamed_sections_to_skip(self) -> set[str]:
-        """Sections a proven stream delivers that a poll (or a pushed update) read within STREAMED_POLL_SECONDS."""
+        """Sections the poll can leave to their live stream.
+
+        A running stream that delivered a line within STREAM_FRESH_SECONDS: each connection opens with the car's
+        current state, so that line is as fresh as a poll read. A proven stream (Volvo has pushed on it) is also
+        trusted for up to STREAMED_POLL_SECONDS since a poll or a line read it.
+        """
         if self.data is None:
             return set()
         now = time.time()
         polled = self.__dict__.setdefault("_polled_at", {})
+        tasks = getattr(self, "_stream_tasks", None) or {}
         skip = set()
         for name in (*STREAMS, *GRPC_STREAMS):
+            task, policy = tasks.get(name), (getattr(self, "stream_policies", None) or {}).get(name)
+            if task is None or task.done() or policy is None:
+                continue
+            if policy.last_update is not None and now - policy.last_update < STREAM_FRESH_SECONDS:
+                skip.add(name)
+                continue
             if not self._stream_proven(name):
                 continue
             last = max(polled.get(name, 0.0), self.stream_policies[name].last_update or 0.0)

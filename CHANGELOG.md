@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- The 10-minute poll no longer re-reads the battery, odometer, doors and locks, availability, climate and air purification while their live stream has delivered in the last 10 minutes. Each stream connection opens with the car's current state, but the poll only trusted streams that Volvo had pushed an update on, and while parked none do, so these six were read twice: by the stream every 7 minutes and by the poll every 10. On the test car that is about 900 fewer requests a day while parked (around 3,350 down to 2,450). A stream that stays open without sending anything is still polled after 10 minutes.
+
 ## 0.5.15 (29 November)
 
 ### Fixed
