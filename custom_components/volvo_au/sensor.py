@@ -151,6 +151,17 @@ def _climate(snap: dict[str, Any]) -> dict[str, Any] | None:
     return pc if isinstance(pc, dict) and pc else None
 
 
+# WeatherProtos.WeatherCondition in the Volvo app (Polestar C3 uses the same names).
+WEATHER_CONDITIONS = {1: "Cloudy", 2: "Partly cloudy", 3: "Sunny", 4: "Rainy", 5: "Snowy"}
+
+
+def weather_condition_attributes(code: Any) -> dict[str, Any]:
+    """The weather service's condition at the car, as its code and its name. Nothing when it sends none."""
+    if isinstance(code, bool) or not isinstance(code, int) or code <= 0:
+        return {}
+    return {"condition_code": code, "condition": WEATHER_CONDITIONS.get(code)}
+
+
 def climate_running_status(snap: dict[str, Any]) -> str | None:
     """``active``, ``start_attempt`` (Volvo's PENDING) or ``undefined`` (not running)."""
     pc = _climate(snap)
@@ -511,6 +522,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda s: _round1(_path(s, "weather", "temperature_c")),
+        attrs_fn=lambda s, car: weather_condition_attributes(_path(s, "weather", "condition_code")),
     ),
     # Service / health
     VolvoSensorDescription(

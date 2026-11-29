@@ -1006,3 +1006,15 @@ def test_engine_start_and_stop_requests():
     assert sent[-1][1] == client._grpc_frame(request + b"\x10\x01\x18\x0c")
     asyncio.run(client.engine_remote_stop())
     assert sent[-1][1] == client._grpc_frame(request)  # start = false is the proto3 default, so it is not sent
+
+
+def test_outdoor_temperature_shows_the_weather_condition(volvo):
+    by_key = {d.key: d for d in volvo.sensor.SENSORS}
+    attrs = by_key["exterior_temperature"].attrs_fn
+    assert attrs({"weather": {"temperature_c": 22.6, "condition_code": 2}}, {}) == {
+        "condition_code": 2, "condition": "Partly cloudy"}
+    assert attrs({"weather": {"temperature_c": 22.6, "condition_code": 4}}, {})["condition"] == "Rainy"
+    # Not sent, unspecified, or a code the app doesn't name.
+    assert attrs({"weather": {"temperature_c": 22.6}}, {}) == {}
+    assert attrs({"weather": {"condition_code": 0}}, {}) == {}
+    assert attrs({"weather": {"condition_code": 9}}, {}) == {"condition_code": 9, "condition": None}

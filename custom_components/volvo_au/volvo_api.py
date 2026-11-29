@@ -123,7 +123,7 @@ def _parse_weather_report_frame(frame: bytes) -> dict[str, Any] | None:
       f1 = msg {
         f1 = timestamp ms (varint)
         f2 = temperature °C (double, wire-type 1 / i64)
-        f3 = source/quality enum (varint)
+        f3 = weather condition (varint): 1 cloudy, 2 partly cloudy, 3 sunny, 4 rainy, 5 snowy
       }
     """
 
@@ -161,7 +161,7 @@ def _parse_weather_report_frame(frame: bytes) -> dict[str, Any] | None:
                     if sf == 1:
                         info["timestamp_ms"] = v
                     elif sf == 3:
-                        info["source"] = v
+                        info["condition_code"] = v
                 elif swt == 1:
                     if sf == 2 and q + 8 <= len(sub):
                         info["temperature_c"] = struct.unpack(
@@ -244,6 +244,12 @@ def _parse_software_info_frame(frame: bytes) -> dict[str, Any] | None:
                 break
         return out
 
+    def _duration_seconds(buf: bytes) -> int | None:
+        for dfld, dwt, dval in _walk(buf):
+            if dfld == 1 and dwt == 0:
+                return dval
+        return 0 if not buf else None  # an empty Duration is zero
+
     info: dict[str, Any] = {}
     for fld, wt, val in _walk(frame):
         if fld == 1 and wt == 2:
@@ -276,6 +282,19 @@ def _parse_software_info_frame(frame: bytes) -> dict[str, Any] | None:
                         pass
                 elif ufld == 4 and uwt == 0:
                     info["status"] = uval
+                elif ufld == 5 and uwt == 2:
+                    # estimatedInstallationTime: a Duration {f1 = seconds}. The XC40 sent 5400 s for 5.2.16.
+                    seconds = _duration_seconds(uval)
+                    if seconds:
+                        info["estimated_install_seconds"] = seconds
+                elif ufld == 9 and uwt == 2:
+                    # SchedulingRules: f1 minimum and f2 maximum time from now, f3 reschedule limit (Durations).
+                    names = {1: "schedule_min_seconds", 2: "schedule_max_seconds", 3: "reschedule_limit_seconds"}
+                    for rfld, rwt, rval in _walk(uval):
+                        if rfld in names and rwt == 2:
+                            seconds = _duration_seconds(rval)
+                            if seconds is not None:
+                                info[names[rfld]] = seconds
                 elif ufld == 6 and uwt == 2:
                     try:
                         info["version"] = uval.decode("utf-8")
@@ -1193,7 +1212,7 @@ class VolvoClient:
     async def get_weather_report(self) -> dict[str, Any] | None:
         """Read Volvo's weather report for the car's location.
 
-        Returns {temperature_c, timestamp_ms, source} or None.
+        Returns {temperature_c, timestamp_ms, condition_code} or None.
         Volvo serves this to the iOS app to show outside temperature.
         """
         payload = self._pb_len_delim(1, self.vin.encode("ascii"))
