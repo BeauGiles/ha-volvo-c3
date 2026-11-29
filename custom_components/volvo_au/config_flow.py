@@ -33,6 +33,8 @@ from .const import (
     CONF_IDLE_INTERVAL,
     CONF_DRIVING_JOURNAL,
     CONF_LIVE_UPDATES,
+    CONF_SETTINGS_INTERVAL,
+    DEFAULT_SETTINGS_MINUTES,
     CONF_MODEL_NAME,
     CONF_MODEL_YEAR,
     CONF_REFRESH_TOKEN,
@@ -82,6 +84,7 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
             options: dict[str, Any] = {
                 CONF_IDLE_INTERVAL: user_input[CONF_IDLE_INTERVAL],
                 CONF_ACTIVE_INTERVAL: user_input[CONF_ACTIVE_INTERVAL],
+                CONF_SETTINGS_INTERVAL: user_input.get(CONF_SETTINGS_INTERVAL, DEFAULT_SETTINGS_MINUTES),
                 CONF_LIVE_UPDATES: user_input.get(CONF_LIVE_UPDATES, True),
                 CONF_DRIVING_JOURNAL: user_input.get(CONF_DRIVING_JOURNAL, False),
             }
@@ -102,6 +105,9 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
                     ): vol.All(
                         int, vol.Range(min=30, max=3600)
                     ),
+                    vol.Optional(
+                        CONF_SETTINGS_INTERVAL, default=opts.get(CONF_SETTINGS_INTERVAL, DEFAULT_SETTINGS_MINUTES)
+                    ): vol.All(int, vol.Range(min=5, max=60)),
                     vol.Optional(CONF_LIVE_UPDATES, default=opts.get(CONF_LIVE_UPDATES, True)): bool,
                     vol.Optional(CONF_DRIVING_JOURNAL, default=opts.get(CONF_DRIVING_JOURNAL, False)): bool,
                     vol.Optional(

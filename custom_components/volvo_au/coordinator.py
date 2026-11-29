@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
+    DEFAULT_SETTINGS_MINUTES,
     DOMAIN,
     POLL_ACTIVE,
     POLL_IDLE,
@@ -48,7 +49,7 @@ from .livestream import (
 from .polltiers import (
     COMMAND_SECTIONS,
     POST_COMMAND_DELAYS,
-    POST_TRIP_LOCK_EVERY,
+    POST_TRIP_LOCATION_READS,
     POST_TRIP_SECONDS,
     STREAMED_POLL_SECONDS,
     STREAMED_POST_COMMAND_DELAYS,
@@ -133,6 +134,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         active_interval: int = POLL_ACTIVE,
         live_updates: bool = True,
         driving_journal: bool = False,
+        settings_minutes: int = DEFAULT_SETTINGS_MINUTES,
     ) -> None:
         super().__init__(
             hass,
@@ -144,6 +146,9 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._live_updates = live_updates
         self._journal_wanted = driving_journal
         self.client = client
+        tiers = getattr(client, "_tiers", None)
+        if tiers is not None:
+            tiers.settings_seconds = float(settings_minutes) * 60
         self._apply_car_info(car_info)
         self._car_info_read_at = time.monotonic()
         client.local_now = dt_util.now
@@ -253,14 +258,20 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._schedule_refresh()
         self.async_update_listeners()
 
-    async def _post_trip_lock_watch(self) -> None:
-        """After a trip, re-read the exterior until the car is centrally locked (up to POST_TRIP_SECONDS)."""
-        while self._post_trip_until > time.time():
-            await asyncio.sleep(POST_TRIP_LOCK_EVERY)
+    async def _post_trip_location_reads(self) -> None:
+        """After a trip, read the parked location at POST_TRIP_LOCATION_READS, locked or not.
+
+        Volvo may only update the parked position a little after the car stops, so one read at the end of the trip
+        can still return the previous spot.
+        """
+        waited = 0
+        for delay in POST_TRIP_LOCATION_READS:
+            await asyncio.sleep(delay - waited)
+            waited = delay
             try:
-                await self.async_refresh_sections("exterior")
+                await self.async_refresh_sections("location")
             except Exception as err:  # noqa: BLE001
-                _LOGGER.debug("Post-trip exterior read failed: %s", err)
+                _LOGGER.debug("Post-trip parked location read failed: %s", err)
 
     def _stream_proven(self, name: str) -> bool:
         """A live stream for this section is running and Volvo has actually pushed an update on it.
@@ -339,34 +350,25 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         previous = self.update_interval
         now = time.time()
         # Detect the end of a trip: the car stops being driven. It goes DRIVING -> INACTIVE as soon as it's
-        # parked and only reaches ABANDONED minutes later, after the driver has usually locked it and left, so
-        # waiting for ABANDONED started the burst too late. For 5 minutes the exterior is re-read every 10 s so the
-        # lock state catches up when the car is locked after parking; that stops once it is centrally locked.
+        # parked and only reaches ABANDONED minutes later, so waiting for ABANDONED started too late. For 5 minutes
+        # the car counts as active (as on Polestar C3), and the parked location is re-read 1 and 3 minutes in.
         try:
             trip = on_a_trip(snap)
             if trip is not None:  # a missing or unknown reading neither starts nor ends a trip
                 if self._prev_in_use and not trip:
                     self._post_trip_until = now + POST_TRIP_SECONDS
                     self.client.expect_new_trip()
-                    _LOGGER.debug("end of trip detected; watching the locks for up to 5 min")
+                    _LOGGER.debug("end of trip detected; re-reading the parked location after 1 and 3 min")
+                    tiers = getattr(self.client, "_tiers", None)
+                    if tiers is not None:
+                        tiers.invalidate("location")  # the spot read during the drive is the previous one
                     if self.hass is not None:
                         self.hass.async_create_background_task(
-                            self._post_trip_lock_watch(), name=f"volvo-{self.client.vin}-post-trip-locks"
+                            self._post_trip_location_reads(), name=f"volvo-{self.client.vin}-post-trip-location"
                         )
                 self._prev_in_use = trip
         except Exception:  # noqa: BLE001
             pass
-
-        # End burst early if centrally locked.
-        if self._post_trip_until > now:
-            try:
-                ext = (snap.get("exterior") or {}).get("exterior") or {}
-                cl = ext.get("centralLock") or ""
-                if cl.endswith("_LOCKED"):
-                    _LOGGER.debug("car locked; ending post-trip burst early")
-                    self._post_trip_until = 0.0
-            except Exception:  # noqa: BLE001
-                pass
 
         post_trip = self._post_trip_until > now
         # Weather, health, fuel and the parked location follow the main poll while the car is awake or just parked.

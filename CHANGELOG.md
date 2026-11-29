@@ -6,8 +6,17 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- **Settings check interval** option (minutes, default 30, between 5 and 60): how often the charge and timer settings are read while the car is parked and unplugged. They are still read every 5 minutes while the car is in use or plugged in. Matches Polestar C3.
+
+### Fixed
+
+- The new parked location could take up to 15 minutes to show after a trip (since 0.5.13). Locking the car ended the after-trip window early, and the spot read during the drive was kept. The parked location is now dropped when a trip ends and re-read 1 and 3 minutes after parking, locked or not.
+
 ### Changed
 
+- After a trip, the doors and locks are no longer re-read every 10 seconds: the doors and locks stream already shows the lock. The car counts as active for the full 5 minutes after a trip even once locked, as on Polestar C3.
 - New default poll intervals, the same as Polestar C3: idle 600 seconds (was 300) and active 120 (was 60). Live updates bring most changes as they happen, so polling only fills in the rest. A value you saved in the options is kept; set 600 and 120 there to use the new defaults. The active interval's minimum is now 30 seconds (was 10), as on Polestar C3.
 - The options screen is worded the same as Polestar C3's and no longer mentions Polestar. It also no longer says an unlocked car counts as active, which is no longer the case.
 - Charge and timer settings (target charge level, amp limit, charge timer, climate timers) are read every 30 minutes while the car is parked, unplugged and quiet, instead of every 5. While the car is in use or plugged in (charging or not) they are still read every 5 minutes, and a change made from Home Assistant still shows at once. About 950 fewer requests a day while parked.

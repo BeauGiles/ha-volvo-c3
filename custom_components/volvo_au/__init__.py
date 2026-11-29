@@ -19,6 +19,8 @@ from .const import (
     CONF_IDLE_INTERVAL,
     CONF_DRIVING_JOURNAL,
     CONF_LIVE_UPDATES,
+    CONF_SETTINGS_INTERVAL,
+    DEFAULT_SETTINGS_MINUTES,
     CONF_REGISTRATION_PLATE,
     CONF_VIN,
     DEFAULT_APP_INSTALLATION_ID,
@@ -92,6 +94,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         active_interval=entry.options.get(CONF_ACTIVE_INTERVAL, POLL_ACTIVE),
         live_updates=entry.options.get(CONF_LIVE_UPDATES, True),
         driving_journal=entry.options.get(CONF_DRIVING_JOURNAL, False),
+        settings_minutes=entry.options.get(CONF_SETTINGS_INTERVAL, DEFAULT_SETTINGS_MINUTES),
     )
     await coordinator.async_config_entry_first_refresh()
 
