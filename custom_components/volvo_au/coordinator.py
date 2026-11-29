@@ -118,6 +118,12 @@ def _lookout_view(value: Any) -> Any:
     return value
 
 
+# Charging errors: listen while plugged in, or for this long after a command (2 or 3 connections of ~2 minutes).
+ERRORS_AFTER_COMMAND_SECONDS = 300.0
+# While neither applies, re-check this often (a timer, not a request); plugging in or a command wakes it at once.
+ERRORS_RECHECK_SECONDS = 60.0
+
+
 class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Polls the iOS gateway with adaptive cadence."""
 
@@ -374,7 +380,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Weather, health, fuel and the parked location follow the main poll while the car is awake or just parked.
         self.client._tiers.in_use = post_trip or car_awake(snap)
         # The charge now override only matters while a charger is connected.
+        was_plugged_in = self.client._tiers.plugged_in
         self.client._tiers.plugged_in = plugged_in(snap)
+        if self.client._tiers.plugged_in and not was_plugged_in:
+            self._wake_streams()  # start listening for charging errors
 
         if unreachable(snap):
             self._unreachable_since = self._unreachable_since or now
@@ -529,14 +538,38 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return
             await self._reconnect_pause(name, delay, healthy=policy.last_end_healthy)
 
-    async def _run_error_stream(self) -> None:
-        """Listen to the chronos error stream. It's silent while all is well, so a quiet connection is normal.
+    def _errors_matter(self) -> bool:
+        """Listen for charging errors only while plugged in or for ERRORS_AFTER_COMMAND_SECONDS after a command.
 
-        The gateway closes a silent connection after STREAM_IDLE_TIMEOUT; that is a clean end, not a failure.
-        Each message becomes the ``charging_error`` section (the Last charging error sensor).
+        Volvo sends an error only at the moment a charging or timer change fails and keeps no error state, so a poll
+        would miss it. Listening all the time cost a reconnect every few minutes for an error that can only follow
+        a change; the Volvo app shows errors from changes made there itself.
+        """
+        if time.time() - getattr(self, "_last_command_at", 0.0) < ERRORS_AFTER_COMMAND_SECONDS:
+            return True
+        tiers = getattr(self.client, "_tiers", None)
+        return bool(tiers is not None and tiers.plugged_in)
+
+    async def _wait_until_errors_matter(self) -> None:
+        while not self._errors_matter():
+            wake = self._stream_wake
+            try:
+                await asyncio.wait_for(wake.wait(), timeout=ERRORS_RECHECK_SECONDS)
+            except TimeoutError:
+                pass
+            if wake.is_set():
+                await asyncio.sleep(0)  # let the waker finish (e.g. note_command setting _last_command_at)
+
+    async def _run_error_stream(self) -> None:
+        """Listen to the chronos error stream while plugged in or just after a command (see _errors_matter).
+
+        It's silent while all is well, so a quiet connection is normal. The gateway closes a silent connection after
+        STREAM_IDLE_TIMEOUT; that is a clean end, not a failure. Each message becomes the ``charging_error``
+        section (the Last charging error sensor).
         """
         backoff = BACKOFF_START
         while True:
+            await self._wait_until_errors_matter()
             started = time.monotonic()
             try:
                 async for frame in self.client.stream_errors():
@@ -554,8 +587,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 continue
             if time.monotonic() - started >= PROVEN_AFTER_SECONDS:
                 backoff = BACKOFF_START
-                await self._reconnect_pause("charging_error", 0.0)
-                continue
+                continue  # at once while errors matter; otherwise _wait_until_errors_matter waits
             await asyncio.sleep(backoff)  # closed quickly: don't turn it into a request loop
             backoff = min(backoff * 2, BACKOFF_MAX)
 

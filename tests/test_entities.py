@@ -1329,3 +1329,26 @@ def test_the_settings_check_interval_applies_while_parked_and_unplugged(volvo):
     tiers.plugged_in, tiers.in_use = False, True
     assert tiers.ttl("climate_timers") == 300.0
     assert tiers.ttl("weather") == 300.0  # other readers keep their own schedule
+
+
+def test_charging_errors_are_listened_for_only_while_plugged_in_or_after_a_command(volvo, monkeypatch):
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    coordinator._last_command_at = 0.0
+    assert coordinator._errors_matter() is False  # parked, unplugged, no command
+    coordinator.client._tiers.plugged_in = True
+    assert coordinator._errors_matter() is True
+    coordinator.client._tiers.plugged_in = False
+    coordinator._last_command_at = clock[0] - 200
+    assert coordinator._errors_matter() is True  # within 5 minutes of a command
+    clock[0] += 120
+    assert coordinator._errors_matter() is False
+
+
+def test_plugging_in_wakes_the_error_stream(volvo, monkeypatch):
+    coordinator, _ = _interval_coordinator(volvo, monkeypatch)
+    woken = []
+    coordinator._wake_streams = lambda: woken.append(1)
+    plugged = {"battery": {"battery": {"chargerConnectionStatus": "CHARGER_CONNECTION_STATUS_CONNECTED"}}}
+    coordinator._adapt_interval(plugged)
+    coordinator._adapt_interval(plugged)
+    assert woken == [1]  # once, when the charger was connected

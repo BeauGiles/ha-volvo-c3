@@ -71,7 +71,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 1. Time to charge for trip is probably set by the car's navigation when the next leg needs a charge (the car's field is the charging time to a target distance). Time to minimum SoC is for the minimum SoC setting of a saved charge location. Neither car has sent a value yet.
 2. Charge port is hidden on the Polestar 2, XC40 and C40, where it always reads closed. On a Volvo with an engine it is called Fuel filler flap.
 3. On while charging was started now in spite of the charging schedule (the app's Charge now button, or turning on the Charging switch).
-4. Which setting the car couldn't apply, and why.
+4. Which setting the car couldn't apply, and why. Listened for while the car is plugged in and for 5 minutes after a command from Home Assistant.
 5. The Polestar 2 does not send them.
 6. Petrol and plug-in hybrid cars. Fuel level needs the car to report its tank size.
 7. Prepaid service contract: products, end dates and mileage limits.

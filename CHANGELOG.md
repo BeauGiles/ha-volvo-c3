@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- The charging error stream is only open while the car is plugged in, or for 5 minutes after a command from Home Assistant (two or three connections). Volvo sends an error only at the moment a charging or timer change fails and keeps no error state, so it can't be polled, but listening all the time cost a reconnect every few minutes while parked and unplugged. Errors from changes made in the Volvo app while unplugged are no longer caught here; the app shows those itself.
+
 ### Added
 
 - **Settings check interval** option (minutes, default 30, between 5 and 60): how often the charge and timer settings are read while the car is parked and unplugged. They are still read every 5 minutes while the car is in use or plugged in. Matches Polestar C3.
