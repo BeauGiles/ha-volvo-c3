@@ -53,9 +53,8 @@ def test_a_quiet_timeout_after_data_reconnects_at_once():
     assert fresh.connection_went_quiet(lines=0, seconds=900) == livestream.BACKOFF_START  # never delivered
 
 
-def test_the_parked_location_is_streamed_too():
-    assert livestream.GRPC_STREAMS == {"location": "stream_parked_locations"}
-    assert "async def stream_parked_locations" in (ROOT / "volvo_api.py").read_text()
+def test_the_parked_location_is_polled_not_streamed():
+    assert "location" not in livestream.STREAMS and "location" not in livestream.GRPC_STREAMS
 
 
 def test_streams_cover_the_state_services_the_poll_reads():
