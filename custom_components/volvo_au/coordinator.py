@@ -37,6 +37,7 @@ from .livestream import (
     BACKOFF_MAX,
     BACKOFF_START,
     GRPC_STREAMS,
+    PARKED_RECONNECT_SECONDS,
     PROVEN_AFTER_SECONDS,
     STALE_POLL_INTERVALS,
     STREAMS,
@@ -118,6 +119,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._car_info_read_at = time.monotonic()
         client.local_now = dt_util.now
         self._stream_tasks: dict[str, asyncio.Task[None]] = {}
+        # Set when something happens (a command, the car waking, charging): ends a parked reconnect wait early.
+        self._stream_wake = asyncio.Event()
         # Sections a live stream has delivered; a failed or empty poll keeps their value.
         self._streamed: set[str] = set()
         self.stream_policies: dict[str, StreamPolicy] = {}
@@ -181,6 +184,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Before 30 Nov 2026 every command started a minute of full 5 s polls (about 24 calls each).
         """
         self._last_command_at = time.time()
+        self._wake_streams()
         sections = COMMAND_SECTIONS.get(method or "")
         if sections == ():
             return  # horn, flash: nothing to read back
@@ -347,6 +351,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._unreachable_since = None
 
         # A proven battery stream pushes the charge level, so charging alone doesn't need the faster poll.
+        if post_trip or is_active(snap):
+            self._wake_streams()  # reconnect parked streams now: something is happening
         if post_trip or is_active(snap, charging_counts=not self._stream_proven("battery")):
             seconds = float(self._active_interval)
         elif self._unreachable_since is not None and now - self._unreachable_since >= UNREACHABLE_AFTER_SECONDS:
@@ -390,6 +396,34 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if name in GRPC_STREAMS:
             return getattr(self.client, GRPC_STREAMS[name])()
         return self.client.stream_ndjson(STREAMS[name], self.client._vid_body())
+
+    def _streams_lively(self) -> bool:
+        """Reconnect closed streams at once: the car is active (charging, awake, a door open, climate), a trip
+        just ended, or a command was sent in the last PARKED_RECONNECT_SECONDS."""
+        now = time.time()
+        if now - getattr(self, "_last_command_at", 0.0) < PARKED_RECONNECT_SECONDS:
+            return True
+        if getattr(self, "_post_trip_until", 0.0) > now:
+            return True
+        return self.data is None or is_active(self.data)
+
+    def _wake_streams(self) -> None:
+        wake = self.__dict__.get("_stream_wake")
+        if wake is not None:
+            wake.set()
+
+    async def _reconnect_pause(self, delay: float) -> None:
+        """Wait before reconnecting a stream Volvo closed: ``delay`` while something is happening, up to
+        PARKED_RECONNECT_SECONDS while the car is parked (cut short as soon as something happens)."""
+        wake = self._stream_wake
+        wake.clear()
+        if self._streams_lively():
+            await asyncio.sleep(delay)
+            return
+        try:
+            await asyncio.wait_for(wake.wait(), timeout=max(delay, PARKED_RECONNECT_SECONDS))
+        except TimeoutError:
+            pass
 
     def _restart_dead_streams(self) -> None:
         """After a good poll: restart a state stream whose task died, or whose open connection has delivered
@@ -451,7 +485,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if delay is None:
                 _LOGGER.info("Volvo sends %s as a one-off snapshot, not a stream; it is polled instead", name)
                 return
-            await asyncio.sleep(delay)
+            await self._reconnect_pause(delay)
 
     async def _run_error_stream(self) -> None:
         """Listen to the chronos error stream. It's silent while all is well, so a quiet connection is normal.
@@ -478,6 +512,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 continue
             if time.monotonic() - started >= PROVEN_AFTER_SECONDS:
                 backoff = BACKOFF_START
+                await self._reconnect_pause(0.0)
                 continue
             await asyncio.sleep(backoff)  # closed quickly: don't turn it into a request loop
             backoff = min(backoff * 2, BACKOFF_MAX)

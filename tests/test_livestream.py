@@ -92,7 +92,7 @@ def test_a_second_line_proves_the_stream_while_it_is_still_open():
 def test_a_fresh_stream_reports_no_lines():
     assert livestream.StreamPolicy().summary() == {
         "proven": False, "pushes_updates": False, "snapshot_only": False, "connected": False, "connections": 0,
-        "lines_received": 0, "pushed_updates": 0, "last_line_at": None,
+        "lines_received": 0, "pushed_updates": 0, "last_connection_s": None, "last_line_at": None,
     }
 
 
