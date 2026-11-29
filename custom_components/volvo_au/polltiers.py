@@ -315,3 +315,21 @@ def on_a_trip(snap: dict[str, Any]) -> bool | None:
     if not isinstance(um, str) or not um.startswith("USAGE_MODE_") or um.endswith(("_UNSPECIFIED", "_UNKNOWN")):
         return None
     return um in _TRIP_MODES
+
+
+# Saved poll intervals equal to the defaults before 0.5.14 (300/60) are moved to the new ones once. The options form
+# saves every field on Submit, so an untouched form would otherwise keep the old defaults for good. A marker stops
+# the move from undoing a later deliberate choice of 300/60 (the options flow keeps it).
+OLD_DEFAULT_INTERVALS = (300, 60)
+INTERVALS_MIGRATED = "intervals_0_5_14"
+
+
+def migrated_interval_options(options: dict[str, Any], idle: int, active: int) -> dict[str, Any] | None:
+    """The options with the old default intervals replaced and the marker set, or None when already done."""
+    if options.get(INTERVALS_MIGRATED):
+        return None
+    options = dict(options)
+    if (options.get("idle_interval"), options.get("active_interval")) == OLD_DEFAULT_INTERVALS:
+        options["idle_interval"], options["active_interval"] = idle, active
+    options[INTERVALS_MIGRATED] = True
+    return options

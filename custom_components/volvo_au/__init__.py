@@ -29,6 +29,7 @@ from .const import (
     POLL_IDLE,
 )
 from .coordinator import VolvoCoordinator
+from .polltiers import migrated_interval_options
 from .volvo_api import VolvoClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,6 +47,17 @@ PLATFORMS: list[Platform] = [
     Platform.DEVICE_TRACKER,
     Platform.UPDATE,
 ]
+
+
+def _migrate_old_default_intervals(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    options = migrated_interval_options(dict(entry.options), POLL_IDLE, POLL_ACTIVE)
+    if options is None:
+        return
+    if (options[CONF_IDLE_INTERVAL], options[CONF_ACTIVE_INTERVAL]) != (
+        entry.options.get(CONF_IDLE_INTERVAL), entry.options.get(CONF_ACTIVE_INTERVAL)
+    ):
+        _LOGGER.info("Poll intervals moved from the old defaults (300/60 s) to the new ones (%s/%s s)", POLL_IDLE, POLL_ACTIVE)
+    hass.config_entries.async_update_entry(entry, options=options)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -79,6 +91,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # re-added.
     if data.get(CONF_MODEL_NAME) is None:
         data = await _migrate_model_info(hass, entry, client, data)
+
+    _migrate_old_default_intervals(hass, entry)
 
     car_info = await _fetch_car_info(client, data[CONF_VIN])
 

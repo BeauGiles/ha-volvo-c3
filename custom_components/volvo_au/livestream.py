@@ -26,6 +26,12 @@ PARKED_RECONNECT_SECONDS = 300.0
 # unlocks the car first, so usage mode (0.5.11-0.5.13) mostly saw the same moment twice.
 LOOKOUT_STREAMS = frozenset({"exterior"})
 LOOKOUT_RECONNECT_SECONDS = 30.0
+# Streams that don't change while the car is driven (Home Assistant history 26-29 Nov 2026: the odometer, cabin air
+# quality and parking climate changed only at the start or end of a trip, on an XC40 and a Polestar 2). While
+# driving they wait instead of reconnecting every 2 minutes, and reconnect as soon as the trip ends; the first
+# reading of the new connection is the current state. The 30 minute poll safety net still covers a long drive.
+DRIVING_PAUSED_STREAMS = frozenset({"odometer", "parking_climatization", "pre_cleaning"})
+DRIVING_RECHECK_SECONDS = 15.0  # a timer, not a request
 
 # A stream connection that has delivered nothing for this many idle poll intervals is restarted after the next good
 # poll (the gateway may be keeping it open with blank keep-alive lines). Same as Polestar C3.

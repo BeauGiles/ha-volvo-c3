@@ -8,6 +8,9 @@ Dates are 2026.
 
 ### Changed
 
+- Saved poll intervals equal to the old defaults (300 and 60 seconds) are moved to the new ones (600 and 120) once, when this version starts. The options screen saves every field, so an untouched form would otherwise have kept the old defaults. Other values are kept, and choosing 300 and 60 again later is not undone.
+- While the car is driven, the odometer, climate and air purification streams wait instead of reconnecting every 2 minutes, and reconnect the moment the trip ends (their first reading is the current state). Four days of history on an XC40 and a Polestar 2 showed these change only at the start or end of a trip. About 90 fewer requests an hour while driving. On a long drive they are still read every 30 minutes as a safety net. Battery, doors and locks, and usage mode keep reconnecting at once.
+- Diagnostics show whether the charging error stream is listening and why (`charging_error_listener`).
 - The charging error stream is only open while the car is plugged in, or for 5 minutes after a command from Home Assistant (two or three connections). Volvo sends an error only at the moment a charging or timer change fails and keeps no error state, so it can't be polled, but listening all the time cost a reconnect every few minutes while parked and unplugged. Errors from changes made in the Volvo app while unplugged are no longer caught here; the app shows those itself.
 
 ### Added
@@ -31,7 +34,7 @@ Dates are 2026.
 
 ### Changed
 
-- The parked location is no longer streamed. It pushed twice in a day of driving and parking, while keeping the stream open cost 200 to 700 requests a day in reconnects. It is read every poll while the car is in use and for 5 minutes after a trip, so a new parking spot still shows within about a minute, and every 15 minutes while parked.
+- The parked location is no longer streamed. It pushed twice in a day of driving and parking, while keeping the stream open cost 200 to 700 requests a day in reconnects. It is read every poll while the car is in use and for 5 minutes after a trip, and every 15 minutes while parked. *Correction:* this said a new parking spot would still show within about a minute. That was not true when the car was locked quickly after parking: it could take up to 15 minutes. Fixed in 0.5.14.
 
 ## 0.5.12 (29 November)
 

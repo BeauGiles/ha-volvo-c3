@@ -1352,3 +1352,32 @@ def test_plugging_in_wakes_the_error_stream(volvo, monkeypatch):
     coordinator._adapt_interval(plugged)
     coordinator._adapt_interval(plugged)
     assert woken == [1]  # once, when the charger was connected
+
+
+def test_odometer_climate_and_air_purification_wait_while_driving_and_resume_when_the_trip_ends(volvo, monkeypatch):
+    import asyncio
+
+    driving = {"availability": {"availability": {"usageMode": "USAGE_MODE_DRIVING"}}}
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, driving)
+    held = []
+
+    async def hold():
+        held.append(1)
+
+    coordinator._wait_until_trip_ends = hold
+    for name in ("odometer", "parking_climatization", "pre_cleaning"):
+        asyncio.run(coordinator._reconnect_pause(name, 30.0))
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))  # battery keeps reconnecting at once
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
+    assert held == [1, 1, 1] and waits == []
+    coordinator.data = {"availability": {"availability": {"usageMode": "USAGE_MODE_INACTIVE"}}}
+    assert coordinator._driving() is False
+
+
+def test_diagnostics_say_why_the_charging_error_stream_is_open(volvo, monkeypatch):
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    coordinator._last_command_at = 0.0
+    assert coordinator.charging_error_listener() == {"listening": False, "reason": "waiting: unplugged and no recent command"}
+    coordinator.client._tiers.plugged_in = True
+    coordinator._errors_connected = True
+    assert coordinator.charging_error_listener() == {"listening": True, "reason": "plugged in"}
