@@ -1227,8 +1227,34 @@ def test_a_parked_car_waits_5_minutes_before_reconnecting_a_closed_stream(volvo,
 
     parked = {"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}
     coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, parked)
-    asyncio.run(coordinator._reconnect_pause(30.0))
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
     assert waits == [("parked", 300.0)]
+
+
+def test_lookout_streams_keep_reconnecting_every_30_seconds_while_parked(volvo, monkeypatch):
+    import asyncio
+
+    parked = {"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, parked)
+    asyncio.run(coordinator._reconnect_pause("exterior", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
+    assert waits == [("sleep", 30.0), ("sleep", 30.0)]
+
+
+def test_a_door_or_lock_change_on_the_lookout_keeps_every_stream_live(volvo, monkeypatch):
+    import asyncio
+
+    locked = {"exterior": {"centralLock": "LOCK_STATUS_LOCKED", "timestamp": {"seconds": "1"}}}
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, {"exterior": locked})
+    coordinator._streamed, coordinator.async_update_listeners = set(), lambda: None
+    coordinator._schedule_refresh = lambda: None
+    # The same state again after a reconnect (only the timestamp moved) is not activity.
+    coordinator._apply_stream_frame("exterior", {"exterior": {**locked["exterior"], "timestamp": {"seconds": "2"}}})
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    assert waits == [("parked", 300.0)]
+    coordinator._apply_stream_frame("exterior", {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}})
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    assert waits == [("parked", 300.0)]  # live now: reconnected at once, no further wait
 
 
 def test_an_active_car_or_a_recent_command_reconnects_at_once(volvo, monkeypatch):
@@ -1236,8 +1262,8 @@ def test_an_active_car_or_a_recent_command_reconnects_at_once(volvo, monkeypatch
 
     charging = {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}
     coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, charging)
-    asyncio.run(coordinator._reconnect_pause(0.0))
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))  # a normal close: at once
     coordinator.data = {}
     coordinator._last_command_at = clock[0] - 60  # a command a minute ago
-    asyncio.run(coordinator._reconnect_pause(30.0))
-    assert waits == [("sleep", 0.0), ("sleep", 30.0)]
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0, healthy=False))  # after an error: the backoff
+    assert waits == [("sleep", 30.0)]

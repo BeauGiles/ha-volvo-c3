@@ -37,6 +37,8 @@ from .livestream import (
     BACKOFF_MAX,
     BACKOFF_START,
     GRPC_STREAMS,
+    LOOKOUT_RECONNECT_SECONDS,
+    LOOKOUT_STREAMS,
     PARKED_RECONNECT_SECONDS,
     PROVEN_AFTER_SECONDS,
     STALE_POLL_INTERVALS,
@@ -86,6 +88,15 @@ def _is_auth_failure(err: VolvoAuthError) -> bool:
     """
     msg = str(err)
     return any(f"refresh failed: {code}" in msg for code in _AUTH_FAILURE_STATUS_CODES)
+
+
+def _without_timestamps(value: Any) -> Any:
+    """A reading with its timestamps left out, so a reconnect's repeat of the same state is not a change."""
+    if isinstance(value, dict):
+        return {k: _without_timestamps(v) for k, v in value.items() if k != "timestamp" and not k.endswith("Timestamp")}
+    if isinstance(value, list):
+        return [_without_timestamps(v) for v in value]
+    return value
 
 
 class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -403,6 +414,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         now = time.time()
         if now - getattr(self, "_last_command_at", 0.0) < PARKED_RECONNECT_SECONDS:
             return True
+        if getattr(self, "_activity_until", 0.0) > now:
+            return True
         if getattr(self, "_post_trip_until", 0.0) > now:
             return True
         return self.data is None or is_active(self.data)
@@ -412,18 +425,27 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if wake is not None:
             wake.set()
 
-    async def _reconnect_pause(self, delay: float) -> None:
-        """Wait before reconnecting a stream Volvo closed: ``delay`` while something is happening, up to
-        PARKED_RECONNECT_SECONDS while the car is parked (cut short as soon as something happens)."""
+    async def _reconnect_pause(self, name: str, delay: float, *, healthy: bool = True) -> None:
+        """Wait before reconnecting a stream Volvo closed.
+
+        While something is happening: at once after a normal close (``healthy``), else ``delay`` (backoff).
+        While parked: lookout streams (doors and locks, usage mode) after LOOKOUT_RECONNECT_SECONDS, the rest up to
+        PARKED_RECONNECT_SECONDS, cut short as soon as something happens.
+        """
         wake = self._stream_wake
         wake.clear()
         if self._streams_lively():
-            await asyncio.sleep(delay)
+            wait = 0.0 if healthy else delay
+        elif name in LOOKOUT_STREAMS:
+            wait = max(delay, LOOKOUT_RECONNECT_SECONDS) if not healthy else LOOKOUT_RECONNECT_SECONDS
+        else:
+            try:
+                await asyncio.wait_for(wake.wait(), timeout=max(delay, PARKED_RECONNECT_SECONDS))
+            except TimeoutError:
+                pass
             return
-        try:
-            await asyncio.wait_for(wake.wait(), timeout=max(delay, PARKED_RECONNECT_SECONDS))
-        except TimeoutError:
-            pass
+        if wait > 0:
+            await asyncio.sleep(wait)
 
     def _restart_dead_streams(self) -> None:
         """After a good poll: restart a state stream whose task died, or whose open connection has delivered
@@ -485,7 +507,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if delay is None:
                 _LOGGER.info("Volvo sends %s as a one-off snapshot, not a stream; it is polled instead", name)
                 return
-            await self._reconnect_pause(delay)
+            await self._reconnect_pause(name, delay, healthy=policy.last_end_healthy)
 
     async def _run_error_stream(self) -> None:
         """Listen to the chronos error stream. It's silent while all is well, so a quiet connection is normal.
@@ -512,7 +534,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 continue
             if time.monotonic() - started >= PROVEN_AFTER_SECONDS:
                 backoff = BACKOFF_START
-                await self._reconnect_pause(0.0)
+                await self._reconnect_pause("charging_error", 0.0)
                 continue
             await asyncio.sleep(backoff)  # closed quickly: don't turn it into a request loop
             backoff = min(backoff * 2, BACKOFF_MAX)
@@ -541,6 +563,12 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 tiers.put(name, frame)  # a poll served from the cache must not undo a newer streamed value
         if self.data is None or self.data.get(name) == frame:
             return
+        previous = self.data.get(name)
+        if name in LOOKOUT_STREAMS and previous and _without_timestamps(previous) != _without_timestamps(frame):
+            # A door, lock, the alarm or usage mode changed: someone is at the car. Keep every stream live for a
+            # while and reconnect the waiting ones now.
+            self._activity_until = time.time() + PARKED_RECONNECT_SECONDS
+            self._wake_streams()
         data = {**self.data, name: frame}
         self.data = data
         self.last_update_success = True
