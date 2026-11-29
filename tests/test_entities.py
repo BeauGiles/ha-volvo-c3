@@ -1056,7 +1056,7 @@ def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo)
                  "pre_cleaning", "last_parked_location", "target_soc", "amp_limit", "global_charge_timer",
                  "climate_timers", "engine_remote_start", "charge_locations", "at_charge_location", "charge_now_state",
                  "data_sharing", "software_installed", "software_info", "ota_schedule", "weather_report", "last_trip",
-                 "trips_month"):
+                 "trips_month", "car_images"):
         async def reader(name=name):
             read.append(name)
             return {"x": 1}
