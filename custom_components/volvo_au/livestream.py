@@ -8,6 +8,8 @@ stream that only ever sends one line (polling carries on regardless).
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 # A connection that lasted at least this long, or delivered a second line, proves the stream pushes updates.
 PROVEN_AFTER_SECONDS = 120.0
 # A connection that closed sooner than this having sent at most one line is a snapshot, not a stream.
@@ -35,9 +37,40 @@ class StreamPolicy:
         self.proven = False
         self.snapshot_only = False
         self._backoff = BACKOFF_START
+        # For diagnostics: whether a connection is open, how many lines arrived, and when the newest did.
+        self.connected = False
+        self.connections = 0
+        self.updates = 0
+        self.last_update: float | None = None  # epoch seconds
+
+    def connection_opened(self) -> None:
+        self.connected = True
+        self.connections += 1
+
+    def line_received(self, line_in_connection: int, now: float) -> None:
+        """A line arrived. The first of each connection is the current state; a second one is a pushed update,
+        which proves the stream right away rather than only when the connection ends (which may be never)."""
+        self.updates += 1
+        self.last_update = now
+        if line_in_connection >= 2:
+            self.proven = True
+
+    def summary(self) -> dict:
+        return {
+            "proven": self.proven,
+            "snapshot_only": self.snapshot_only,
+            "connected": self.connected,
+            "connections": self.connections,
+            "lines_received": self.updates,
+            "pushed_updates": max(0, self.updates - self.connections),
+            "last_line_at": (
+                datetime.fromtimestamp(self.last_update, tz=timezone.utc).isoformat() if self.last_update else None
+            ),
+        }
 
     def connection_ended(self, lines: int, seconds: float) -> float | None:
         """Seconds to wait before reconnecting, or None to stop (this stream is a snapshot only)."""
+        self.connected = False
         if lines >= 2 or seconds >= PROVEN_AFTER_SECONDS:
             self.proven = True
             self._backoff = BACKOFF_START  # a healthy session: start the backoff over
@@ -50,6 +83,7 @@ class StreamPolicy:
 
     def connection_failed(self) -> float:
         """Seconds to wait after an error (a refused or broken connection)."""
+        self.connected = False
         delay = self._backoff
         self._backoff = min(self._backoff * 2, BACKOFF_MAX)
         return delay

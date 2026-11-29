@@ -1671,8 +1671,11 @@ class VolvoClient:
             raise VolvoApiError(f"trip summary failed: {res.get('grpc_message') or res.get('error') or res.get('http_status')}")
         return journal.parse_summary(bytes.fromhex(res["frames"][0]))
 
-    async def snapshot(self) -> dict[str, Any]:
-        """Pull everything in parallel-ish (sequential is fine; ~1s total)."""
+    async def snapshot(self, only: tuple[str, ...] | None = None) -> dict[str, Any]:
+        """Pull everything in parallel-ish (sequential is fine; ~1s total).
+
+        ``only`` reads just those sections, always fresh (a command's follow-up read, see polltiers.py).
+        """
         out: dict[str, Any] = {}
         readers = {
             "battery": self.get_battery,
@@ -1700,8 +1703,12 @@ class VolvoClient:
             "last_trip": self.get_last_trip,
             "trips_month": self.get_trips_month,
         }
-        # Slow readers are served from cache until their tier is due (see polltiers.py).
-        due = {n: fn for n, fn in readers.items() if not (self._tiers.is_slow(n) and self._tiers.cached(n)[0])}
+        if only is not None:
+            readers = {n: fn for n, fn in readers.items() if n in only}
+            due = dict(readers)
+        else:
+            # Slow readers are served from cache until their tier is due (see polltiers.py).
+            due = {n: fn for n, fn in readers.items() if not (self._tiers.is_slow(n) and self._tiers.cached(n)[0])}
         # Run concurrently — gateway handles parallel requests fine
         fetched = dict(zip(due.keys(), await asyncio.gather(*(fn() for fn in due.values()), return_exceptions=True)))
         results = []
@@ -1725,7 +1732,7 @@ class VolvoClient:
         # prompts for reauth. If literally every reader failed with
         # VolvoAuthError, propagate one instead of swallowing it.
         auth_errors = [r for r in results if isinstance(r, VolvoAuthError)]
-        if auth_errors and len(auth_errors) == len(results):
+        if auth_errors and len(auth_errors) == len(results) and only is None:
             raise auth_errors[0]
 
         for name, res in zip(readers.keys(), results):

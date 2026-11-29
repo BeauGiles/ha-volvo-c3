@@ -1018,3 +1018,47 @@ def test_outdoor_temperature_shows_the_weather_condition(volvo):
     assert attrs({"weather": {"temperature_c": 22.6}}, {}) == {}
     assert attrs({"weather": {"condition_code": 0}}, {}) == {}
     assert attrs({"weather": {"condition_code": 9}}, {}) == {"condition_code": 9, "condition": None}
+
+
+def _command_coordinator(volvo, monkeypatch, replies):
+    import asyncio
+    import types
+
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator.data = {"exterior": {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}}, "battery": {"b": 1}}
+    coordinator._stream_tasks, coordinator.stream_policies = {}, {}
+    coordinator._adapt_interval = lambda data: False
+    coordinator.async_update_listeners = lambda: None
+    calls = []
+
+    async def snapshot(only=None):
+        calls.append(only)
+        return replies.pop(0) if replies else {}
+
+    coordinator.client = types.SimpleNamespace(snapshot=snapshot)
+    delays = []
+
+    async def no_sleep(seconds):
+        delays.append(seconds)
+
+    monkeypatch.setattr(volvo.coordinator.asyncio, "sleep", no_sleep)
+    return coordinator, calls, delays, asyncio
+
+
+def test_a_command_reads_only_what_it_changes_and_stops_when_it_changes(volvo, monkeypatch):
+    unchanged = {"exterior": {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}}}
+    locked = {"exterior": {"exterior": {"centralLock": "LOCK_STATUS_LOCKED"}}}
+    coordinator, calls, delays, asyncio = _command_coordinator(volvo, monkeypatch, [unchanged, locked])
+    asyncio.run(coordinator._command_refresh(volvo.polltiers.COMMAND_SECTIONS["lock"]))
+    assert calls == [("exterior",), ("exterior",)]  # two reads, then it saw the change and stopped
+    assert delays == [3, 5, 10]
+    assert coordinator.data["exterior"] == locked["exterior"] and coordinator.data["battery"] == {"b": 1}
+
+
+def test_a_command_with_nothing_to_read_back_reads_nothing(volvo, monkeypatch):
+    coordinator, calls, delays, asyncio = _command_coordinator(volvo, monkeypatch, [])
+    started = []
+    coordinator.hass = type("H", (), {"async_create_background_task": lambda self, coro, name: started.append(coro)})()
+    coordinator.client.vin = "VIN"
+    coordinator.note_command("honk")
+    assert started == []

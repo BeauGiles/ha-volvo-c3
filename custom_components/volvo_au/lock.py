@@ -70,7 +70,7 @@ class VolvoLock(VolvoEntity, LockEntity):
         res = await self.coordinator.client.lock()
         if not res.get("ok"):
             _LOGGER.warning("Lock failed: %s", res)
-        self.coordinator.note_command()
+        self.coordinator.note_command("lock")
         _raise_if_failed(res, "Lock")
 
     async def async_unlock(self, **kwargs: Any) -> None:
@@ -79,7 +79,7 @@ class VolvoLock(VolvoEntity, LockEntity):
         res = await self.coordinator.client.unlock()
         if not res.get("ok"):
             _LOGGER.warning("Unlock failed: %s", res)
-        self.coordinator.note_command()
+        self.coordinator.note_command("unlock")
         _raise_if_failed(res, "Unlock")
 
 
@@ -175,7 +175,7 @@ class VolvoTailgateLock(VolvoEntity, LockEntity):
         res = await self.coordinator.client.lock()
         if not res.get("ok"):
             _LOGGER.warning("Lock failed: %s", res)
-        self.coordinator.note_command()
+        self.coordinator.note_command("lock")
         _raise_if_failed(res, "Lock")
 
     async def async_unlock(self, **kwargs: Any) -> None:
@@ -190,5 +190,5 @@ class VolvoTailgateLock(VolvoEntity, LockEntity):
             _LOGGER.warning("Unlock tailgate failed: %s", res)
             self._latched_unlocked = False
             self.async_write_ha_state()
-        self.coordinator.note_command()
+        self.coordinator.note_command("unlock_tailgate")
         _raise_if_failed(res, "Unlock tailgate")

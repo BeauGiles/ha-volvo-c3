@@ -54,10 +54,7 @@ async def _extra_reads(client: Any) -> dict[str, Any]:
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     coordinator = hass.data[DOMAIN][entry.entry_id]
     vin = entry.data.get(CONF_VIN)
-    streams = {
-        name: {"proven": policy.proven, "snapshot_only": policy.snapshot_only}
-        for name, policy in coordinator.stream_policies.items()
-    }
+    streams = {name: policy.summary() for name, policy in coordinator.stream_policies.items()}
     interval = coordinator.update_interval
     car = coordinator.car_info or {}
     secrets = tuple(

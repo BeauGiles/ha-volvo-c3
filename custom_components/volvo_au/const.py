@@ -19,8 +19,6 @@ CONF_ACTIVE_INTERVAL = "active_interval"  # options: seconds between polls while
 # Cadence (seconds)
 POLL_IDLE = 300       # 5 min when the car is dormant
 POLL_ACTIVE = 60      # 1 min when "interesting" (charging, doors open, recent command)
-POLL_POST_CMD_FAST = 5  # 5 s polls for the first minute after a command
-POLL_POST_CMD_WINDOW = 60
 
 # Volvo OAuth / API
 ISSUER = "https://volvoid.eu.volvocars.com"

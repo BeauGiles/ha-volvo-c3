@@ -95,3 +95,33 @@ def test_no_usable_usage_mode_is_not_the_end_of_a_trip():
     assert polltiers.on_a_trip({"availability": None}) is None
     assert polltiers.on_a_trip(_avail("USAGE_MODE_UNSPECIFIED")) is None
     assert polltiers.on_a_trip(_avail("")) is None
+
+
+def test_every_command_names_a_real_client_method_and_every_button_is_mapped():
+    api = (ROOT / "volvo_api.py").read_text()
+    methods = set(re.findall(r"async def (\w+)\(", api))
+    assert set(polltiers.COMMAND_SECTIONS) <= methods
+    buttons = set(re.findall(r'"(\w+)", \{', (ROOT / "button.py").read_text()))
+    assert buttons <= set(polltiers.COMMAND_SECTIONS)
+    sections = set(re.findall(r'^            "(\w+)": self\.get_', api, re.M))
+    for method, names in polltiers.COMMAND_SECTIONS.items():
+        assert set(names) <= sections, method
+    # Every note_command call names its command, so none falls back to a full refresh by accident.
+    for path in ROOT.glob("*.py"):
+        assert "note_command()" not in path.read_text(), path.name
+
+
+def test_a_command_refresh_stops_once_its_section_changes():
+    before = {"exterior": {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}}}
+    assert polltiers.sections_changed(before, dict(before)) is False
+    assert polltiers.sections_changed(before, {"exterior": {"exterior": {"centralLock": "LOCK_STATUS_LOCKED"}}})
+
+
+def test_a_failed_targeted_read_keeps_the_previous_value():
+    data = {"exterior": {"exterior": {"centralLock": "LOCK_STATUS_LOCKED"}}, "battery": {"b": 1}}
+    merged = polltiers.merge_sections(data, {"exterior": {"_error": "TimeoutError: "}})
+    assert merged == data
+    merged = polltiers.merge_sections(data, {"exterior": {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}}})
+    assert merged["exterior"]["exterior"]["centralLock"] == "LOCK_STATUS_UNLOCKED" and merged["battery"] == {"b": 1}
+    # A section that was missing takes even an error, so the failure is visible.
+    assert polltiers.merge_sections({}, {"exterior": {"_error": "x"}}) == {"exterior": {"_error": "x"}}
