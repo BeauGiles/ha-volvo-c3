@@ -151,15 +151,6 @@ def _climate(snap: dict[str, Any]) -> dict[str, Any] | None:
     return pc if isinstance(pc, dict) and pc else None
 
 
-def climate_requested_temperature(snap: dict[str, Any]) -> float | None:
-    """The requested cabin temperature, or None when the climate is not running (the car leaves it out then)."""
-    pc = _climate(snap)
-    value = pc.get("requestedCompartmentTemperatureCelsius") if pc else None
-    if not isinstance(value, (int, float)) or isinstance(value, bool) or climate_running_status(snap) == "undefined":
-        return None
-    return float(value)
-
-
 def climate_running_status(snap: dict[str, Any]) -> str | None:
     """``active``, ``start_attempt`` (Volvo's PENDING) or ``undefined`` (not running)."""
     pc = _climate(snap)
@@ -598,17 +589,6 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
             if isinstance(car.get("parkingClimatizationMaxRuntime"), int) and car["parkingClimatizationMaxRuntime"] > 0
             else {}
         ),
-    ),
-    VolvoSensorDescription(
-        # The temperature the running climate is aiming for. The car sends it only while climate runs.
-        key="climate_requested_temperature",
-        requires_data="parking_climatization",
-        requires_capability="supportsParkingClimatization",
-        translation_key="climate_requested_temperature",
-        device_class=SensorDeviceClass.TEMPERATURE,
-        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-        suggested_display_precision=1,
-        value_fn=climate_requested_temperature,
     ),
     VolvoSensorDescription(
         key="air_purification_last_cycle",

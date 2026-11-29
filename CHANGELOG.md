@@ -6,9 +6,9 @@ Dates are 2026.
 
 ## Unreleased
 
-### Added
+### Changed
 
-- Climate requested temperature sensor: the cabin temperature the running climate is aiming for, as the car reports it (the XC40 sends it only while the climate runs, so it shows unknown otherwise). Separate from the Climate target temperature setting, which is what Home Assistant sends with the next start.
+- The Climate target temperature setting shows the temperature the car reports while the climate runs (the XC40 sends it only then), as Polestar C3's does. The saved setting, which the next start sends, is on its `saved_setting` attribute.
 
 ### Fixed
 

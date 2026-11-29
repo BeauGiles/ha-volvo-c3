@@ -66,3 +66,18 @@ def start_message(vin: str, temperature: float | None = None, seats: dict[str, s
         if level in _INTENSITY:
             out += _varint(SEATS[name][2] << 3) + _varint(_INTENSITY[level])
     return out
+
+
+def running_temperature(snap: dict[str, Any] | None) -> float | None:
+    """The cabin temperature a running climate is aiming for, as the car reports it; None when it is not running.
+
+    The XC40 sends ``requestedCompartmentTemperatureCelsius`` only while the climate runs (22 in its climate-on dump,
+    29 Nov 2026). The Climate target temperature number shows it then, as Polestar C3's does.
+    """
+    pc = ((snap or {}).get("parking_climatization") or {}).get("parkingClimatization") or {}
+    if pc.get("runningStatus") not in ("RUNNING_STATUS_ON", "RUNNING_STATUS_PENDING"):
+        return None
+    value = pc.get("requestedCompartmentTemperatureCelsius")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)

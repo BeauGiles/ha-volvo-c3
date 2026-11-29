@@ -143,7 +143,11 @@ class VolvoTargetSoc(VolvoEntity, NumberEntity):
 
 
 class VolvoClimateTemperature(VolvoEntity, NumberEntity, RestoreEntity):
-    """Temperature to use the next time climatization is started (EXPERIMENTAL, untested on a real car)."""
+    """Temperature to use the next time climatization is started (EXPERIMENTAL, untested on a real car).
+
+    While the climate runs it shows the temperature the car reports it is aiming for, as Polestar C3's number does;
+    the saved setting is kept in the ``saved_setting`` attribute and is what the next start sends.
+    """
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_translation_key = "climate_temperature"
@@ -164,15 +168,22 @@ class VolvoClimateTemperature(VolvoEntity, NumberEntity, RestoreEntity):
         await super().async_added_to_hass()
         last = await self.async_get_last_state()
         if last is not None:
+            # The state may be the car's running temperature; the saved setting is in its attribute.
+            saved = last.attributes.get("saved_setting", last.state)
             try:
-                self._value = min(max(float(last.state), self._attr_native_min_value), self._attr_native_max_value)
+                self._value = min(max(float(saved), self._attr_native_min_value), self._attr_native_max_value)
             except (TypeError, ValueError):
                 pass
         self.coordinator.climate_temperature = self._value
 
     @property
     def native_value(self) -> float:
-        return self._value
+        running = climate.running_temperature(self.coordinator.data)
+        return running if running is not None else self._value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"saved_setting": self._value}
 
     async def async_set_native_value(self, value: float) -> None:
         self._value = float(value)
