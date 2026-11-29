@@ -1412,3 +1412,20 @@ def test_the_active_reason_names_what_is_happening(volvo):
     assert reason({"availability": {"availability": {"usageMode": "USAGE_MODE_CONVENIENCE"}}}) == "usage mode convenience"
     assert reason({"exterior": {"exterior": {"tailgate": "OPEN_STATUS_OPEN"}}}) == "open: tailgate"
     assert reason({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}) == "charging"
+
+
+def test_a_new_message_id_on_the_same_reading_is_not_activity(volvo, monkeypatch):
+    import asyncio
+
+    def reading(msg_id, lock="LOCK_STATUS_LOCKED"):
+        return {"id": msg_id, "vin": "V", "exterior": {"centralLock": lock, "timestamp": {"seconds": msg_id}}}
+
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, {"exterior": reading("1")})
+    coordinator._streamed, coordinator.async_update_listeners = set(), lambda: None
+    coordinator._schedule_refresh = lambda: None
+    coordinator._apply_stream_frame("exterior", reading("2"))  # a reconnect: Volvo gives every message a new id
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    assert waits == [("parked", 300.0)]
+    assert coordinator.stream_pacing()["wakes"] == {}
+    coordinator._apply_stream_frame("exterior", reading("3", "LOCK_STATUS_UNLOCKED"))
+    assert coordinator.stream_pacing()["lively_now"].startswith("lookout change")

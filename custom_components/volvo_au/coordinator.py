@@ -108,13 +108,20 @@ def _without_timestamps(value: Any) -> Any:
 _PARKED_USAGE_MODES = frozenset({"USAGE_MODE_INACTIVE", "USAGE_MODE_ABANDONED"})
 
 
+# Fields of a reading that change on every message without the car changing: Volvo gives each message a new
+# random ``id`` (29 Nov 2026: comparing it made every lookout reconnect look like someone at the car, so a parked
+# car's streams never waited), and the VIN is there for routing.
+_LOOKOUT_IGNORED_KEYS = frozenset({"id", "vin", "timestamp"})
+
+
 def _lookout_view(value: Any) -> Any:
-    """What the lookout compares: the reading without timestamps, with INACTIVE and ABANDONED counted as one."""
+    """What the lookout compares: the reading without its message id and timestamps, with INACTIVE and ABANDONED
+    counted as one."""
     if isinstance(value, dict):
         return {
             k: ("PARKED" if k == "usageMode" and v in _PARKED_USAGE_MODES else _lookout_view(v))
             for k, v in value.items()
-            if k != "timestamp" and not k.endswith("Timestamp")
+            if k not in _LOOKOUT_IGNORED_KEYS and not k.endswith("Timestamp")
         }
     if isinstance(value, list):
         return [_lookout_view(v) for v in value]

@@ -6,6 +6,12 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.15b3 (29 November, prerelease)
+
+### Fixed
+
+- While parked, the streams now really wait 5 minutes between connections. Volvo gives every message a new random id, and the doors and locks lookout compared it, so each lookout reconnect (every 2½ minutes) looked like someone at the car and kept every stream reconnecting every 2 minutes, around the clock. Found with the 0.5.15b2 diagnostics. The id is now ignored, as timestamps already were. This should cut the parked request rate by well over half, and may also explain the car swapping between Inactive and Abandoned on 29 November.
+
 ## 0.5.15b2 (29 November, prerelease)
 
 ### Added
