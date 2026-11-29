@@ -535,10 +535,12 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
     assert by_key["climate_running_status"].value_fn(running) == "active"
     assert by_key["climate_request_type"].value_fn(running) == "now_from_remote"
     assert by_key["climate_time_remaining"].value_fn(running) == 27
-    # The XC40 sends the requested temperature while climate runs (22 in its climate-on dump, 29 Nov 2026).
-    assert by_key["climate_requested_temperature"].value_fn(
+    # The XC40 sends the requested temperature while climate runs (22 in its climate-on dump, 29 Nov 2026);
+    # the Climate target temperature number shows it then.
+    assert volvo.climate.running_temperature(
         climate(runningStatus="RUNNING_STATUS_ON", requestedCompartmentTemperatureCelsius=22)) == 22.0
-    assert by_key["climate_requested_temperature"].value_fn(running) is None
+    assert volvo.climate.running_temperature(running) is None
+    assert volvo.climate.running_temperature(None) is None
 
     pending = climate(runningStatus="RUNNING_STATUS_PENDING", startReason="START_REASON_TIMER")
     assert by_key["climate_running_status"].value_fn(pending) == "start_attempt"
@@ -550,7 +552,7 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
     assert by_key["climate_request_type"].value_fn(off) == "undefined"
     assert by_key["climate_time_remaining"].value_fn(off) == 0
     # A stale requested temperature after the climate stops is not shown.
-    assert by_key["climate_requested_temperature"].value_fn(
+    assert volvo.climate.running_temperature(
         climate(runningStatus="RUNNING_STATUS_OFF", requestedCompartmentTemperatureCelsius=22)) is None
 
     # No record at all: no state.

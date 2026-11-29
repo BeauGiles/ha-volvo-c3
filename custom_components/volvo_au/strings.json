@@ -408,9 +408,6 @@
       "climate_time_remaining": {
         "name": "Climate time remaining"
       },
-      "climate_requested_temperature": {
-        "name": "Climate requested temperature"
-      },
       "cold_battery_status": {
         "name": "Cold battery",
         "state": {
