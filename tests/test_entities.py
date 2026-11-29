@@ -1062,3 +1062,88 @@ def test_a_command_with_nothing_to_read_back_reads_nothing(volvo, monkeypatch):
     coordinator.client.vin = "VIN"
     coordinator.note_command("honk")
     assert started == []
+
+
+def _interval_coordinator(volvo, monkeypatch, idle=300, active=60):
+    import types
+
+    polltiers = volvo.polltiers
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator._idle_interval, coordinator._active_interval = idle, active
+    coordinator._post_trip_until, coordinator._prev_in_use, coordinator._unreachable_since = 0.0, None, None
+    coordinator.update_interval = None
+    coordinator.hass = None
+    clock = [10_000.0]
+    monkeypatch.setattr(volvo.coordinator.time, "time", lambda: clock[0])
+    coordinator.client = types.SimpleNamespace(
+        _tiers=polltiers.SlowTiers(), rate_limit=polltiers.RateLimit(lambda: clock[0]), expect_new_trip=lambda: None
+    )
+    return coordinator, clock
+
+
+def _unavailable(reason, mode="USAGE_MODE_ABANDONED"):
+    return {"availability": {"availability": {
+        "availabilityStatus": "AVAILABILITY_STATUS_UNAVAILABLE", "unavailableReason": reason, "usageMode": mode,
+    }}}
+
+
+def test_an_unreachable_car_is_polled_less_after_an_hour(volvo, monkeypatch):
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    snap = _unavailable("UNAVAILABLE_REASON_POWER_SAVING_MODE")
+    coordinator._adapt_interval(snap)
+    assert coordinator.update_interval.total_seconds() == 300
+    clock[0] += 3600
+    coordinator._adapt_interval(snap)
+    assert coordinator.update_interval.total_seconds() == 900  # 3 x idle
+    coordinator._adapt_interval({})
+    assert coordinator.update_interval.total_seconds() == 300  # reachable again
+
+
+def test_an_awake_car_switches_the_slow_readers_to_their_in_use_cadence(volvo, monkeypatch):
+    coordinator, _ = _interval_coordinator(volvo, monkeypatch)
+    coordinator._adapt_interval({"availability": {"availability": {"usageMode": "USAGE_MODE_INACTIVE"}}})
+    assert coordinator.client._tiers.in_use is False
+    assert coordinator.update_interval.total_seconds() == 300  # charging/parked INACTIVE is not active
+    coordinator._adapt_interval({"availability": {"availability": {"usageMode": "USAGE_MODE_CONVENIENCE"}}})
+    assert coordinator.client._tiers.in_use is True
+    assert coordinator.update_interval.total_seconds() == 60
+
+
+def test_too_many_requests_keeps_the_data_and_waits(volvo, monkeypatch):
+    import asyncio
+
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    coordinator.data = {"battery": {"b": 1}}
+    coordinator.client.rate_limit.hit()
+
+    async def snapshot(only=None):
+        raise volvo.coordinator.VolvoRateLimitedError("too many requests")
+
+    coordinator.client.snapshot = snapshot
+    assert asyncio.run(coordinator._async_update_data()) == {"battery": {"b": 1}}
+    assert coordinator.update_interval.total_seconds() == 300
+
+
+def test_refresh_button_reads_everything_and_the_car_record(volvo):
+    import asyncio
+    import types
+
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    seen = []
+    coordinator._journal_wanted = False
+    coordinator._car_info_read_at = 0.0
+
+    async def list_cars():
+        seen.append("car record")
+        return [{"vin": "VIN", "fuelType": "PETROL"}]
+
+    async def refresh():
+        seen.append("poll")
+
+    coordinator.client = types.SimpleNamespace(
+        vin="VIN", list_cars=list_cars, force_full_read=lambda: seen.append("expire caches")
+    )
+    coordinator.async_request_refresh = refresh
+    asyncio.run(coordinator.async_full_refresh())
+    assert seen == ["expire caches", "car record", "poll"]
+    assert coordinator.car_info == {"vin": "VIN", "fuelType": "PETROL"}

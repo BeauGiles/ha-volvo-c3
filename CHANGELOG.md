@@ -11,6 +11,19 @@ Dates are 2026.
 - After a command, only what it changes is re-read (for example the locks after Lock, the climate after Start climate), at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change. Horn and Flash re-read nothing. Before, every command started a minute of full 5-second polls of about 24 calls each. Same approach as Polestar C3.
 - After a trip, only the doors and locks are re-read, every 10 seconds for up to 5 minutes, until the car is locked; the rest is polled at the active interval. Before, everything was polled every 5 seconds for those 5 minutes.
 - Diagnostics show more about each live update stream: whether it is connected, how many connections and readings there have been, how many were pushed updates, and when the last arrived. A stream now counts as proven as soon as a second reading arrives, rather than only when its connection closes.
+- The car no longer counts as in use just because it is unlocked or reports the Inactive usage mode. Both cars report Inactive while charging, so a car on the charger was polled every minute all night. In use now means Convenience, Active, Driving, Engine on or Engine off (the same as Polestar C3), a door or window open, the alarm, charging or the climate running.
+- Health, fuel and the parked location are read every 15 minutes while the car is parked, and on every poll while it is in use or just after a trip. Weather is read every 15 minutes, or every 5 while the car is in use.
+- The car record (powertrain and capabilities) is re-read once a day. It used to be read only when Home Assistant started.
+- The Refresh button now reads everything: the slow readers (weather, software update, settings, charge locations), the trip journal and the car record. Before, it skipped anything still inside its slow-read window.
+- A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval, at most every 30 minutes.
+- A live update connection that times out after a quiet spell reconnects at once rather than backing off as if it had failed.
+
+### Added
+
+- The parked location is a live update stream too (StreamLastParkedLocations), so a new parking spot shows up when Volvo sends it rather than at the next poll.
+- When Volvo answers "too many requests" (HTTP 429 or gRPC RESOURCE_EXHAUSTED), polling pauses for 5 minutes, then 10, 20 and up to an hour if it happens again; entities keep their last values meanwhile. Diagnostics show how often it happened.
+- Diagnostics count the requests made to each Volvo API method since setup, so the effect of the poll settings can be measured.
+- A stream whose task stopped, or whose connection stays open but delivers nothing for 15 minutes, is restarted after the next good poll.
 
 ## 0.5.7 (29 November)
 

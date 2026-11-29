@@ -75,6 +75,16 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 "live_updates": coordinator._live_updates,
                 "streams": streams,
                 "driving_journal": coordinator.driving_journal,
+                "slow_readers_in_use_mode": coordinator.client._tiers.in_use,
+                "too_many_requests": {
+                    "times": coordinator.client.rate_limit.hits,
+                    "paused_for_s": round(coordinator.client.rate_limit.remaining()),
+                },
+            },
+            "api_calls": {
+                "since": coordinator.client.api_calls_since.isoformat(),
+                "total": sum(coordinator.client.api_calls.values()),
+                "per_method": dict(coordinator.client.api_calls.most_common()),
             },
             "extra_reads": extra,
         },

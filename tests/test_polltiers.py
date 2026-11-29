@@ -40,9 +40,45 @@ def test_invalidate_forces_a_read():
 
 def test_only_listed_readers_are_slow():
     tiers = polltiers.SlowTiers()
-    assert tiers.is_slow("software_info") and tiers.is_slow("weather")
-    for fast in ("battery", "exterior", "parking_climatization", "health", "location"):
+    for slow in ("software_info", "weather", "health", "fuel", "location"):
+        assert tiers.is_slow(slow)
+    for fast in ("battery", "exterior", "parking_climatization", "availability", "charge_now"):
         assert not tiers.is_slow(fast)
+
+
+def test_awake_car_reads_weather_health_fuel_and_location_more_often():
+    clock = Clock()
+    tiers = polltiers.SlowTiers(clock=clock)
+    for name in ("weather", "health", "location", "software_info"):
+        tiers.put(name, {"x": 1})
+    clock.t += 301
+    assert tiers.cached("weather")[0] and tiers.cached("health")[0]  # parked: 15 minutes
+    tiers.in_use = True
+    assert not tiers.cached("weather")[0]  # awake: 5 minutes
+    assert not tiers.cached("health")[0] and not tiers.cached("location")[0]  # awake: every poll
+    assert tiers.cached("software_info")[0]  # OTA stays hourly
+
+
+def test_refresh_makes_every_slow_reader_due_but_keeps_a_fallback():
+    tiers = polltiers.SlowTiers(clock=Clock())
+    tiers.put("software_info", {"v": 1})
+    tiers.expire_all()
+    assert tiers.cached("software_info") == (False, {"v": 1})
+
+
+def test_too_many_requests_pauses_and_doubles_then_starts_over():
+    clock = Clock()
+    limit = polltiers.RateLimit(clock)
+    assert limit.hit() == 300 and limit.remaining() == 300
+    assert limit.hit() == 300  # the same burst of replies does not double it again
+    clock.t += 301
+    assert limit.hit() == 600
+    clock.t += 601
+    assert limit.hit(retry_after=5000) == 5000  # Volvo's Retry-After wins when longer
+    clock.t += 5001
+    limit.success()
+    assert limit.hit() == 300
+    assert limit.hits == 4
 
 
 def test_every_setter_invalidates_its_reader():
@@ -60,10 +96,28 @@ def test_plugged_in_but_not_charging_is_not_active():
 def test_charging_or_something_open_or_in_use_is_active():
     assert polltiers.is_active({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}) is True
     assert polltiers.is_active({"exterior": {"exterior": {"frontLeftDoor": "DOOR_OPEN"}}}) is True
-    assert polltiers.is_active({"exterior": {"exterior": {"centralLock": "CENTRAL_LOCK_UNLOCKED"}}}) is True
     assert polltiers.is_active({"availability": {"availability": {"usageMode": "USAGE_MODE_DRIVING"}}}) is True
+    assert polltiers.is_active({"availability": {"availability": {"usageMode": "USAGE_MODE_CONVENIENCE"}}}) is True
+    assert polltiers.is_active({"parking_climatization": {"parkingClimatization": {"runningStatus": "RUNNING_STATUS_ON"}}}) is True
     assert polltiers.is_active({"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}) is False
     assert polltiers.is_active({}) is False
+
+
+def test_unlocked_or_inactive_alone_is_not_active():
+    # Both cars report INACTIVE while charging and for ~10 min after parking; that used to poll every minute all night.
+    assert polltiers.is_active({"availability": {"availability": {"usageMode": "USAGE_MODE_INACTIVE"}}}) is False
+    assert polltiers.is_active({"exterior": {"exterior": {"centralLock": "CENTRAL_LOCK_UNLOCKED"}}}) is False
+
+
+def test_unreachable_means_power_saving_or_offline_not_in_use():
+    def avail(status, reason):
+        return {"availability": {"availability": {"availabilityStatus": status, "unavailableReason": reason}}}
+
+    assert polltiers.unreachable(avail("AVAILABILITY_STATUS_UNAVAILABLE", "UNAVAILABLE_REASON_POWER_SAVING_MODE"))
+    assert polltiers.unreachable(avail("AVAILABILITY_STATUS_UNAVAILABLE", "UNAVAILABLE_REASON_NO_INTERNET"))
+    assert not polltiers.unreachable(avail("AVAILABILITY_STATUS_UNAVAILABLE", "UNAVAILABLE_REASON_CAR_IN_USE"))
+    assert not polltiers.unreachable(avail("AVAILABILITY_STATUS_AVAILABLE", None))
+    assert not polltiers.unreachable({})
 
 
 def test_poll_intervals_are_options_and_the_active_one_is_capped():
