@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- The parked location is no longer streamed. It pushed twice in a day of driving and parking, while keeping the stream open cost 200 to 700 requests a day in reconnects. It is read every poll while the car is in use and for 5 minutes after a trip, so a new parking spot still shows within about a minute, and every 15 minutes while parked.
+
 ## 0.5.12 (29 November)
 
 ### Fixed

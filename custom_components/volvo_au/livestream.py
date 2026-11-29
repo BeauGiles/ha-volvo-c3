@@ -30,8 +30,7 @@ LOOKOUT_RECONNECT_SECONDS = 30.0
 # poll (the gateway may be keeping it open with blank keep-alive lines). Same as Polestar C3.
 STALE_POLL_INTERVALS = 3
 
-# Snapshot key -> service path. Same calls as the one-off readers in volvo_api.py. The parked location is a
-# gRPC stream instead (VolvoClient.stream_parked_locations); see GRPC_STREAMS.
+# Snapshot key -> service path. Same calls as the one-off readers in volvo_api.py.
 STREAMS: dict[str, str] = {
     "battery": "/services.vehiclestates.battery.BatteryService/GetBattery",
     "odometer": "/services.vehiclestates.odometer.OdometerService/GetOdometer",
@@ -42,8 +41,11 @@ STREAMS: dict[str, str] = {
     ),
     "pre_cleaning": "/services.vehiclestates.precleaning.PreCleaningService/GetPreCleaning",
 }
-# Snapshot key -> VolvoClient method that yields parsed messages.
-GRPC_STREAMS: dict[str, str] = {"location": "stream_parked_locations"}
+# Snapshot key -> VolvoClient method that yields parsed messages. Empty: the parked location was streamed in
+# 0.5.8-0.5.12 (VolvoClient.stream_parked_locations), but it pushed twice in a day of driving and parking while
+# each reconnect was a request (200-700 a day). It is polled instead: every poll while in use and for 5 minutes
+# after a trip, every 15 minutes while parked.
+GRPC_STREAMS: dict[str, str] = {}
 
 
 class StreamPolicy:
