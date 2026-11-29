@@ -1193,11 +1193,26 @@ def test_a_quiet_open_stream_does_not_replace_the_poll(volvo, monkeypatch):
     coordinator, clock = _interval_coordinator(volvo, monkeypatch)
     task, policy = _proven(volvo, clock[0])
     policy.pushed = False  # open for 15 minutes but Volvo never pushed
+    policy.last_update = clock[0] - 900
     coordinator._stream_tasks, coordinator.stream_policies = {"battery": task}, {"battery": policy}
     coordinator.data = {"battery": {}}
     assert coordinator._streamed_sections_to_skip() == set()
     coordinator._adapt_interval({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}})
     assert coordinator.update_interval.total_seconds() == 60
+
+
+def test_a_stream_that_just_delivered_replaces_the_poll_read_without_pushing(volvo, monkeypatch):
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    task, policy = _proven(volvo, clock[0] - 420)  # a parked reconnect 7 minutes ago sent the current state
+    policy.proven = policy.pushed = False
+    coordinator._stream_tasks, coordinator.stream_policies = {"battery": task}, {"battery": policy}
+    coordinator.data = {"battery": {}}
+    assert coordinator._streamed_sections_to_skip() == {"battery"}
+    clock[0] += 181  # 10 minutes without a line: poll it
+    assert coordinator._streamed_sections_to_skip() == set()
+    task.done = lambda: True
+    policy.last_update = clock[0]
+    assert coordinator._streamed_sections_to_skip() == set()  # a stopped stream never stands in for the poll
 
 
 def _pause_coordinator(volvo, monkeypatch, data):
