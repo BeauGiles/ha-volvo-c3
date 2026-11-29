@@ -221,3 +221,15 @@ def test_a_failed_targeted_read_keeps_the_previous_value():
     assert merged["exterior"]["exterior"]["centralLock"] == "LOCK_STATUS_UNLOCKED" and merged["battery"] == {"b": 1}
     # A section that was missing takes even an error, so the failure is visible.
     assert polltiers.merge_sections({}, {"exterior": {"_error": "x"}}) == {"exterior": {"_error": "x"}}
+
+
+def test_old_default_intervals_are_moved_to_the_new_ones_once():
+    migrate = polltiers.migrated_interval_options
+    old = {"idle_interval": 300, "active_interval": 60, "live_updates": True}
+    new = migrate(old, 600, 120)
+    assert new == {"idle_interval": 600, "active_interval": 120, "live_updates": True, "intervals_0_5_14": True}
+    assert migrate(new, 600, 120) is None  # done once
+    chosen = migrate({"idle_interval": 180, "active_interval": 60}, 600, 120)
+    assert (chosen["idle_interval"], chosen["active_interval"]) == (180, 60)  # a deliberate choice is kept
+    later = {"idle_interval": 300, "active_interval": 60, "intervals_0_5_14": True}
+    assert migrate(later, 600, 120) is None  # 300/60 chosen after the move stays

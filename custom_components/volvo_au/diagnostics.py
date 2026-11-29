@@ -93,6 +93,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 "last_update_success": coordinator.last_update_success,
                 "live_updates": coordinator._live_updates,
                 "streams": streams,
+                "charging_error_listener": coordinator.charging_error_listener(),
                 "driving_journal": coordinator.driving_journal,
                 "slow_readers_in_use_mode": coordinator.client._tiers.in_use,
                 "too_many_requests": {

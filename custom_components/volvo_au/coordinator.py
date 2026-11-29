@@ -38,6 +38,8 @@ from .livestream import (
     BACKOFF_MAX,
     BACKOFF_START,
     GRPC_STREAMS,
+    DRIVING_PAUSED_STREAMS,
+    DRIVING_RECHECK_SECONDS,
     LOOKOUT_RECONNECT_SECONDS,
     LOOKOUT_STREAMS,
     PARKED_RECONNECT_SECONDS,
@@ -449,6 +451,30 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return True
         return self.data is None or is_active(self.data)
 
+    def _driving(self) -> bool:
+        return bool(self.data) and on_a_trip(self.data) is True
+
+    async def _wait_until_trip_ends(self) -> None:
+        """Hold a DRIVING_PAUSED_STREAMS stream while the car is driven; the trip ending wakes it."""
+        while self._driving():
+            wake = self._stream_wake
+            wake.clear()  # while driving every stream reconnects at once, so no parked wait is cut short here
+            try:
+                await asyncio.wait_for(wake.wait(), timeout=DRIVING_RECHECK_SECONDS)
+            except TimeoutError:
+                pass
+            await asyncio.sleep(0)
+
+    def charging_error_listener(self) -> dict[str, Any]:
+        """For diagnostics: is the charging error stream open, and why (see _errors_matter)."""
+        if time.time() - getattr(self, "_last_command_at", 0.0) < ERRORS_AFTER_COMMAND_SECONDS:
+            reason = "after a command"
+        elif getattr(getattr(self.client, "_tiers", None), "plugged_in", False):
+            reason = "plugged in"
+        else:
+            reason = "waiting: unplugged and no recent command"
+        return {"listening": bool(getattr(self, "_errors_connected", False)), "reason": reason}
+
     def _wake_streams(self) -> None:
         wake = self.__dict__.get("_stream_wake")
         if wake is not None:
@@ -462,6 +488,9 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         PARKED_RECONNECT_SECONDS, cut short as soon as something happens.
         """
         wake = self._stream_wake
+        if name in DRIVING_PAUSED_STREAMS and self._driving():
+            await self._wait_until_trip_ends()
+            return
         wake.clear()
         if self._streams_lively():
             wait = 0.0 if healthy else delay
@@ -571,11 +600,15 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         while True:
             await self._wait_until_errors_matter()
             started = time.monotonic()
+            self._errors_connected = True
             try:
-                async for frame in self.client.stream_errors():
-                    if isinstance(frame, dict) and frame:
-                        _LOGGER.info("Volvo reported a charging or climate timer error: %s", frame)
-                        self._apply_stream_frame("charging_error", frame)
+                try:
+                    async for frame in self.client.stream_errors():
+                        if isinstance(frame, dict) and frame:
+                            _LOGGER.info("Volvo reported a charging or climate timer error: %s", frame)
+                            self._apply_stream_frame("charging_error", frame)
+                finally:
+                    self._errors_connected = False
             except asyncio.CancelledError:
                 raise
             except TimeoutError:  # includes aiohttp's read timeout: silent for the whole idle timeout

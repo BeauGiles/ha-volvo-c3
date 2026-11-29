@@ -91,6 +91,8 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
             # A blank plate removes the override, so the plate from Volvo is used again.
             if plate:
                 options[CONF_REGISTRATION_PLATE] = plate
+            # Keep one-time migration markers (e.g. intervals_0_5_14) so a choice made here is never undone.
+            options.update({k: v for k, v in self.config_entry.options.items() if k.startswith("intervals_")})
             return self.async_create_entry(title="", data=options)
         opts = self.config_entry.options
         return self.async_show_form(
