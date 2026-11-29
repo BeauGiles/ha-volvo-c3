@@ -72,3 +72,41 @@ def test_nothing_scheduled_reads_as_minus_two():
     # As an XC40 sends it when idle (28 Nov 2026): relative_time -2 as a 10-byte varint.
     scheduler = _var(2, (1 << 64) - 2)
     assert ota.parse_scheduler_reply(_len(1, scheduler))["relative_time"] == -2
+
+
+def _api_function(name: str):
+    """A module-level parser from volvo_api.py, run from source (the module itself needs aiohttp)."""
+    import ast
+    import struct
+    from typing import Any
+
+    source = (Path(__file__).parents[1] / "custom_components" / "volvo_au" / "volvo_api.py").read_text()
+    node = next(n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name == name)
+    scope = {"struct": struct, "Any": Any}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "volvo_api.py", "exec"), scope)
+    return scope[name]
+
+
+def test_software_info_reads_install_time_and_scheduling_rules():
+    parse = _api_function("_parse_software_info_frame")
+    duration = lambda seconds: _var(1, seconds)  # noqa: E731
+    update = (_var(4, 9) + _len(5, duration(5400)) + _len(6, b"5.2.16")
+              + _len(9, _len(1, duration(600)) + _len(2, duration(7 * 86400)) + _len(3, duration(1800))))
+    info = parse(_len(1, update))
+    assert info["estimated_install_seconds"] == 5400
+    assert ota.install_time_attributes(info) == {
+        "estimated_install_minutes": 90,
+        "earliest_schedule_minutes_ahead": 10,
+        "latest_schedule_minutes_ahead": 10080,
+        "reschedule_limit_minutes": 30,
+    }
+    # Nothing sent: no attributes.
+    assert ota.install_time_attributes(parse(_len(1, _var(4, 9) + _len(6, b"5.2.16")))) == {}
+
+
+def test_weather_report_reads_the_condition():
+    import struct
+
+    parse = _api_function("_parse_weather_report_frame")
+    report = _var(1, 1795854661528) + bytes([(2 << 3) | 1]) + struct.pack("<d", 22.6) + _var(3, 4)
+    assert parse(_len(1, report)) == {"timestamp_ms": 1795854661528, "temperature_c": 22.6, "condition_code": 4}

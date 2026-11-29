@@ -128,6 +128,7 @@ class VolvoSoftwareUpdate(VolvoEntity, UpdateEntity, RestoreEntity):
             "scheduler_set_by": schedule.get("set_by"),
             # When the current software was installed (car record field 92). Not sent before a car's first OTA.
             "installed_at": self._installed_at(),
+            **ota.install_time_attributes(info),
         }
 
     def _installed_at(self) -> str | None:

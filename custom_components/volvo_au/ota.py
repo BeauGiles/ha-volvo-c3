@@ -149,3 +149,23 @@ def release_notes(text: str | None) -> str | None:
     lines = [line.strip() for line in out.splitlines()]
     out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return out or None
+
+
+def install_time_attributes(info: dict[str, Any] | None) -> dict[str, Any]:
+    """How long the offered update takes to install, and when it may be scheduled, in minutes.
+
+    From GetSoftwareInfo: ``estimatedInstallationTime`` (the XC40 sent 5400 s, 90 minutes, for 5.2.16) and
+    ``schedulingRules``. Each is left out when the backend doesn't send it.
+    """
+    info = info or {}
+    names = {
+        "estimated_install_seconds": "estimated_install_minutes",
+        "schedule_min_seconds": "earliest_schedule_minutes_ahead",
+        "schedule_max_seconds": "latest_schedule_minutes_ahead",
+        "reschedule_limit_seconds": "reschedule_limit_minutes",
+    }
+    return {
+        attr: round(info[key] / 60)
+        for key, attr in names.items()
+        if isinstance(info.get(key), int) and not isinstance(info.get(key), bool)
+    }

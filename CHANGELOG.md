@@ -6,6 +6,11 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- Outdoor temperature has the weather condition at the car as two attributes: `condition_code` (the number Volvo sends) and `condition` (Cloudy, Partly cloudy, Sunny, Rainy or Snowy). Names from the Volvo app; the XC40 sent 1, 3 and 4.
+- Software update shows how long the offered update takes to install (`estimated_install_minutes`; the XC40 reported 90 for 5.2.16) and, when Volvo sends them, how far ahead an install can be scheduled (`earliest_schedule_minutes_ahead`, `latest_schedule_minutes_ahead`) and `reschedule_limit_minutes`.
+
 ### Changed
 
 - The Climate target temperature setting shows the temperature the car reports while the climate runs (the XC40 sends it only then), as Polestar C3's does. The saved setting, which the next start sends, is on its `saved_setting` attribute.
