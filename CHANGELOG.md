@@ -6,6 +6,14 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- Climate requested temperature sensor: the cabin temperature the running climate is aiming for, as the car reports it (the XC40 sends it only while the climate runs, so it shows unknown otherwise). Separate from the Climate target temperature setting, which is what Home Assistant sends with the next start.
+
+### Fixed
+
+- Charging status showed no state for the detailed states only the newer status field has: charge level good to go, charging en route, charging to minimum level, scheduled charging will or can't finish in time, smart charging won't finish in time, and discharging to home (V2H) or to devices (V2L). They now show, with translations.
+
 ## 0.5.6 (29 November)
 
 ### Added

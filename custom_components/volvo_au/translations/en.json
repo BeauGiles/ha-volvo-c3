@@ -364,7 +364,15 @@
           "error": "Error",
           "smart_charging": "Smart charging",
           "done": "Done",
-          "smart_charging_paused": "Smart charging paused"
+          "smart_charging_paused": "Smart charging paused",
+          "charge_level_is_good_to_go": "Charge level good to go",
+          "charging_is_en_route": "Charging en route",
+          "charging_towards_min_soc": "Charging to minimum level",
+          "scheduled_charging_cannot_complete": "Scheduled charging can't finish in time",
+          "scheduled_charging_will_complete": "Scheduled charging will finish in time",
+          "discharging_v2h": "Discharging to home (V2H)",
+          "discharging_v2l": "Discharging to devices (V2L)",
+          "smart_charging_will_not_finish": "Smart charging won't finish in time"
         }
       },
       "charging_type": {
@@ -399,6 +407,9 @@
       },
       "climate_time_remaining": {
         "name": "Climate time remaining"
+      },
+      "climate_requested_temperature": {
+        "name": "Climate requested temperature"
       },
       "cold_battery_status": {
         "name": "Cold battery",

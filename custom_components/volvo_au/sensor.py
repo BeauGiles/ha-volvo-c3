@@ -63,6 +63,10 @@ _LOGGER = logging.getLogger(__name__)
 # integration); strings.json turns it into text such as "Smart charging paused" for display.
 CHARGING_STATUS_OPTIONS = (
     "charging", "idle", "scheduled", "discharging", "error", "smart_charging", "done", "smart_charging_paused",
+    # Only in chargingStatusV2, which the sensor reads first.
+    "charge_level_is_good_to_go", "charging_is_en_route", "charging_towards_min_soc",
+    "scheduled_charging_cannot_complete", "scheduled_charging_will_complete",
+    "discharging_v2h", "discharging_v2l", "smart_charging_will_not_finish",
 )
 CHARGER_CONNECTION_OPTIONS = ("connected", "disconnected", "fault")
 CHARGING_TYPE_OPTIONS = ("none", "ac", "dc", "wireless")
@@ -145,6 +149,15 @@ def _climate(snap: dict[str, Any]) -> dict[str, Any] | None:
     """The car's parkingClimatization record, or None when Volvo has not sent one."""
     pc = _path(snap, "parking_climatization", "parkingClimatization")
     return pc if isinstance(pc, dict) and pc else None
+
+
+def climate_requested_temperature(snap: dict[str, Any]) -> float | None:
+    """The requested cabin temperature, or None when the climate is not running (the car leaves it out then)."""
+    pc = _climate(snap)
+    value = pc.get("requestedCompartmentTemperatureCelsius") if pc else None
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or climate_running_status(snap) == "undefined":
+        return None
+    return float(value)
 
 
 def climate_running_status(snap: dict[str, Any]) -> str | None:
@@ -585,6 +598,17 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
             if isinstance(car.get("parkingClimatizationMaxRuntime"), int) and car["parkingClimatizationMaxRuntime"] > 0
             else {}
         ),
+    ),
+    VolvoSensorDescription(
+        # The temperature the running climate is aiming for. The car sends it only while climate runs.
+        key="climate_requested_temperature",
+        requires_data="parking_climatization",
+        requires_capability="supportsParkingClimatization",
+        translation_key="climate_requested_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=climate_requested_temperature,
     ),
     VolvoSensorDescription(
         key="air_purification_last_cycle",
