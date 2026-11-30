@@ -69,6 +69,7 @@ from .polltiers import (
     sections_changed,
     unreachable,
 )
+from .climate import EarlyStopWatch
 from .climate_timers import max_timers
 from .powertrain import (
     CHARGING_SECTIONS,
@@ -213,6 +214,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Parking climate choices (temperature, seat and steering wheel heating), set by the number/select entities.
         self.climate_temperature: float | None = None
         self.climate_seats: dict[str, str] = {}
+        self._early_stop = EarlyStopWatch()
 
     def _apply_car_info(self, car_info: dict[str, Any] | None) -> None:
         """Take the car's own record (powertrain, capabilities) and set what the client reads from it."""
@@ -266,6 +268,40 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.hass.async_create_background_task(
             self._command_refresh(sections), name=f"volvo-{self.client.vin}-{method or 'command'}-refresh"
         )
+
+    def note_climate_start(self) -> None:
+        """A climate start was accepted."""
+        self._early_stop.started(time.monotonic())
+
+    def note_climate_stop(self, snap_before: dict[str, Any] | None) -> None:
+        """A climate stop was accepted; ``snap_before`` is the data from just before it was sent."""
+        self._early_stop.stopped(time.monotonic(), snap_before)
+
+    def async_update_listeners(self) -> None:
+        """Every data change (poll, section read, stream frame) passes here: check for a climate that started after
+        an early stop first."""
+        self._check_early_stop()
+        super().async_update_listeners()
+
+    def _check_early_stop(self) -> bool:
+        watch = self.__dict__.get("_early_stop")
+        if watch is None or not watch.should_resend(time.monotonic(), self.data):
+            return False
+        _LOGGER.info("Volvo %s started climate after it was asked to stop; sending the stop again", self.client.vin)
+        self.hass.async_create_background_task(
+            self._resend_climate_stop(), name=f"volvo-{self.client.vin}-climate-stop-again"
+        )
+        return True
+
+    async def _resend_climate_stop(self) -> None:
+        try:
+            res = await self.client.climatization_stop()
+            if not res.get("ok"):
+                _LOGGER.warning("Sending the climate stop again failed: %s", res)
+        except Exception as err:  # noqa: BLE001 - a background re-send must never raise into the event loop
+            _LOGGER.warning("Sending the climate stop again failed: %s", err)
+            return
+        self.note_command("climatization_stop")
 
     async def _command_refresh(self, sections: tuple[str, ...] | None) -> None:
         """Re-read ``sections`` (everything when None) after a command, stopping once the car has reported back."""

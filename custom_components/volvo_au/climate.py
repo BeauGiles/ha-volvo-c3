@@ -81,3 +81,50 @@ def running_temperature(snap: dict[str, Any] | None) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return float(value)
+
+
+# A stop sent while the car has not yet begun a just-sent start is accepted, but the car can then start anyway: seen on
+# a Polestar 2 on the same backend, 30 Nov 2026 (stop 7 s after start, the car went "start attempt" 3 s later and ran).
+# Such a stop is sent once more if the car reports the climate starting or running within EARLY_STOP_WATCH of it.
+CLIMATE_START_LAG = 60.0
+EARLY_STOP_WATCH = 90.0
+_NOT_RUNNING = ("RUNNING_STATUS_OFF", "RUNNING_STATUS_UNSPECIFIED")
+
+
+def starting_or_running(snap: dict[str, Any] | None) -> bool:
+    """The car reports the climate starting (PENDING) or running."""
+    pc = ((snap or {}).get("parking_climatization") or {}).get("parkingClimatization") or {}
+    status = pc.get("runningStatus")
+    return bool(status) and status not in _NOT_RUNNING
+
+
+class EarlyStopWatch:
+    """Remembers a climate stop sent before the car began a just-sent start, to send it again if the car starts."""
+
+    def __init__(self) -> None:
+        self.started_at: float | None = None
+        self.stop_at: float | None = None
+
+    def started(self, now: float) -> None:
+        self.started_at = now
+        self.stop_at = None  # a new start overrides an earlier stop
+
+    def stopped(self, now: float, snap: dict[str, Any] | None) -> None:
+        """A stop was accepted. ``snap`` is the data as it was when the stop was sent."""
+        started = self.started_at
+        early = started is not None and now - started < CLIMATE_START_LAG and not starting_or_running(snap)
+        self.started_at = None
+        self.stop_at = now if early else None
+
+    def should_resend(self, now: float, snap: dict[str, Any] | None) -> bool:
+        """True (once) when the car reports the climate starting or running soon after an early stop."""
+        at = self.stop_at
+        if at is None:
+            return False
+        if now - at > EARLY_STOP_WATCH:
+            self.stop_at = None
+            return False
+        if not starting_or_running(snap):
+            return False
+        self.stop_at = None
+        return True
