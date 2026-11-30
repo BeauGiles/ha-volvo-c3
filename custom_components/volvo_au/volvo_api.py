@@ -21,7 +21,7 @@ import time
 import uuid
 from collections import Counter
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlencode, urlparse
 
 import aiohttp
@@ -31,6 +31,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from . import chronos, climate, images, journal, ota
+from .commands import LAST_COMMAND_RESULTS, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
 from .polltiers import RateLimit, SlowTiers
 from .powertrain import CHARGING_SECTIONS
 from .const import (
@@ -331,45 +332,6 @@ COMMAND_STATUS_REASONS: dict[int, str] = {
 # 2 (car offline) is left out on purpose: that value was seen in answers to commands that worked (15 Nov 2026).
 
 
-def _proto_fields(buf: bytes) -> list[tuple[int, int, Any]]:
-    """Top-level (field, wire type, value) triples of a protobuf message; stops at anything malformed."""
-    out: list[tuple[int, int, Any]] = []
-    p = 0
-
-    def varint() -> int:
-        nonlocal p
-        r = s = 0
-        while True:
-            b = buf[p]
-            p += 1
-            r |= (b & 0x7F) << s
-            if not b & 0x80:
-                return r
-            s += 7
-
-    try:
-        while p < len(buf):
-            tag = varint()
-            fld, wt = tag >> 3, tag & 7
-            if wt == 0:
-                out.append((fld, wt, varint()))
-            elif wt == 2:
-                ln = varint()
-                out.append((fld, wt, buf[p : p + ln]))
-                p += ln
-            elif wt == 1:
-                out.append((fld, wt, buf[p : p + 8]))
-                p += 8
-            elif wt == 5:
-                out.append((fld, wt, buf[p : p + 4]))
-                p += 4
-            else:
-                break
-    except IndexError:
-        pass
-    return out
-
-
 def command_refusal(frames: list[bytes]) -> str | None:
     """Why the car refused a command, from the invocation reply (None when it did not refuse).
 
@@ -567,6 +529,9 @@ class VolvoClient:
         self.api_calls: Counter[str] = Counter()
         self.api_calls_since = datetime.now(UTC)
         self.rate_limit = RateLimit()
+        # The last command sent from Home Assistant: {"command", "result", "message", "at"}; None until the first.
+        self.last_command: dict[str, Any] | None = None
+        self.on_command: Callable[[], None] | None = None  # the coordinator's hook to update the sensor
         self.supports_journal = True  # the coordinator turns this off for cars without a driving journal
         self.has_fuel = True  # the coordinator turns this off for electric cars (no fuel data to read)
         self.has_charging = True  # the coordinator turns this off for a car without a charging plug
@@ -830,6 +795,15 @@ class VolvoClient:
                     out.append(b)
                     break
         return bytes(out)
+
+    def _record_command(self, what: str, res: dict[str, Any], invocation: bool) -> None:
+        result, message = command_outcome(res, invocation)
+        self.last_command = {"command": what, "result": result, "message": message, "at": datetime.now(UTC)}
+        if self.on_command is not None:
+            try:
+                self.on_command()
+            except Exception as err:  # noqa: BLE001 - the sensor update must never break the command
+                _LOGGER.debug("Couldn't update the last command: %s", err)
 
     @classmethod
     def _grpc_frame(cls, payload: bytes) -> bytes:
@@ -1317,12 +1291,15 @@ class VolvoClient:
             self._chronos_body(),
         )
 
+    @_command("Lock")
     async def lock(self) -> dict[str, Any]:
         return await self._vin_only_grpc("/invocation.InvocationService/Lock")
 
+    @_command("Unlock")
     async def unlock(self) -> dict[str, Any]:
         return await self._vin_only_grpc("/invocation.InvocationService/Unlock")
 
+    @_command("Unlock boot")
     async def unlock_tailgate(self) -> dict[str, Any]:
         """Unlock the tailgate only (target=1)."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))
@@ -1332,6 +1309,7 @@ class VolvoClient:
             "/invocation.InvocationService/Unlock", body
         )
 
+    @_command("Start climate")
     async def climatization_start(
         self, temperature: float | None = None, seats: dict[str, str] | None = None
     ) -> dict[str, Any]:
@@ -1344,11 +1322,13 @@ class VolvoClient:
             "/invocation.InvocationService/ClimatizationStart", body
         )
 
+    @_command("Stop climate")
     async def climatization_stop(self) -> dict[str, Any]:
         return await self._vin_only_grpc(
             "/invocation.InvocationService/ClimatizationStop"
         )
 
+    @_command("Start air purification")
     async def precleaning_start(self) -> dict[str, Any]:
         """Start air purification."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))
@@ -1358,11 +1338,13 @@ class VolvoClient:
             "/invocation.InvocationService/PreCleaning", body
         )
 
+    @_command("Stop air purification")
     async def precleaning_stop(self) -> dict[str, Any]:
         return await self._vin_only_grpc(
             "/invocation.InvocationService/PreCleaning"
         )
 
+    @_command("Flash lights")
     async def flash(self) -> dict[str, Any]:
         """Flash the side markers (HonkFlash mode=2)."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))
@@ -1372,12 +1354,14 @@ class VolvoClient:
             "/invocation.InvocationService/HonkFlash", body
         )
 
+    @_command("Horn")
     async def honk(self) -> dict[str, Any]:
         """Sound the horn only (HonkFlash mode=1)."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))
         outer = self._pb_len_delim(1, inner) + b"\x10\x01"  # f2 varint = 1
         return await self._grpc_post("/invocation.InvocationService/HonkFlash", self._grpc_frame(outer))
 
+    @_command(lambda open: "Open windows" if open else "Close windows")
     async def window_control(self, open: bool) -> dict[str, Any]:
         """Control windows (open or close).
         
@@ -1391,12 +1375,14 @@ class VolvoClient:
             "/invocation.InvocationService/WindowControl", body
         )
 
+    @_command(lambda open: "Open sunroof" if open else "Close sunroof")
     async def sunroof_control(self, open: bool) -> dict[str, Any]:
         """Open or close the sunroof (SunroofControl; f2 enum: 1=OPEN, 2=CLOSE)."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))
         outer = self._pb_len_delim(1, inner) + (b"\x10\x01" if open else b"\x10\x02")
         return await self._grpc_post("/invocation.InvocationService/SunroofControl", self._grpc_frame(outer))
 
+    @_command("Start engine")
     async def engine_remote_start(self) -> dict[str, Any]:
         """Start the engine remotely (EngineStartRequest {1 request, 2 start = true, 3 runtime_minutes})."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))
@@ -1406,6 +1392,7 @@ class VolvoClient:
         self._tiers.invalidate("engine_remote_start")
         return await self._grpc_post("/invocation.InvocationService/EngineStart", self._grpc_frame(outer))
 
+    @_command("Stop engine")
     async def engine_remote_stop(self) -> dict[str, Any]:
         """Stop a remote engine start: the same request with start = false (a proto3 false is not sent)."""
         inner = self._pb_len_delim(1, self.vin.encode("ascii"))
@@ -1413,6 +1400,7 @@ class VolvoClient:
         self._tiers.invalidate("engine_remote_start")
         return await self._grpc_post("/invocation.InvocationService/EngineStart", self._grpc_frame(outer))
 
+    @_command("Lock with reduced alarm")
     async def reduced_alarm(self) -> dict[str, Any]:
         """Lock with reduced alarm level (CarLockRequest alarm_level=2).
         
@@ -1429,6 +1417,7 @@ class VolvoClient:
             "/invocation.InvocationService/Lock", body
         )
 
+    @_command(lambda open: "Open boot" if open else "Close boot")
     async def tailgate_control(self, open: bool) -> dict[str, Any]:
         """Control the tailgate (open or close).
         
@@ -1442,24 +1431,28 @@ class VolvoClient:
             "/invocation.InvocationService/TailgateControl", body
         )
 
+    @_command("Start charging", invocation=False)
     async def charge_start(self) -> dict[str, Any]:
         """Start charging the vehicle (ChargeNowService/StartOverrideChargeTimer)."""
         return await self._vin_only_grpc(
             "/chronos.services.v1.ChargeNowService/StartOverrideChargeTimer"
         )
 
+    @_command("Stop charging", invocation=False)
     async def charge_stop(self) -> dict[str, Any]:
         """Stop charging the vehicle (ChargeNowService/StopOverrideChargeTimer)."""
         return await self._vin_only_grpc(
             "/chronos.services.v1.ChargeNowService/StopOverrideChargeTimer"
         )
 
+    @_command("Honk and flash")
     async def honk_and_flash(self) -> dict[str, Any]:
         """Honk horn and flash side markers (HonkFlash, no mode field = default)."""
         return await self._vin_only_grpc(
             "/invocation.InvocationService/HonkFlash"
         )
 
+    @_command("Set amp limit", invocation=False)
     async def set_amp_limit(self, amps: int) -> dict[str, Any]:
         """Set the AC charge current limit, in amps (the car record gives the range)."""
         if not 1 <= amps <= 100:
@@ -1471,6 +1464,7 @@ class VolvoClient:
         finally:
             self._tiers.invalidate("amp_limit")
 
+    @_command("Set target SoC", invocation=False)
     async def set_target_soc(self, level: int, setting_type: int = 3) -> dict[str, Any]:
         """Set the charge target state-of-charge (1-100%).
 
@@ -1490,6 +1484,7 @@ class VolvoClient:
         finally:
             self._tiers.invalidate("target_soc")
 
+    @_command("Set charging schedule", invocation=False)
     async def set_global_charge_timer(
         self,
         *,
@@ -1585,6 +1580,7 @@ class VolvoClient:
             "/chronos.services.v1.ParkingClimateTimerService/GetTimers", self._chronos_body()
         )
 
+    @_command("Set climate timer", invocation=False)
     async def set_climate_timer(
         self, *, timer_id: str, index: int, hour: int, minute: int, activated: bool, repeat: bool,
         weekdays: list[int],
@@ -1615,6 +1611,7 @@ class VolvoClient:
         finally:
             self._tiers.invalidate("climate_timers")
 
+    @_command("Delete climate timer", invocation=False)
     async def delete_climate_timer(self, timer_id: str) -> dict[str, Any]:
         """DeleteTimer {1 request, 2 timer_id}."""
         outer = self._pb_len_delim(1, self._chronos_request_pb()) + self._pb_len_delim(2, timer_id.encode("ascii"))

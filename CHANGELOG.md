@@ -6,6 +6,14 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- A Last command sensor (diagnostic) shows how Volvo answered the last command sent from Home Assistant: Sent, or Failed with the reason ("privacy mode is on in the car", "another command is still in progress", "no final answer from the car after 60 s" and so on). Done and Delivered show only if Volvo's reply says so; for commands that worked it has so far only said it took them. Attributes give the command ("Unlock", "Start climate", "Set amp limit" and so on), the reason and when it was sent. Commands from the Volvo Cars app don't show here. Polestar C3 has the same sensor, and the Volvo car card uses it to say why a command failed.
+
+### Changed
+
+- The climate, air purification and charging schedule switches, the charging schedule times, and the amp limit and target SoC numbers now report a command Volvo refused as an error, like the buttons and locks already did. They used to only write a warning to the log, so the switch or dashboard looked as if it had worked.
+
 ## 0.5.16b4 (30 November)
 
 ### Fixed
