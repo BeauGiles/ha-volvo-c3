@@ -182,14 +182,19 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         )
         if not res.get("ok"):
             _LOGGER.warning("ClimatizationStart failed: %s", res)
+        else:
+            self.coordinator.note_climate_start()
         self.coordinator.note_command("climatization_start")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         ensure_car_online(self.coordinator)
         _LOGGER.debug("ClimatizationStop")
+        before = self.coordinator.data
         res = await self.coordinator.client.climatization_stop()
         if not res.get("ok"):
             _LOGGER.warning("ClimatizationStop failed: %s", res)
+        else:
+            self.coordinator.note_climate_stop(before)
         self.coordinator.note_command("climatization_stop")
 
 
