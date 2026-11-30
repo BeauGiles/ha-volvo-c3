@@ -35,6 +35,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 
 from . import chronos, engine_start, images, ota
 from .const import DOMAIN
@@ -646,7 +647,7 @@ async def async_setup_entry(
     async_remove_registered_entities(
         hass, "sensor", [f"{DOMAIN}_{coordinator.client.vin}_{key}" for key in ("amp_limit", "target_soc", "last_seen")]
     )
-    async_add_entities(async_gate_unsupported(hass, coordinator, "sensor", [VolvoSensor(coordinator, d) for d in SENSORS]))
+    async_add_entities(async_gate_unsupported(hass, coordinator, "sensor", [_sensor_for(coordinator, d) for d in SENSORS]))
     if car_battery_capacity_kwh(coordinator.car_info):
         async_add_entities([VolvoBatteryCapacity(coordinator)])
     if fuel_tank_litres(coordinator.car_info):
@@ -707,6 +708,67 @@ class VolvoSensor(VolvoEntity, SensorEntity):
             return fn(self.coordinator.data or {}, self.coordinator.car_info or {}) or None
         except Exception:  # noqa: BLE001
             return None
+
+
+# The car sometimes reports "idle" for a few seconds in the middle of a charge, then "charging" again. Hold
+# "charging" this long before showing such a drop, so dashboards don't flicker and automations listening for
+# "charging stopped" don't fire. Unplugging, "done" and every other change still show at once.
+CHARGING_BLIP_HOLD_SECONDS = 15
+
+
+def hold_charging(shown: Any, raw: Any, snapshot: dict[str, Any]) -> bool:
+    """Whether a change from what the sensor shows to the car's latest status waits out the hold."""
+    unplugged = (
+        _path(snapshot, "battery", "battery", "chargerConnectionStatus") == "CHARGER_CONNECTION_STATUS_DISCONNECTED"
+    )
+    return shown == "charging" and raw == "idle" and not unplugged
+
+
+def _sensor_for(coordinator: VolvoCoordinator, description: VolvoSensorDescription) -> VolvoSensor:
+    if description.key == "charging_status":
+        return VolvoChargingStatusSensor(coordinator, description)
+    return VolvoSensor(coordinator, description)
+
+
+class VolvoChargingStatusSensor(VolvoSensor):
+    """Charging status that rides out the car's brief mid-charge "idle" reports (see CHARGING_BLIP_HOLD_SECONDS)."""
+
+    def __init__(self, coordinator: VolvoCoordinator, description: VolvoSensorDescription) -> None:
+        super().__init__(coordinator, description)
+        self._shown: Any = None
+        self._cancel_hold: Callable[[], None] | None = None
+
+    def _latest(self) -> Any:
+        return super().native_value
+
+    @property
+    def native_value(self) -> Any:
+        return self._shown
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._shown = self._latest()
+        self.async_on_remove(self._stop_hold)
+
+    def _stop_hold(self) -> None:
+        if self._cancel_hold is not None:
+            self._cancel_hold()
+            self._cancel_hold = None
+
+    def _handle_coordinator_update(self) -> None:
+        raw = self._latest()
+        if hold_charging(self._shown, raw, self.coordinator.data or {}):
+            if self._cancel_hold is None:
+                self._cancel_hold = async_call_later(self.hass, CHARGING_BLIP_HOLD_SECONDS, self._hold_over)
+            return
+        self._stop_hold()
+        self._shown = raw
+        super()._handle_coordinator_update()
+
+    def _hold_over(self, _now: Any) -> None:
+        self._cancel_hold = None
+        self._shown = self._latest()
+        self.async_write_ha_state()
 
 
 class VolvoLocationAddress(VolvoEntity, SensorEntity):
