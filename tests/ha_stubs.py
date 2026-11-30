@@ -107,6 +107,7 @@ def _install(monkeypatch: Any) -> None:
         "homeassistant.helpers.entity",
         "homeassistant.helpers.entity_platform",
         "homeassistant.helpers.entity_registry",
+        "homeassistant.helpers.event",
         "homeassistant.helpers.restore_state",
         "homeassistant.helpers.update_coordinator",
         "homeassistant.util",
