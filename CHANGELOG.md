@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.16b4 (30 November)
+
 ### Fixed
 
 - Stopping the climate a few seconds after starting it could leave it running: Volvo accepts the stop, but if the car hasn't begun the start yet it starts anyway and runs its full session (seen on a Polestar 2 on the same backend). When a stop is sent within a minute of a start that the car hasn't reported yet, and the car then reports the climate starting or running within 90 seconds, the stop is sent once more. Matches Polestar C3 0.6.11b3.
