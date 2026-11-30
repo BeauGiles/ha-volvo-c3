@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.16b3 (30 November)
+
 ### Changed
 
 - The Charging status sensor waits 15 seconds before showing a drop from charging to idle while the car is still plugged in. The car sometimes reports idle for 5 to 10 seconds in the middle of a charge, which made dashboards flicker and set off automations waiting for charging to stop. Unplugging, done and every other change still show at once.
