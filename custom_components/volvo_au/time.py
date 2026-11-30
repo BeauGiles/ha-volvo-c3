@@ -12,6 +12,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
+from .button import raise_if_command_failed
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported
 from .schedule import current_schedule
@@ -85,3 +86,4 @@ class VolvoScheduleTime(VolvoEntity, TimeEntity):
         if not res.get("ok"):
             _LOGGER.warning("SetGlobalChargeTimer failed: %s", res)
         self.coordinator.note_command("set_global_charge_timer")
+        raise_if_command_failed(res, "Charging schedule")

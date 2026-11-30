@@ -454,7 +454,7 @@ def test_command_refusal_is_read_from_the_reply(monkeypatch):
     source = (Path(__file__).parent.parent / "custom_components/volvo_au/volvo_api.py").read_text()
     start = source.index("COMMAND_STATUS_REASONS")
     end = source.index("# ----", start)
-    namespace = {"Any": object}
+    namespace = {"Any": object, "_proto_fields": _commands().proto_fields}
     exec(source[start:end], namespace)
     refusal = namespace["command_refusal"]
     # field 3 (status) = 9 and field 4 (message) = "x", on its own and wrapped in field 1
@@ -473,7 +473,7 @@ def test_chronos_charging_refusal_is_read_from_the_reply():
     source = (Path(__file__).parent.parent / "custom_components/volvo_au/volvo_api.py").read_text()
     start = source.index("COMMAND_STATUS_REASONS")
     end = source.index("# ----", start)
-    namespace = {"Any": object}
+    namespace = {"Any": object, "_proto_fields": _commands().proto_fields}
     exec(source[start:end], namespace)
     refusal = namespace["chronos_refusal"]
     start_now = "/chronos.services.v1.ChargeNowService/StartOverrideChargeTimer"
@@ -842,6 +842,19 @@ def test_climate_timer_events_and_recurrence(volvo):
         ct.from_event(event_start.date(), None)
 
 
+def _commands():
+    """commands.py on its own (pure Python)."""
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "volvo_commands", Path(__file__).parent.parent / "custom_components/volvo_au/commands.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _client_methods(names, local_now):
     """A stand-in client built from volvo_api's own method source (it needs network libraries the tests skip)."""
     import inspect
@@ -863,7 +876,8 @@ def _client_methods(names, local_now):
         ):
             last += 1
         body += "\n".join(lines[first:last]) + "\n"
-    namespace = {"uuid": uuid, "Any": object, "struct": __import__("struct")}
+    # The command recorder (commands._command) needs the real client; here the plain method is enough.
+    namespace = {"uuid": uuid, "Any": object, "struct": __import__("struct"), "_command": lambda *a, **k: (lambda fn: fn)}
     exec("class Client:\n" + body, namespace)
     client = namespace["Client"]()
     client.vin = "YV1TEST0000000000"

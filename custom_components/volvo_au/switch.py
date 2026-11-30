@@ -132,6 +132,7 @@ class VolvoChargeScheduleSwitch(VolvoEntity, SwitchEntity):
         if not res.get("ok"):
             _LOGGER.warning("SetGlobalChargeTimer failed: %s", res)
         self.coordinator.note_command("set_global_charge_timer")
+        raise_if_command_failed(res, "Charging schedule")
 
 
 class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
@@ -185,6 +186,7 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         else:
             self.coordinator.note_climate_start()
         self.coordinator.note_command("climatization_start")
+        raise_if_command_failed(res, "Start climate")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         ensure_car_online(self.coordinator)
@@ -196,6 +198,7 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         else:
             self.coordinator.note_climate_stop(before)
         self.coordinator.note_command("climatization_stop")
+        raise_if_command_failed(res, "Stop climate")
 
 
 class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
@@ -227,6 +230,7 @@ class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
         if not res.get("ok"):
             _LOGGER.warning("PreCleaning start failed: %s", res)
         self.coordinator.note_command("precleaning_start")
+        raise_if_command_failed(res, "Start air purification")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         ensure_car_online(self.coordinator)
@@ -235,3 +239,4 @@ class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
         if not res.get("ok"):
             _LOGGER.warning("PreCleaning stop failed: %s", res)
         self.coordinator.note_command("precleaning_stop")
+        raise_if_command_failed(res, "Stop air purification")

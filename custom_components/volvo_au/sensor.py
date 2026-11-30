@@ -43,6 +43,7 @@ from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
 from . import journal
 from .online import car_status, status_detail, status_text
+from .commands import LAST_COMMAND_RESULTS
 from .volvo_api import VolvoApiError
 from .powertrain import flatten_attributes, build_week, drivetrain_type, engine_type, structure_week, tyre_pressure_kpa
 from .powertrain import battery_capacity_kwh as car_battery_capacity_kwh
@@ -672,7 +673,7 @@ async def async_setup_entry(
             "async_get_trips_summary",
             supports_response=SupportsResponse.ONLY,
         )
-    async_add_entities([VolvoLocationAddress(coordinator), VolvoSoftwareVersion(coordinator), VolvoVin(coordinator), VolvoVehicleInfo(coordinator), VolvoConnection(coordinator), VolvoChargingError(coordinator), VolvoCarImages(coordinator)])
+    async_add_entities([VolvoLocationAddress(coordinator), VolvoSoftwareVersion(coordinator), VolvoVin(coordinator), VolvoVehicleInfo(coordinator), VolvoConnection(coordinator), VolvoChargingError(coordinator), VolvoLastCommand(coordinator), VolvoCarImages(coordinator)])
 
 
 class VolvoSensor(VolvoEntity, SensorEntity):
@@ -1082,6 +1083,36 @@ class VolvoChargingError(VolvoEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return chronos.error_attributes(self._frame())
+
+
+class VolvoLastCommand(VolvoEntity, SensorEntity):
+    """How Volvo answered the last command sent from Home Assistant (not the Volvo Cars app).
+
+    Volvo answers within about a second and only says it took the command, so this is mostly sent or failed (with
+    the reason); success and delivered show only if Volvo ever says so. Unknown until the first command.
+    """
+
+    _attr_translation_key = "last_command"
+    _attr_icon = "mdi:remote"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(LAST_COMMAND_RESULTS)
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_last_command"
+
+    @property
+    def native_value(self) -> str | None:
+        last = self.coordinator.client.last_command
+        return last["result"] if last else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        last = self.coordinator.client.last_command
+        if not last:
+            return {}
+        return {"command": last["command"], "message": last["message"] or None, "at": last["at"].isoformat()}
 
 
 class VolvoSoftwareVersion(VolvoEntity, SensorEntity):

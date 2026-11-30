@@ -42,6 +42,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Charge port², plugged in | ✅ | ✅ |
 | Charging schedule overridden³ | ✅ | ✅ |
 | Last charging error⁴ | ✅ | ✅ |
+| Last command (how the car or Volvo answered the last command sent from Home Assistant: sent or failed with the reason; done or delivered when the reply says so) | ✅ | ✅ |
 | Saved charge locations, "at charge location" | 🧪 ◐ | ✅ |
 | Location, with address | ✅ | ✅ |
 | Parked location | ➖ | ✅ |
@@ -132,7 +133,7 @@ Every command shows an error in Home Assistant when Volvo refuses it or does not
 
 | Platform | Examples |
 | --- | --- |
-| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type and time remaining, engine remote start status and refusal reason (cars with an engine), odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Car images, Last charging error, Air purification last cycle |
+| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type and time remaining, engine remote start status and refusal reason (cars with an engine), odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Car images, Last charging error, Last command, Air purification last cycle |
 | Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery, Brake fluid, Washer fluid, Light status, Battery thermal event, At charge location (once a charge location is saved in the app), doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
 | Device tracker | Location |
 | Update | Software update (install now; `schedule_ota` and `cancel_ota` services) |

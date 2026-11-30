@@ -186,6 +186,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._live_updates = live_updates
         self._journal_wanted = driving_journal
         self.client = client
+        client.on_command = self.async_update_listeners  # the Last command sensor
         tiers = getattr(client, "_tiers", None)
         if tiers is not None:
             tiers.settings_seconds = float(settings_minutes) * 60

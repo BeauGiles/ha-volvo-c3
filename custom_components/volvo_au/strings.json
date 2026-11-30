@@ -353,6 +353,20 @@
       "charging_error": {
         "name": "Last charging error"
       },
+      "last_command": {
+        "name": "Last command",
+        "state": {
+          "success": "Done",
+          "delivered": "Delivered",
+          "sent": "Sent",
+          "failed": "Failed"
+        },
+        "state_attributes": {
+          "command": { "name": "Command" },
+          "message": { "name": "Reason" },
+          "at": { "name": "Sent at" }
+        }
+      },
       "charging_power": {
         "name": "Charging power"
       },
