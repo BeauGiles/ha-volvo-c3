@@ -112,6 +112,10 @@ def test_read_hourly_in_the_slow_tier():
     assert "air_quality" not in polltiers.IN_USE_TTLS
 
 
+_CLOCK = SimpleNamespace(now=1000.0)
+_CLOCK.monotonic = lambda: _CLOCK.now
+
+
 class _Response:
     def __init__(self, status, body):
         self.status, self._body, self.headers = status, body, {}
@@ -127,7 +131,8 @@ class _Response:
 
 
 def _client(status, body, captured):
-    client = _client_methods(["get_air_quality"], lambda: None)
+    client = _client_methods(["get_air_quality", "force_full_read"], lambda: None)
+    client._tiers = SimpleNamespace(expire_all=lambda: None)
 
     async def auth_headers():
         return {"Authorization": "Bearer t"}
@@ -142,7 +147,8 @@ def _client(status, body, captured):
 
     client._session = SimpleNamespace(get=get)
     client.get_air_quality.__func__.__globals__.update(
-        air_quality=aq, API_BASE="https://cepmobtoken.kr.prod.c3.volvocars.com",
+        air_quality=aq, API_BASE="https://cepmobtoken.kr.prod.c3.volvocars.com", time=_CLOCK,
+        _AIR_QUALITY_RETRY_SECONDS=86400.0,
         VolvoApiError=type("VolvoApiError", (Exception,), {}),
         _LOGGER=SimpleNamespace(debug=lambda *a, **k: None),
     )
@@ -206,3 +212,22 @@ def test_weather_condition_icons(monkeypatch):
         "mdi:weather-cloudy", "mdi:weather-partly-cloudy", "mdi:weather-sunny", "mdi:weather-rainy",
         "mdi:weather-snowy", "mdi:weather-partly-cloudy",
     ]
+
+
+def test_not_offered_is_asked_again_after_a_day():
+    captured: dict = {}
+    client = _client(404, None, captured)
+    _CLOCK.now = 1000.0
+    assert asyncio.run(client.get_air_quality()) == {}
+    captured.clear()
+    _CLOCK.now = 1000.0 + 23 * 3600
+    assert asyncio.run(client.get_air_quality()) == {}
+    assert "url" not in captured  # no request within the day
+    _CLOCK.now = 1000.0 + 24 * 3600 + 1
+    asyncio.run(client.get_air_quality())
+    assert "url" in captured  # asked again
+    captured.clear()
+    client._air_quality_off_until = _CLOCK.now + 3600  # as after another 404
+    client.force_full_read()  # the Refresh button asks again at once
+    asyncio.run(client.get_air_quality())
+    assert "url" in captured
