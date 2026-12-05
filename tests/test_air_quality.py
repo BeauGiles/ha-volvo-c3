@@ -82,24 +82,34 @@ def test_an_empty_reply_is_empty(reply):
     assert aq.parse(reply) == {}
 
 
-def test_sensors_follow_what_the_reply_holds():
-    assert aq.entity_keys(aq.parse(LIVE_REPLY)) == [
-        ("level", ""), ("pollutant", "pm25"), ("pollutant", "no2"), ("pollutant", "o3"),
-        ("pollutant", "pm10"), ("pollutant", "co"), ("pollutant", "so2"), ("pollen", "grass"),
-    ]
-    assert aq.entity_keys(aq.parse({"aqiData": {"aqi": 12}})) == [("aqi", "")]
-    assert aq.entity_keys({}) == [] and aq.entity_keys({"_error": "x"}) == [] and aq.entity_keys(None) == []
+def test_weather_condition_attributes():
+    assert aq.attributes(aq.parse(LIVE_REPLY)) == {
+        "air_quality": "good",
+        "air_quality_time": "2026-12-05T10:00:00+00:00",
+        "pm25": 5.0, "pm25_level": "good",
+        "no2": 6.0, "no2_level": "good",
+        "o3": 48.0, "o3_level": "good",
+        "pm10": 28.0, "pm10_level": "good",
+        "co": 32.0, "co_level": "good",
+        "so2": 2.0, "so2_level": "good",
+        "pollutant_unit": MU,
+        "pollen_grass": "low",
+    }  # no air_quality_index: the provider sent -1
+    attrs = aq.attributes(aq.parse({"aqiData": {"aqi": 12, "pollutants": [
+        {"displayName": "PM2.5", "concentration": {"value": "1", "unit": "µg/m³", "level": 2}},
+        {"displayName": "CO", "concentration": {"value": "0.3", "unit": "ppm", "level": 1}},
+    ]}}))
+    assert (attrs["air_quality_index"], attrs["air_quality"]) == (12, "moderate")
+    assert (attrs["pm25_unit"], attrs["co_unit"]) == (MU, "ppm") and "pollutant_unit" not in attrs
+    assert aq.attributes({}) == {} and aq.attributes({"_error": "x"}) == {} and aq.attributes(None) == {}
 
 
-def test_attributes_and_device_classes():
-    section = aq.parse(LIVE_REPLY)
-    assert aq.pollutant_attributes(section, "no2") == {
-        "level": "good", "full_name": "Nitrogen dioxide", "report_time": "2026-12-05T10:00:00+00:00",
-    }
-    assert aq.pollen_attributes(section, "grass") == {"level_value": 3, "plants": {"Graminales": "low"}}
-    assert aq.level_attributes(section)["so2"] == "good"
-    assert aq.pollutant_device_class("no2", MU) == "nitrogen_dioxide"
-    assert aq.pollutant_device_class("co", MU) is None  # older Home Assistant takes CO only in ppm
+def test_the_old_air_quality_sensors_are_picked_out_for_removal():
+    for suffix in ("outside_air_quality", "outside_air_quality_index", "outside_no2", "outside_nh3",
+                   "pollen_grass", "pollen_planetree"):
+        assert aq.removed_unique_id_suffix(suffix)
+    for suffix in ("exterior_temperature", "weather_condition", "cabin_pm25"):
+        assert not aq.removed_unique_id_suffix(suffix)
 
 
 def test_read_hourly_in_the_slow_tier():
@@ -171,38 +181,19 @@ def test_not_offered_is_empty_and_other_failures_raise():
         asyncio.run(_client(500, None, {}).get_air_quality())
 
 
-def test_sensors_from_a_reply(monkeypatch):
-    volvo = load_volvo(monkeypatch, FakeRegistry())
-    sensor = volvo.sensor
-    section = aq.parse({
-        **LIVE_REPLY,
-        "pollenData": {"pollenTypes": [{"displayName": "Grass", "overallLevel": 3}, {"displayName": "Plane tree", "overallLevel": 5}]},
-    })
-    coordinator = SimpleNamespace(data={"air_quality": section}, client=SimpleNamespace(vin="VIN1"))
-    entities = {
-        (kind, key): sensor._air_quality_entity(coordinator, kind, key) for kind, key in aq.entity_keys(section)
-    }
-    level = entities[("level", "")]
-    assert (level._attr_unique_id, level.native_value) == ("volvo_au_VIN1_outside_air_quality", "good")
-    no2 = entities[("pollutant", "no2")]
-    assert (no2._attr_unique_id, no2.native_value, no2._attr_translation_key) == ("volvo_au_VIN1_outside_no2", 6.0, "outside_no2")
-    assert no2.extra_state_attributes["level"] == "good"
-    grass = entities[("pollen", "grass")]
-    assert (grass.native_value, grass._attr_translation_key) == ("low", "pollen_grass")
-    other = entities[("pollen", "planetree")]
-    assert (other.native_value, other._attr_translation_key) == ("high", "pollen")
-    assert other._attr_translation_placeholders == {"pollen": "Plane tree"}
-    # A failed read leaves the sensors without a value rather than raising.
-    coordinator.data = {"air_quality": {"_error": "VolvoApiError: x"}}
-    assert level.native_value is None and grass.native_value is None and no2.extra_state_attributes == {}
-
-
 def test_weather_condition_sensor(monkeypatch):
     volvo = load_volvo(monkeypatch, FakeRegistry())
     desc = next(d for d in volvo.sensor.SENSORS if d.key == "weather_condition")
     assert desc.value_fn({"weather": {"condition_code": 3}}) == "sunny"
     assert desc.value_fn({"weather": {"condition_code": 0}}) is None
     assert desc.value_fn({}) is None
+    attrs = desc.attrs_fn({"weather": {"condition_code": 3}, "air_quality": aq.parse(LIVE_REPLY)}, {})
+    assert attrs["pollen_grass"] == "low" and attrs["no2"] == 6.0
+
+
+def test_climate_timer_switches_are_configuration(monkeypatch):
+    volvo = load_volvo(monkeypatch, FakeRegistry())
+    assert volvo.switch.VolvoClimateTimerSwitch._attr_entity_category == volvo.switch.EntityCategory.CONFIG
 
 
 def test_weather_condition_icons_in_icons_json():

@@ -29,20 +29,6 @@ PATH = "/air-quality/current-conditions/{vin}"
 POLLUTANT_LEVEL_OPTIONS: list[str] = ["good", "moderate", "bad"]
 POLLEN_LEVEL_OPTIONS: list[str] = ["none", "very_low", "low", "moderate", "high", "very_high"]
 
-# Pollutant key (from its display name) -> SensorDeviceClass value. Carbon monoxide only takes ppm in older
-# Home Assistant versions, so it gets the device class only when the reply is in ppm (see pollutant_device_class).
-POLLUTANT_DEVICE_CLASSES: dict[str, str] = {
-    "pm25": "pm25",
-    "pm10": "pm10",
-    "no2": "nitrogen_dioxide",
-    "o3": "ozone",
-    "so2": "sulphur_dioxide",
-    "co": "carbon_monoxide",
-}
-# Pollen types the app knows (PollenType; GRAMINALES is grass).
-KNOWN_POLLEN: tuple[str, ...] = (
-    "alder", "ash", "birch", "cottonwood", "grass", "hazel", "mugwort", "oak", "olive", "pine", "ragweed",
-)
 _POLLEN_ALIASES = {"graminales": "grass", "poaceae": "grass", "artemisia": "mugwort", "ambrosia": "ragweed"}
 
 
@@ -83,13 +69,6 @@ def ha_unit(unit: str | None) -> str | None:
     if not unit:
         return None
     return unit.replace("µ", "μ").replace("m3", "m³")
-
-
-def pollutant_device_class(key: str, unit: str | None) -> str | None:
-    device_class = POLLUTANT_DEVICE_CLASSES.get(key)
-    if device_class == "carbon_monoxide" and unit != "ppm":
-        return None
-    return device_class
 
 
 def parse(data: Any) -> dict[str, Any]:
@@ -151,54 +130,40 @@ def parse(data: Any) -> dict[str, Any]:
     }
 
 
-def entity_keys(section: Any) -> list[tuple[str, str]]:
-    """(kind, key) for every sensor the reply holds data for: "aqi", "level", "pollutant" or "pollen"."""
+def attributes(section: Any) -> dict[str, Any]:
+    """Flat attributes for the Weather condition sensor, only for what the reply holds.
+
+    ``air_quality`` (good, moderate, bad: the worst pollutant), ``air_quality_index`` (only where given),
+    ``air_quality_time``, each pollutant's concentration and ``<pollutant>_level``, ``pollutant_unit``, and
+    ``pollen_<type>`` (none to very_high). One sensor each (0.5.16b9) cluttered the device page.
+    """
     if not isinstance(section, dict) or not section or "_error" in section:
-        return []
-    keys: list[tuple[str, str]] = []
+        return {}
+    attrs: dict[str, Any] = {}
+    if section.get("level"):
+        attrs["air_quality"] = section["level"]
     if section.get("aqi") is not None:
-        keys.append(("aqi", ""))
+        attrs["air_quality_index"] = section["aqi"]
+    if section.get("report_time"):
+        attrs["air_quality_time"] = section["report_time"]
     pollutants = section.get("pollutants") or {}
-    if pollutants:
-        keys.append(("level", ""))
-    keys.extend(("pollutant", key) for key in pollutants)
-    keys.extend(("pollen", key) for key in section.get("pollen") or {})
-    return keys
-
-
-def level_attributes(section: Any) -> dict[str, Any]:
-    if not isinstance(section, dict):
-        return {}
-    attrs: dict[str, Any] = {}
-    if section.get("report_time"):
-        attrs["report_time"] = section["report_time"]
-    for key, pollutant in (section.get("pollutants") or {}).items():
+    units = {p.get("unit") for p in pollutants.values() if p.get("unit")}
+    for key, pollutant in pollutants.items():
+        attrs[key] = pollutant.get("value")
         if pollutant.get("level"):
-            attrs[key] = pollutant["level"]
+            attrs[f"{key}_level"] = pollutant["level"]
+    if len(units) == 1:
+        attrs["pollutant_unit"] = units.pop()
+    elif units:  # mixed units: name each one
+        for key, pollutant in pollutants.items():
+            if pollutant.get("unit"):
+                attrs[f"{key}_unit"] = pollutant["unit"]
+    for key, pollen in (section.get("pollen") or {}).items():
+        attrs[f"pollen_{key}"] = pollen.get("level")
     return attrs
 
 
-def pollutant_attributes(section: Any, key: str) -> dict[str, Any]:
-    pollutant = (section.get("pollutants") or {}).get(key) if isinstance(section, dict) else None
-    if not pollutant:
-        return {}
-    attrs: dict[str, Any] = {"level": pollutant.get("level")}
-    if pollutant.get("full_name"):
-        attrs["full_name"] = pollutant["full_name"]
-    if pollutant.get("aqi") is not None:
-        attrs["aqi"] = pollutant["aqi"]
-    if section.get("report_time"):
-        attrs["report_time"] = section["report_time"]
-    return attrs
-
-
-def pollen_attributes(section: Any, key: str) -> dict[str, Any]:
-    pollen = (section.get("pollen") or {}).get(key) if isinstance(section, dict) else None
-    if not pollen:
-        return {}
-    attrs: dict[str, Any] = {}
-    if pollen.get("level_value") is not None:
-        attrs["level_value"] = pollen["level_value"]
-    if pollen.get("plants"):
-        attrs["plants"] = pollen["plants"]
-    return attrs
+def removed_unique_id_suffix(suffix: str) -> bool:
+    """Whether a sensor unique ID suffix (after "volvo_au_<vin>_") was one of 0.5.16b9's air quality or pollen
+    sensors. No other Volvo sensor starts with "outside_" or "pollen_" (the temperature is exterior_temperature)."""
+    return suffix.startswith(("outside_", "pollen_"))

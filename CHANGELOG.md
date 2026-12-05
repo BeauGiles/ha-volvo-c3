@@ -6,6 +6,11 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- Outside air quality and pollen are now attributes of the **Weather condition** sensor instead of a sensor each, so they no longer crowd the device page: `air_quality` (good, moderate or poor), `air_quality_index` (only where the provider gives one), `air_quality_time`, each pollutant's concentration (`pm25`, `pm10`, `no2`, `o3`, `co`, `so2`) with `<pollutant>_level`, `pollutant_unit`, and `pollen_<type>` (none to very high). The separate sensors from 0.5.16b9 are removed when the integration loads. Still one request an hour. Matches Polestar C3.
+- Climate timer switches are under **Configuration** on the device page instead of Controls. They still work in automations and dashboards as before. Matches Polestar C3.
+
 ## 0.5.16b9 (5 December)
 
 ### Added
