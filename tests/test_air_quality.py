@@ -197,3 +197,12 @@ def test_weather_condition_sensor(monkeypatch):
     assert desc.value_fn({"weather": {"condition_code": 3}}) == "sunny"
     assert desc.value_fn({"weather": {"condition_code": 0}}) is None
     assert desc.value_fn({}) is None
+
+
+def test_weather_condition_icons(monkeypatch):
+    volvo = load_volvo(monkeypatch, FakeRegistry())
+    desc = next(d for d in volvo.sensor.SENSORS if d.key == "weather_condition")
+    assert [desc.icon_fn(s) for s in ("cloudy", "partly_cloudy", "sunny", "rainy", "snowy", None)] == [
+        "mdi:weather-cloudy", "mdi:weather-partly-cloudy", "mdi:weather-sunny", "mdi:weather-rainy",
+        "mdi:weather-snowy", "mdi:weather-partly-cloudy",
+    ]

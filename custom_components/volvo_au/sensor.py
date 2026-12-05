@@ -161,6 +161,14 @@ WEATHER_CONDITIONS = {1: "Cloudy", 2: "Partly cloudy", 3: "Sunny", 4: "Rainy", 5
 
 # The same codes as enum sensor states (0 not sent, 6 unknown: no state).
 WEATHER_CONDITION_OPTIONS = {1: "cloudy", 2: "partly_cloudy", 3: "sunny", 4: "rainy", 5: "snowy"}
+# Icon for each weather condition state, as the card shows it.
+WEATHER_CONDITION_ICONS = {
+    "cloudy": "mdi:weather-cloudy",
+    "partly_cloudy": "mdi:weather-partly-cloudy",
+    "sunny": "mdi:weather-sunny",
+    "rainy": "mdi:weather-rainy",
+    "snowy": "mdi:weather-snowy",
+}
 
 
 def weather_condition(code: Any) -> str | None:
@@ -168,6 +176,10 @@ def weather_condition(code: Any) -> str | None:
     if isinstance(code, bool) or not isinstance(code, int):
         return None
     return WEATHER_CONDITION_OPTIONS.get(code)
+
+
+def weather_condition_icon(state: Any) -> str:
+    return WEATHER_CONDITION_ICONS.get(state or "", "mdi:weather-partly-cloudy")
 
 
 def weather_condition_attributes(code: Any) -> dict[str, Any]:
@@ -231,6 +243,8 @@ class VolvoSensorDescription(SensorEntityDescription):
     requires_capability: str | None = None
     requires_data: str | None = None
     requires_charging: bool = False
+    # Icon from the state, e.g. one per weather condition.
+    icon_fn: Callable[[Any], str] | None = None
 
 
 def _tyre(wheel: str, label: str) -> VolvoSensorDescription:
@@ -557,10 +571,10 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
     VolvoSensorDescription(
         key="weather_condition",
         translation_key="weather_condition",
-        icon="mdi:weather-partly-cloudy",
         device_class=SensorDeviceClass.ENUM,
         options=list(WEATHER_CONDITION_OPTIONS.values()),
         value_fn=lambda s: weather_condition(_path(s, "weather", "condition_code")),
+        icon_fn=weather_condition_icon,
     ),
     # Service / health
     VolvoSensorDescription(
@@ -740,6 +754,12 @@ class VolvoSensor(VolvoEntity, SensorEntity):
             return self.entity_description.value_fn(self.coordinator.data or {})
         except Exception:  # noqa: BLE001
             return None
+
+    @property
+    def icon(self) -> str | None:
+        if self.entity_description.icon_fn is not None:
+            return self.entity_description.icon_fn(self.native_value)
+        return super().icon
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
