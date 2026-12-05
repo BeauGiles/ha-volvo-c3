@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.16b9 (5 December)
+
 ### Added
 
 - **Outside air quality and pollen** at the car's location, as the app's air quality card shows them. Read hourly from `GET /air-quality/current-conditions/{vin}` on the same host and sign-in as the other REST calls (the Volvo app's OutsideAirQualityService). Sensors appear only for what the reply holds, so they vary by country and season. Matches Polestar C3.
