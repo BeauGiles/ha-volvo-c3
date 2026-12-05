@@ -102,7 +102,8 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Target SoC mode (daily, long trip, custom) | 🧪 ◐ | ◐ |
 | Charging schedule: switch, start and end times | ✅ | ✅ |
 | Start and stop charging | ✅ | ✅ |
-| Parking climate timers (calendars) | 🧪 | ✅ |
+| Parking climate timers: switches and next timer (opt in) | ✅ | ✅ |
+| Parking climate timers: calendars (opt in) | 🧪 | ✅ |
 | Software update: schedule, install, cancel | 🧪 | ✅ |
 | Manage saved charge locations (services) | ➖ | ✅ |
 
@@ -138,12 +139,12 @@ Every command shows an error in Home Assistant when Volvo refuses it or does not
 | Device tracker | Location |
 | Update | Software update (install now; `schedule_ota` and `cancel_ota` services) |
 | Lock | Lock, Boot lock |
-| Switch | Climate, Charging, Charging schedule, Air purification |
+| Switch | Climate, Charging, Charging schedule, Air purification, Climate timer 1 to 8 (climate timers option) |
 | Number | Target SoC, Charging amp limit, Climate target temperature, Engine remote start run time |
 | Select | Seat and steering wheel heating, Target SoC mode (cars with presets, not the XC40) |
 | Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Open and Close windows, Open and Close sunroof, Open and Close boot, Engine remote start and stop, Refresh |
 | Time | Charging schedule start and end |
-| Calendar | Parking climate timer slots, up to three (in the Configuration category and off by default) |
+| Calendar | Parking climate timer slots, up to eight (climate timers option; in the Configuration category) |
 
 Entity IDs come from the device name when the car is first added: the model and the last 6 characters of the VIN, for example `sensor.xc40_123456_state_of_charge`. They never depend on the registration plate, which is shown on the Vehicle info sensor. Which entities appear depends on what the car supports. The **Online** sensor says whether the car can receive commands now, and **Connection** reads "Online", "In use" while the car is being driven (as the Volvo app shows), or a short "Offline: reason", with the full explanation and the time the car went offline as attributes.
 
@@ -221,6 +222,7 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 - **Idle poll interval** (default 600 seconds, between 60 and 86400) and **active poll interval** (default 120 seconds, between 30 and 3600, never slower than idle). Before 0.5.14 the defaults were 300 and 60; a value you saved yourself is kept. The active interval is used while charging (unless a proven battery stream already pushes the charge level), with a door or window open, with climate on or while the car is in use (usage mode Convenience, Active, Driving, Engine on or Engine off). Being unlocked, plugged in or Inactive (which both cars report while charging) does not count. Data that changes slowly is read less often: weather every 15 minutes (5 while the car is in use), health every 15 minutes (every 5 while in use), fuel and the parked location every 15 minutes (every poll while in use and for 5 minutes after a trip), charge and timer settings every 30 minutes while parked and unplugged (the **Settings check interval** option, 5 to 60 minutes; every 5 while in use or plugged in; a change made from Home Assistant shows at once), the charge now override every poll while plugged in (hourly otherwise), software updates hourly, and the car record (capabilities) daily. The **Refresh** button reads all of it at once. A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval (at most 30 minutes). If Volvo answers "too many requests", polling pauses for 5 minutes, doubling each time it happens again, up to an hour. For 5 minutes after a trip the car counts as active, locked or not, and the parked location is re-read 1 and 3 minutes after parking so the new spot shows within a few minutes (as on Polestar C3). After a command it re-reads only what that command changes, at 3, 5, 10, 15, 30 and 60 seconds, and stops as soon as the car reports the change.
 - **Live updates** (experimental): keep a connection open to Volvo so changes arrive as they happen. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Diagnostics show, per service, whether a connection is open, how many readings arrived and when the last one did, so you can see whether Volvo pushes updates for your car. The parked location is polled, not streamed: every poll while in use, and 1 and 3 minutes after a trip ends. Volvo closes each connection after about 2 minutes; while the car is parked and idle the integration waits 5 minutes before reconnecting (at once when something happens), since each reconnect is a request. The doors and locks stream is the lookout: it reconnects after 30 seconds even while parked, so a door, unlock, lock or the alarm shows within about 30 seconds and wakes the rest (as on Polestar C3). While the car is in use, streams reconnect at once, except odometer, climate and air purification, which only change at the start or end of a trip: they wait while the car is driven and reconnect as soon as the trip ends. A connection that times out after a quiet spell reconnects at once, and one that stays open but delivers nothing for three idle intervals (30 minutes by default) is restarted after the next poll. Once Volvo has actually pushed an update on a stream (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net, as on Polestar C3. Diagnostics also count the requests made per API method since setup, with a daily rate after the first hour.
 - **Driving journal** (off by default): adds Last trip, Trips this month and Distance this month, and the `get_trips` and `get_trips_summary` services. Off by default because trips include where you drove. The journal must also be turned on in the Volvo app.
+- **Climate timers** (off by default): the car's parking climate timers, as set in the Volvo app or the car. Adds a **Climate timer** switch and a **Parking climate timer** calendar per slot (as many as the car allows, up to eight; the XC40 allows eight; three if the car doesn't say; none on a car without timers), a **Next climate timer** sensor and the `set_climate_timer` and `delete_climate_timer` actions. A switch turns its timer on or off without changing it, as in the app; its attributes give the time, days, repeat and whether the car has the change yet (`sync_status`). Slots that hold a timer when the integration starts are enabled; the others are there, disabled, for adding timers. The timers are not read at all while the option is off. Temperature and seat heating for timers are not set here: the XC40 and Polestar 2 always use 22°C, and cars that let you choose do it in the Volvo app. If you used a timer calendar before 0.5.16b6, the option was turned on for you.
 
 > [!NOTE]
 > None of this polling wakes the car. Volvo's cloud reads cached telemetry that the car pushes opportunistically.
@@ -231,8 +233,10 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 - `volvo_au.cancel_ota`: cancel a scheduled software update.
 - `volvo_au.get_trips`: list trips for a period, optionally with coordinates.
 - `volvo_au.get_trips_summary`: totals for a period.
+- `volvo_au.set_climate_timer`: create or replace the timer in a slot: ready time, days, repeat weekly (off runs it once, on the next of the days) and on or off.
+- `volvo_au.delete_climate_timer`: delete the timer in a slot.
 
-The two update services target the **Software update** entity. The two trip services target one of the integration's sensors and need the driving journal turned on. Fields are in **Developer tools → Actions**.
+The two update services target the **Software update** entity. The two trip services target one of the integration's sensors and need the driving journal turned on. The two climate timer services target a **Climate timer** switch (the slot) and need the climate timers option turned on. Fields are in **Developer tools → Actions**.
 
 ## Notifications and Live Activities
 

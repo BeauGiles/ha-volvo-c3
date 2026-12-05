@@ -6,6 +6,18 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- **Climate timers option** (off by default, under Configure), like the driving journal. It turns on everything for the parking climate timers; with it off the timers are not read at all (one request fewer every 5 to 30 minutes). If a timer calendar was enabled before this version, the option is turned on for you, so nothing disappears. Matches Polestar C3 0.6.11b6.
+- **Climate timer switches**, one per slot: turn a timer on or off without deleting it, as the app's timer list does. Attributes give the ready time, days, repeat and `sync_status` (`synced`, or `pending` until the car has the change).
+- **Next climate timer** sensor: when a switched-on timer next has the car ready, with that timer's details as attributes.
+- **`set_climate_timer` and `delete_climate_timer` actions**, targeting a Climate timer switch. `set_climate_timer` can set a one-off timer on several days (runs once, on the next of them), which a calendar event can't express.
+
+### Changed
+
+- Up to eight timer slots (as many as the car allows; the XC40 allows eight) instead of three, so timers made in the app in slots 4 to 8 show up. Three when the car record doesn't give a number, as before; none (and no timer requests) on a car that says it has no weekday timers, even with the option on. A slot that holds a timer when the integration starts is enabled by default; empty ones are added disabled.
+- Setting a timer checks the car allows it first: repeating timers need `supportsParkingClimatizationRepeatedWeekdayTimers`, one-off timers `supportsParkingClimatizationUnrepeatedWeekdayTimers` (both true on the XC40).
+
 ## 0.5.16b5 (30 November)
 
 ### Added

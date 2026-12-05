@@ -1,18 +1,24 @@
-"""Volvo C3 switch platform — manual charge schedule on/off."""
+"""Volvo C3 switch platform: charging, charge schedule, climate, air purification and the climate timers."""
 
 from __future__ import annotations
 
 import logging
 from typing import Any
 
+import voluptuous as vol
+
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import chronos
+from . import climate_timers as ct
+from .calendar import async_delete_timer, async_write_timer, slot_in_use
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported
@@ -44,6 +50,23 @@ async def async_setup_entry(
             ],
         )
     )
+    if coordinator.climate_timers:
+        maximum = ct.max_timers(coordinator.car_info)
+        async_add_entities(
+            VolvoClimateTimerSwitch(coordinator, slot, maximum) for slot in range(ct.slot_count(coordinator.car_info))
+        )
+        platform = entity_platform.async_get_current_platform()
+        platform.async_register_entity_service(
+            "set_climate_timer",
+            {
+                vol.Required("ready_at"): cv.time,
+                vol.Required("weekdays"): vol.All(cv.ensure_list, [cv.string]),
+                vol.Optional("repeat", default=False): cv.boolean,
+                vol.Optional("activated", default=True): cv.boolean,
+            },
+            "async_set_timer",
+        )
+        platform.async_register_entity_service("delete_climate_timer", {}, "async_delete_timer")
 
 
 class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
@@ -240,3 +263,73 @@ class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
             _LOGGER.warning("PreCleaning stop failed: %s", res)
         self.coordinator.note_command("precleaning_stop")
         raise_if_command_failed(res, "Stop air purification")
+
+
+class VolvoClimateTimerSwitch(VolvoEntity, SwitchEntity):
+    """One climate timer slot: on while its timer is switched on, as in the app's timer list.
+
+    Unknown while the slot is empty (not unavailable: Home Assistant skips unavailable entities in actions, and
+    set_climate_timer must reach an empty slot to fill it; the slot's calendar can too). Only with
+    the Climate timers option on. A slot that held a timer when the integration started is on by default.
+    """
+
+    _attr_icon = "mdi:timer-cog-outline"
+
+    def __init__(self, coordinator: VolvoCoordinator, slot: int, maximum: int) -> None:
+        super().__init__(coordinator)
+        self._slot = slot
+        if maximum == 1:
+            self._attr_translation_key = "climate_timer_single"
+        else:
+            self._attr_translation_key = "climate_timer"
+            self._attr_translation_placeholders = {"number": str(slot + 1)}
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_climate_timer_{slot + 1}"
+        self._attr_entity_registry_enabled_default = slot_in_use(coordinator, slot)
+
+    @property
+    def timer(self) -> dict[str, Any] | None:
+        return ct.timer_in_slot((self.coordinator.data or {}).get("climate_timers"), self._slot)
+
+    @property
+    def is_on(self) -> bool | None:
+        timer = self.timer
+        return None if timer is None else timer["activated"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        timer = self.timer
+        return {"slot": self._slot + 1, "empty": timer is None, **(ct.attributes(timer) if timer else {})}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set_activated(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set_activated(False)
+
+    async def _set_activated(self, activated: bool) -> None:
+        timer = self.timer
+        if timer is None:
+            raise HomeAssistantError("This climate timer slot is empty. Use the set_climate_timer action to add one.")
+        await async_write_timer(
+            self.coordinator, self._slot, timer_id=timer["timer_id"], hour=timer["hour"], minute=timer["minute"],
+            activated=activated, repeat=timer["repeat"], weekdays=timer["weekdays"],
+        )
+
+    async def async_set_timer(self, ready_at: Any, weekdays: list[str], repeat: bool = False, activated: bool = True) -> None:
+        """set_climate_timer: create or replace the timer in this slot."""
+        try:
+            days = ct.weekday_numbers(weekdays)
+        except ct.TimerError as err:
+            raise HomeAssistantError(str(err)) from err
+        timer = self.timer
+        await async_write_timer(
+            self.coordinator, self._slot, timer_id=timer["timer_id"] if timer else "", hour=ready_at.hour,
+            minute=ready_at.minute, activated=activated, repeat=repeat, weekdays=days,
+        )
+
+    async def async_delete_timer(self) -> None:
+        """delete_climate_timer: remove the timer in this slot."""
+        timer = self.timer
+        if timer is None:
+            raise HomeAssistantError("This climate timer slot is already empty")
+        await async_delete_timer(self.coordinator, timer["timer_id"])

@@ -11,8 +11,8 @@ from typing import Any
 
 from dateutil.rrule import DAILY, WEEKLY, rrulestr
 
-# Three calendars at most; fewer when the car allows fewer timers.
-CALENDAR_SLOTS = 3
+# One calendar and switch per timer the car allows, at most eight (the app's limit too).
+MAX_SLOTS = 8
 
 WEEKDAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")  # enum values 1..7
 _RRULE_CODES = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
@@ -30,11 +30,42 @@ def max_timers(car: dict[str, Any] | None) -> int:
     value = car.get("parkingClimatizationMaxNumberOfTimers")
     if isinstance(value, int) and not isinstance(value, bool):
         return max(value, 0)
-    return CALENDAR_SLOTS  # not stated: offer the usual three
+    return 3  # not stated: offer three, as before the car record was read
 
 
 def slot_count(car: dict[str, Any] | None) -> int:
-    return min(max_timers(car), CALENDAR_SLOTS)
+    return min(max_timers(car), MAX_SLOTS)
+
+
+def supports_repeat(car: dict[str, Any] | None) -> bool:
+    """Weekly repeating timers (None = not stated, so allow)."""
+    return (car or {}).get("supportsParkingClimatizationRepeatedWeekdayTimers") is not False
+
+
+def supports_one_off(car: dict[str, Any] | None) -> bool:
+    """Timers that run once, on the next of their days (None = not stated, so allow)."""
+    return (car or {}).get("supportsParkingClimatizationUnrepeatedWeekdayTimers") is not False
+
+
+def check_allowed(car: dict[str, Any] | None, repeat: bool, weekdays: list[int]) -> None:
+    """Raise TimerError for a timer this car can't hold."""
+    if not weekdays:
+        raise TimerError("A climate timer needs at least one day")
+    if repeat and not supports_repeat(car):
+        raise TimerError("This car doesn't allow repeating climate timers")
+    if not repeat and not supports_one_off(car):
+        raise TimerError("This car only allows repeating climate timers")
+
+
+def weekday_numbers(names: list[str]) -> list[int]:
+    """1..7 from day names (``monday``, ``mon``, ``MO``), for the set_climate_timer action."""
+    days: set[int] = set()
+    for name in names:
+        key = str(name).strip().upper()[:2]
+        if key not in _RRULE_CODES:
+            raise TimerError(f"Unknown day: {name}")
+        days.add(_RRULE_CODES.index(key) + 1)
+    return sorted(days)
 
 
 def slot_label(slot: int, maximum: int, prefix: str) -> str:
@@ -53,8 +84,8 @@ def _weekday(value: Any) -> int | None:
     return None
 
 
-def parse_timer(raw: dict[str, Any]) -> dict[str, Any] | None:
-    """One timer: timer_id, index, hour, minute, activated, repeat, weekdays (1..7)."""
+def parse_timer(raw: dict[str, Any], sync_status: str = "synced") -> dict[str, Any] | None:
+    """One timer: timer_id, index, hour, minute, activated, repeat, weekdays (1..7), sync_status."""
     if not isinstance(raw, dict) or not raw.get("timerId"):
         return None
     ready = raw.get("readyAt") or {}
@@ -74,16 +105,21 @@ def parse_timer(raw: dict[str, Any]) -> dict[str, Any] | None:
         "activated": bool(raw.get("activated")),
         "repeat": bool(raw.get("repeat")),
         "weekdays": sorted(set(days)),
+        "sync_status": sync_status,
     }
 
 
 def timers(reply: dict[str, Any] | None) -> list[dict[str, Any]]:
-    """Timers with pending changes applied (pending replaces, pending delete removes), by index."""
+    """Timers with pending changes applied, by index.
+
+    A pending change replaces the timer and marks it ``pending`` until the car has it (the app shows a sync icon
+    then); a pending delete removes it at once, as the app does.
+    """
     reply = reply or {}
     deleted = {t["timer_id"] for t in map(parse_timer, reply.get("pendingDeleteParkingClimateTimers") or []) if t}
     merged: dict[str, dict[str, Any]] = {}
-    for key in ("parkingClimateTimers", "pendingParkingClimateTimers"):
-        for t in map(parse_timer, reply.get(key) or []):
+    for key, status in (("parkingClimateTimers", "synced"), ("pendingParkingClimateTimers", "pending")):
+        for t in (parse_timer(raw, status) for raw in reply.get(key) or []):
             if t and t["timer_id"] not in deleted:
                 merged[t["timer_id"]] = t
     return sorted(merged.values(), key=lambda t: (t["index"], t["timer_id"]))
@@ -102,6 +138,7 @@ def attributes(timer: dict[str, Any]) -> dict[str, Any]:
         "activated": timer["activated"],
         "repeat": timer["repeat"],
         "weekdays": [WEEKDAYS[d - 1].lower() for d in timer["weekdays"]],
+        "sync_status": timer.get("sync_status", "synced"),
     }
 
 
@@ -131,6 +168,16 @@ def occurrences(timer: dict[str, Any] | None, start: datetime, end: datetime, tz
                 break
         day += timedelta(days=1)
     return out
+
+
+def next_ready(reply: dict[str, Any] | None, now: datetime, tz: tzinfo) -> tuple[datetime, dict[str, Any]] | None:
+    """The switched-on timer that next has the car ready, and when (looks 8 days ahead, enough for a week)."""
+    best: tuple[datetime, dict[str, Any]] | None = None
+    for timer in timers(reply):
+        found = occurrences(timer, now, now + timedelta(days=8), tz)
+        if found and (best is None or found[0] < best[0]):
+            best = (found[0], timer)
+    return best
 
 
 def from_event(start: Any, rrule_text: str | None) -> tuple[int, int, bool, list[int]]:

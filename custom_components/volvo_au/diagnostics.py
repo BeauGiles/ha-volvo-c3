@@ -96,6 +96,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 "stream_pacing": coordinator.stream_pacing(),
                 "charging_error_listener": coordinator.charging_error_listener(),
                 "driving_journal": coordinator.driving_journal,
+                "climate_timers": coordinator.climate_timers,
                 "slow_readers_in_use_mode": coordinator.client._tiers.in_use,
                 "too_many_requests": {
                     "times": coordinator.client.rate_limit.hits,

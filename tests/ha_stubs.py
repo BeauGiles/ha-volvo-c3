@@ -90,6 +90,7 @@ def _install(monkeypatch: Any) -> None:
         "homeassistant.components",
         "homeassistant.components.binary_sensor",
         "homeassistant.components.button",
+        "homeassistant.components.calendar",
         "homeassistant.components.device_tracker",
         "homeassistant.components.lock",
         "homeassistant.components.number",
@@ -116,6 +117,9 @@ def _install(monkeypatch: Any) -> None:
     for name in names:
         monkeypatch.setitem(sys.modules, name, _AnyModule(name))
     sys.modules["homeassistant.core"].callback = lambda func: func
+    sys.modules["homeassistant.components.calendar"].CalendarEntityFeature = enum.IntFlag(
+        "CalendarEntityFeature", ["CREATE_EVENT", "DELETE_EVENT", "UPDATE_EVENT"]
+    )
     sys.modules["homeassistant.exceptions"].HomeAssistantError = type("HomeAssistantError", (Exception,), {})
     sys.modules["homeassistant.helpers.entity"].EntityCategory = EntityCategory
     sys.modules["homeassistant.helpers.entity_registry"].RegistryEntryDisabler = RegistryEntryDisabler
@@ -167,6 +171,6 @@ def load_volvo(monkeypatch: Any, registry: Any = None) -> types.SimpleNamespace:
         return module
 
     for name in ("const", "chronos", "climate_timers", "engine_start", "livestream", "polltiers", "powertrain", "climate", "journal", "schedule", "online",
-                 "coordinator", "entity", "button", "sensor", "binary_sensor", "switch", "number", "select", "time", "lock"):
+                 "coordinator", "entity", "button", "calendar", "sensor", "binary_sensor", "switch", "number", "select", "time", "lock"):
         load(name)
     return types.SimpleNamespace(**modules)

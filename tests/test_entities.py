@@ -795,11 +795,13 @@ def test_climate_timers_are_read_by_slot_with_pending_changes(volvo):
     assert [t["timer_id"] for t in ct.timers(XC40_TIMERS)] == ["4566", "c04b"]
     slot0 = ct.timer_in_slot(XC40_TIMERS, 0)
     assert ct.attributes(slot0) == {"timer_id": "4566", "index": 0, "ready_at": "08:40", "activated": False,
-                                    "repeat": False, "weekdays": ["saturday"]}
+                                    "repeat": False, "weekdays": ["saturday"], "sync_status": "synced"}
     changed = {**XC40_TIMERS, "pendingParkingClimateTimers": [{**XC40_TIMERS["parkingClimateTimers"][1],
                                                                 "readyAt": {"hour": 7, "minute": 5}}],
                "pendingDeleteParkingClimateTimers": [{"timerId": "c04b"}]}
-    assert [(t["timer_id"], t["hour"], t["minute"]) for t in ct.timers(changed)] == [("4566", 7, 5)]
+    assert [(t["timer_id"], t["hour"], t["minute"], t["sync_status"]) for t in ct.timers(changed)] == [
+        ("4566", 7, 5, "pending")
+    ]
     assert ct.timer_in_slot(changed, 1) is None
     assert ct.timers(None) == []
 
@@ -807,7 +809,8 @@ def test_climate_timers_are_read_by_slot_with_pending_changes(volvo):
 def test_climate_timer_slots_follow_the_car(volvo):
     ct = volvo.climate_timers
     assert ct.max_timers({"parkingClimatizationMaxNumberOfTimers": 8, "supportsParkingClimatizationWeekdayTimers": True}) == 8
-    assert ct.slot_count({"parkingClimatizationMaxNumberOfTimers": 8}) == 3
+    assert ct.slot_count({"parkingClimatizationMaxNumberOfTimers": 8}) == 8
+    assert ct.slot_count({"parkingClimatizationMaxNumberOfTimers": 12}) == 8
     assert ct.slot_count({"parkingClimatizationMaxNumberOfTimers": 1}) == 1
     assert ct.slot_count({"supportsParkingClimatizationWeekdayTimers": False, "parkingClimatizationMaxNumberOfTimers": 8}) == 0
     assert ct.slot_count(None) == 3
@@ -840,6 +843,82 @@ def test_climate_timer_events_and_recurrence(volvo):
         ct.from_event(event_start, "FREQ=WEEKLY;INTERVAL=2")
     with pytest.raises(ct.TimerError):
         ct.from_event(event_start.date(), None)
+
+
+def test_climate_timer_capabilities_and_days(volvo):
+    ct = volvo.climate_timers
+    xc40 = {"supportsParkingClimatizationRepeatedWeekdayTimers": True,
+            "supportsParkingClimatizationUnrepeatedWeekdayTimers": True}
+    ct.check_allowed(xc40, True, [4, 5])
+    ct.check_allowed(xc40, False, [4, 5])  # once, on the next Thursday or Friday, as the app allows
+    ct.check_allowed(None, False, [1])  # not stated: allowed
+    with pytest.raises(ct.TimerError):
+        ct.check_allowed({**xc40, "supportsParkingClimatizationRepeatedWeekdayTimers": False}, True, [1])
+    with pytest.raises(ct.TimerError):
+        ct.check_allowed({**xc40, "supportsParkingClimatizationUnrepeatedWeekdayTimers": False}, False, [1])
+    with pytest.raises(ct.TimerError):
+        ct.check_allowed(xc40, True, [])
+    assert ct.weekday_numbers(["friday", "Mon", "TH", "monday"]) == [1, 4, 5]
+    with pytest.raises(ct.TimerError):
+        ct.weekday_numbers(["funday"])
+
+
+def test_next_climate_timer_is_the_earliest_switched_on_one(volvo):
+    from datetime import datetime, timedelta, timezone
+
+    ct = volvo.climate_timers
+    tz = timezone(timedelta(hours=11))
+    reply = {"parkingClimateTimers": [
+        {"timerId": "a", "index": 0, "readyAt": {"hour": 22}, "activated": True, "repeat": True,
+         "weekdays": ["THURSDAY", "FRIDAY"]},
+        {"timerId": "b", "index": 1, "readyAt": {"hour": 5, "minute": 25}, "activated": False, "repeat": False,
+         "weekdays": ["THURSDAY"]},
+        {"timerId": "c", "index": 2, "readyAt": {"hour": 7}, "activated": True, "repeat": False,
+         "weekdays": ["FRIDAY"]},
+    ]}
+    thursday_noon = datetime(2026, 12, 3, 12, 0, tzinfo=tz)
+    when, timer = ct.next_ready(reply, thursday_noon, tz)
+    assert (when.strftime("%a %H:%M"), timer["timer_id"]) == ("Thu 22:00", "a")
+    when, timer = ct.next_ready(reply, thursday_noon.replace(hour=23), tz)
+    assert (when.strftime("%a %H:%M"), timer["timer_id"]) == ("Fri 07:00", "c")
+    assert ct.next_ready({"parkingClimateTimers": []}, thursday_noon, tz) is None
+
+
+def test_climate_timers_are_an_option_that_is_off_by_default():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "custom_components" / "volvo_au"
+    flow = (root / "config_flow.py").read_text()
+    assert "vol.Optional(CONF_CLIMATE_TIMERS, default=opts.get(CONF_CLIMATE_TIMERS, False)): bool" in flow
+    assert "entry.options.get(CONF_CLIMATE_TIMERS, False)" in (root / "__init__.py").read_text()
+    # Every timer entity and action needs the option.
+    for platform in ("calendar", "switch", "sensor"):
+        assert "coordinator.climate_timers" in (root / f"{platform}.py").read_text(), platform
+    assert "client.supports_climate_timers = self.climate_timers" in (root / "coordinator.py").read_text()
+
+
+def test_climate_timer_switch_flips_only_activated(volvo, monkeypatch):
+    import asyncio
+
+    sent = []
+
+    async def write(coordinator, slot, **kwargs):
+        sent.append((slot, kwargs))
+
+    monkeypatch.setattr(volvo.switch, "async_write_timer", write)
+    coordinator = SimpleNamespace(data={"climate_timers": XC40_TIMERS}, client=SimpleNamespace(vin="VIN"),
+                                  car_info=None)
+    switch = volvo.switch.VolvoClimateTimerSwitch.__new__(volvo.switch.VolvoClimateTimerSwitch)
+    switch.coordinator, switch._slot = coordinator, 0
+    assert switch.is_on is False
+    asyncio.run(switch.async_turn_on())
+    assert sent == [(0, {"timer_id": "4566", "hour": 8, "minute": 40, "activated": True, "repeat": False,
+                         "weekdays": [6]})]
+    empty = volvo.switch.VolvoClimateTimerSwitch.__new__(volvo.switch.VolvoClimateTimerSwitch)
+    empty.coordinator, empty._slot = coordinator, 5
+    assert empty.is_on is None and empty.extra_state_attributes == {"slot": 6, "empty": True}
+    with pytest.raises(Exception, match="empty"):
+        asyncio.run(empty.async_turn_on())
 
 
 def _commands():
@@ -1232,6 +1311,7 @@ def test_refresh_button_reads_everything_and_the_car_record(volvo):
     coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
     seen = []
     coordinator._journal_wanted = False
+    coordinator._climate_timers_wanted = False
     coordinator._car_info_read_at = 0.0
 
     async def list_cars():

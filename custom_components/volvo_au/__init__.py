@@ -7,6 +7,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
@@ -17,6 +18,7 @@ from .const import (
     CONF_REFRESH_TOKEN,
     CONF_ACTIVE_INTERVAL,
     CONF_IDLE_INTERVAL,
+    CONF_CLIMATE_TIMERS,
     CONF_DRIVING_JOURNAL,
     CONF_LIVE_UPDATES,
     CONF_SETTINGS_INTERVAL,
@@ -60,6 +62,20 @@ def _migrate_old_default_intervals(hass: HomeAssistant, entry: ConfigEntry) -> N
     hass.config_entries.async_update_entry(entry, options=options)
 
 
+def _migrate_climate_timers_option(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Climate timers became an option (off by default) in 0.5.16b6. Keep them on for anyone using a timer calendar."""
+    if CONF_CLIMATE_TIMERS in entry.options:
+        return
+    prefix = f"{DOMAIN}_{entry.data.get(CONF_VIN)}_parking_climate_timer_"
+    in_use = any(
+        e.unique_id.startswith(prefix) and e.disabled_by is None
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    )
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_CLIMATE_TIMERS: in_use})
+    if in_use:
+        _LOGGER.info("Climate timers are now an option; left on because a timer calendar is in use")
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a config entry."""
     data = entry.data
@@ -93,6 +109,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data = await _migrate_model_info(hass, entry, client, data)
 
     _migrate_old_default_intervals(hass, entry)
+    _migrate_climate_timers_option(hass, entry)
 
     car_info = await _fetch_car_info(client, data[CONF_VIN])
 
@@ -108,6 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         active_interval=entry.options.get(CONF_ACTIVE_INTERVAL, POLL_ACTIVE),
         live_updates=entry.options.get(CONF_LIVE_UPDATES, True),
         driving_journal=entry.options.get(CONF_DRIVING_JOURNAL, False),
+        climate_timers=entry.options.get(CONF_CLIMATE_TIMERS, False),
         settings_minutes=entry.options.get(CONF_SETTINGS_INTERVAL, DEFAULT_SETTINGS_MINUTES),
     )
     await coordinator.async_config_entry_first_refresh()
