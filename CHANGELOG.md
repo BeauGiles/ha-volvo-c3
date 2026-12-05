@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- Turning a climate timer off from Home Assistant now switches it off. The timer was sent without its on/off field when off (and without any other field that was 0), and Volvo keeps the old value of a field that is missing, so the timer stayed on although Volvo answered "sent". Every field is now sent, as Polestar C3 already did.
+
 ## 0.5.16b7 (5 December)
 
 ### Changed

@@ -1077,11 +1077,18 @@ def test_set_climate_timer_sends_the_timer_message():
                                          weekdays=[1, 3]))
     path, body = sent[-1]
     assert path == "/chronos.services.v1.ParkingClimateTimerService/SetTimers"
-    timer = b"\x0a\x044566" + b"\x1a\x04\x08\x06\x10\x1e" + b"\x20\x01" + b"\x28\x01" + b"\x32\x02\x01\x03"
+    timer = (b"\x0a\x044566" + b"\x10\x00" + b"\x1a\x04\x08\x06\x10\x1e" + b"\x20\x01" + b"\x28\x01"
+             + b"\x32\x02\x01\x03")
     assert body.endswith(b"\x12" + bytes([len(timer)]) + timer)
+    # Switching off sends activated = 0 (and repeat = 0, midnight) rather than leaving them out: the server keeps
+    # the old value of a missing field, so the timer stayed on.
+    asyncio.run(client.set_climate_timer(timer_id="4566", index=0, hour=0, minute=0, activated=False, repeat=False,
+                                         weekdays=[7]))
+    off = b"\x0a\x044566" + b"\x10\x00" + b"\x1a\x04\x08\x00\x10\x00" + b"\x20\x00" + b"\x28\x00" + b"\x32\x01\x07"
+    assert sent[-1][1].endswith(b"\x12" + bytes([len(off)]) + off)
     asyncio.run(client.set_climate_timer(timer_id="", index=2, hour=0, minute=0, activated=True, repeat=False,
                                          weekdays=[6]))
-    new = b"\x10\x02" + b"\x1a\x00" + b"\x20\x01" + b"\x32\x01\x06"  # no id: a new timer; midnight is empty
+    new = b"\x10\x02" + b"\x1a\x04\x08\x00\x10\x00" + b"\x20\x01" + b"\x28\x00" + b"\x32\x01\x06"  # no id: new
     assert sent[-1][1].endswith(b"\x12" + bytes([len(new)]) + new)
     asyncio.run(client.delete_climate_timer("c04b"))
     assert sent[-1][0].endswith("/DeleteTimer") and sent[-1][1].endswith(b"\x12\x04c04b")

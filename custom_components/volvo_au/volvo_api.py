@@ -1589,17 +1589,17 @@ class VolvoClient:
 
         ParkingClimateTimer: 1 timer_id, 2 index, 3 ready_at {1 hour, 2 minute}, 4 activated, 5 repeat,
         6 weekdays (packed, MONDAY 1 .. SUNDAY 7).
-        """
-        def _v(field: int, value: int) -> bytes:
-            return self._pb_varint(field, value) if value else b""
 
-        ready_at = _v(1, hour) + _v(2, minute)
+        Every field is sent, false and 0 included. The server treats a missing field as "keep the old value", so a
+        timer sent without ``activated`` stayed switched on (XC40, 5 Dec 2026). Polestar C3 always sent them.
+        """
+        ready_at = self._pb_varint(1, hour) + self._pb_varint(2, minute)
         timer = (
             (self._pb_len_delim(1, timer_id.encode("ascii")) if timer_id else b"")
-            + _v(2, index)
+            + self._pb_varint(2, index)
             + self._pb_len_delim(3, ready_at)
-            + _v(4, 1 if activated else 0)
-            + _v(5, 1 if repeat else 0)
+            + self._pb_varint(4, 1 if activated else 0)
+            + self._pb_varint(5, 1 if repeat else 0)
         )
         if weekdays:
             timer += self._pb_len_delim(6, bytes(weekdays))  # packed varints; 1..7 are one byte each
