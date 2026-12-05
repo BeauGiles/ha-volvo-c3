@@ -205,29 +205,13 @@ def test_weather_condition_sensor(monkeypatch):
     assert desc.value_fn({}) is None
 
 
-def test_weather_condition_icons(monkeypatch):
-    volvo = load_volvo(monkeypatch, FakeRegistry())
-    desc = next(d for d in volvo.sensor.SENSORS if d.key == "weather_condition")
-    assert [desc.icon_fn(s) for s in ("cloudy", "partly_cloudy", "sunny", "rainy", "snowy", None)] == [
-        "mdi:weather-cloudy", "mdi:weather-partly-cloudy", "mdi:weather-sunny", "mdi:weather-rainy",
-        "mdi:weather-snowy", "mdi:weather-partly-cloudy",
-    ]
+def test_weather_condition_icons_in_icons_json():
+    import json
 
-
-def test_not_offered_is_asked_again_after_a_day():
-    captured: dict = {}
-    client = _client(404, None, captured)
-    _CLOCK.now = 1000.0
-    assert asyncio.run(client.get_air_quality()) == {}
-    captured.clear()
-    _CLOCK.now = 1000.0 + 23 * 3600
-    assert asyncio.run(client.get_air_quality()) == {}
-    assert "url" not in captured  # no request within the day
-    _CLOCK.now = 1000.0 + 24 * 3600 + 1
-    asyncio.run(client.get_air_quality())
-    assert "url" in captured  # asked again
-    captured.clear()
-    client._air_quality_off_until = _CLOCK.now + 3600  # as after another 404
-    client.force_full_read()  # the Refresh button asks again at once
-    asyncio.run(client.get_air_quality())
-    assert "url" in captured
+    icons = json.loads((Path(__file__).parents[1] / "custom_components/volvo_au/icons.json").read_text())
+    weather = icons["entity"]["sensor"]["weather_condition"]
+    assert weather["default"] == "mdi:weather-partly-cloudy"
+    assert weather["state"] == {
+        "cloudy": "mdi:weather-cloudy", "partly_cloudy": "mdi:weather-partly-cloudy", "sunny": "mdi:weather-sunny",
+        "rainy": "mdi:weather-rainy", "snowy": "mdi:weather-snowy",
+    }

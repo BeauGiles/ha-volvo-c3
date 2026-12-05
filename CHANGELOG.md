@@ -14,7 +14,7 @@ Dates are 2026.
   - One sensor per pollutant (PM2.5, PM10, nitrogen dioxide, ozone, carbon monoxide, sulphur dioxide) with its concentration in µg/m³ and its level as an attribute.
   - One sensor per pollen type (grass, birch, ragweed, alder, ash, oak, olive, pine, mugwort, cottonwood, hazel), from none to very high, with the plants' levels as an attribute.
   - Where it isn't offered (403 or 404), nothing is added and it is asked again once a day or with the Refresh button, as on Polestar C3.
-- **Weather condition** sensor: cloudy, partly cloudy, sunny, rainy or snowy, from the weather report the outside temperature already comes from (it was an attribute of Outside temperature). The icon follows the state (mdi:weather-cloudy, -partly-cloudy, -sunny, -rainy, -snowy); entity ID `sensor.<car>_weather_condition` in both integrations. Unknown when the car doesn't send one. Matches Polestar C3.
+- **Weather condition** sensor: cloudy, partly cloudy, sunny, rainy or snowy, from the weather report the outside temperature already comes from (it was an attribute of Outside temperature). The icon follows the state (mdi:weather-cloudy, -partly-cloudy, -sunny, -rainy, -snowy, from `icons.json`); entity ID `sensor.<car>_weather_condition` in both integrations. Unknown when the car doesn't send one. Matches Polestar C3.
 
 ## 0.5.16b8 (5 December)
 

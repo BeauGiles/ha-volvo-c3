@@ -1,0 +1,16 @@
+{
+  "entity": {
+    "sensor": {
+      "weather_condition": {
+        "default": "mdi:weather-partly-cloudy",
+        "state": {
+          "cloudy": "mdi:weather-cloudy",
+          "partly_cloudy": "mdi:weather-partly-cloudy",
+          "sunny": "mdi:weather-sunny",
+          "rainy": "mdi:weather-rainy",
+          "snowy": "mdi:weather-snowy"
+        }
+      }
+    }
+  }
+}
