@@ -580,6 +580,409 @@
       },
       "next_climate_timer": {
         "name": "Next climate timer"
+      },
+      "weather_condition": {
+        "name": "Weather condition",
+        "state": {
+          "cloudy": "Cloudy",
+          "partly_cloudy": "Partly cloudy",
+          "sunny": "Sunny",
+          "rainy": "Rainy",
+          "snowy": "Snowy"
+        }
+      },
+      "outside_air_quality_index": {
+        "name": "Outside air quality index"
+      },
+      "outside_air_quality": {
+        "name": "Outside air quality",
+        "state": {
+          "good": "Good",
+          "moderate": "Moderate",
+          "bad": "Poor"
+        }
+      },
+      "outside_pm25": {
+        "name": "Outside PM2.5",
+        "state_attributes": {
+          "level": {
+            "name": "Level",
+            "state": {
+              "good": "Good",
+              "moderate": "Moderate",
+              "bad": "Poor"
+            }
+          },
+          "full_name": {
+            "name": "Full name"
+          },
+          "aqi": {
+            "name": "Air quality index"
+          },
+          "report_time": {
+            "name": "Report time"
+          }
+        }
+      },
+      "outside_pm10": {
+        "name": "Outside PM10",
+        "state_attributes": {
+          "level": {
+            "name": "Level",
+            "state": {
+              "good": "Good",
+              "moderate": "Moderate",
+              "bad": "Poor"
+            }
+          },
+          "full_name": {
+            "name": "Full name"
+          },
+          "aqi": {
+            "name": "Air quality index"
+          },
+          "report_time": {
+            "name": "Report time"
+          }
+        }
+      },
+      "outside_no2": {
+        "name": "Outside nitrogen dioxide",
+        "state_attributes": {
+          "level": {
+            "name": "Level",
+            "state": {
+              "good": "Good",
+              "moderate": "Moderate",
+              "bad": "Poor"
+            }
+          },
+          "full_name": {
+            "name": "Full name"
+          },
+          "aqi": {
+            "name": "Air quality index"
+          },
+          "report_time": {
+            "name": "Report time"
+          }
+        }
+      },
+      "outside_o3": {
+        "name": "Outside ozone",
+        "state_attributes": {
+          "level": {
+            "name": "Level",
+            "state": {
+              "good": "Good",
+              "moderate": "Moderate",
+              "bad": "Poor"
+            }
+          },
+          "full_name": {
+            "name": "Full name"
+          },
+          "aqi": {
+            "name": "Air quality index"
+          },
+          "report_time": {
+            "name": "Report time"
+          }
+        }
+      },
+      "outside_so2": {
+        "name": "Outside sulphur dioxide",
+        "state_attributes": {
+          "level": {
+            "name": "Level",
+            "state": {
+              "good": "Good",
+              "moderate": "Moderate",
+              "bad": "Poor"
+            }
+          },
+          "full_name": {
+            "name": "Full name"
+          },
+          "aqi": {
+            "name": "Air quality index"
+          },
+          "report_time": {
+            "name": "Report time"
+          }
+        }
+      },
+      "outside_co": {
+        "name": "Outside carbon monoxide",
+        "state_attributes": {
+          "level": {
+            "name": "Level",
+            "state": {
+              "good": "Good",
+              "moderate": "Moderate",
+              "bad": "Poor"
+            }
+          },
+          "full_name": {
+            "name": "Full name"
+          },
+          "aqi": {
+            "name": "Air quality index"
+          },
+          "report_time": {
+            "name": "Report time"
+          }
+        }
+      },
+      "outside_pollutant": {
+        "name": "Outside {pollutant}",
+        "state_attributes": {
+          "level": {
+            "name": "Level",
+            "state": {
+              "good": "Good",
+              "moderate": "Moderate",
+              "bad": "Poor"
+            }
+          },
+          "full_name": {
+            "name": "Full name"
+          },
+          "aqi": {
+            "name": "Air quality index"
+          },
+          "report_time": {
+            "name": "Report time"
+          }
+        }
+      },
+      "pollen_alder": {
+        "name": "Alder pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_ash": {
+        "name": "Ash pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_birch": {
+        "name": "Birch pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_cottonwood": {
+        "name": "Cottonwood pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_grass": {
+        "name": "Grass pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_hazel": {
+        "name": "Hazel pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_mugwort": {
+        "name": "Mugwort pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_oak": {
+        "name": "Oak pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_olive": {
+        "name": "Olive pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_pine": {
+        "name": "Pine pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen_ragweed": {
+        "name": "Ragweed pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
+      },
+      "pollen": {
+        "name": "{pollen} pollen",
+        "state": {
+          "none": "None",
+          "very_low": "Very low",
+          "low": "Low",
+          "moderate": "Moderate",
+          "high": "High",
+          "very_high": "Very high"
+        },
+        "state_attributes": {
+          "level_value": {
+            "name": "Level value"
+          },
+          "plants": {
+            "name": "Plants"
+          }
+        }
       }
     },
     "switch": {

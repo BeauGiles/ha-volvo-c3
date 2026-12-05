@@ -16,6 +16,8 @@ SLOW_TTLS: dict[str, float] = {
     "software_info": 3600.0,
     "ota_schedule": 3600.0,
     "weather": 900.0,
+    # Outside air quality and pollen: the provider updates about hourly.
+    "air_quality": 3600.0,
     # Slow-changing car state: every 15 minutes while parked, every poll while the car is awake (IN_USE_TTLS).
     "health": 900.0,
     "fuel": 900.0,
