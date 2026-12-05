@@ -607,7 +607,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Wait before reconnecting a stream Volvo closed.
 
         While something is happening: at once after a normal close (``healthy``), else ``delay`` (backoff).
-        While parked: lookout streams (doors and locks, usage mode) after LOOKOUT_RECONNECT_SECONDS, the rest up to
+        While parked: lookout streams (doors and locks only) after LOOKOUT_RECONNECT_SECONDS, the rest up to
         PARKED_RECONNECT_SECONDS, cut short as soon as something happens.
         """
         wake = self._stream_wake
@@ -778,7 +778,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         previous = self.data.get(name)
         if name in LOOKOUT_STREAMS and previous and _lookout_view(previous) != _lookout_view(frame):
-            # A door, lock, the alarm or usage mode changed (not just INACTIVE <-> ABANDONED): someone is at the car. Keep every stream live for a
+            # A door, lock or the alarm changed: someone is at the car. Keep every stream live for a
             # while and reconnect the waiting ones now.
             self._activity_until = time.time() + PARKED_RECONNECT_SECONDS
             self._activity_cause = _lookout_change(previous, frame)
