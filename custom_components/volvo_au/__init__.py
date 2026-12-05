@@ -63,7 +63,7 @@ def _migrate_old_default_intervals(hass: HomeAssistant, entry: ConfigEntry) -> N
 
 
 def _migrate_climate_timers_option(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Climate timers became an option (off by default) in 0.5.17. Keep them on for anyone using a timer calendar."""
+    """Climate timers became an option (off by default) in 0.5.16b6. Keep them on for anyone using a timer calendar."""
     if CONF_CLIMATE_TIMERS in entry.options:
         return
     prefix = f"{DOMAIN}_{entry.data.get(CONF_VIN)}_parking_climate_timer_"
