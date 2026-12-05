@@ -274,6 +274,8 @@ class VolvoClimateTimerSwitch(ClimateTimerSlotEntity, VolvoEntity, SwitchEntity)
     """
 
     _attr_icon = "mdi:timer-cog-outline"
+    # Under Configuration on the device page, not Controls: up to eight of them crowded the controls.
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator: VolvoCoordinator, slot: int, maximum: int) -> None:
         super().__init__(coordinator)
