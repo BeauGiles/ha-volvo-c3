@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-from . import chronos, climate, images, journal, ota
+from . import air_quality, chronos, climate, images, journal, ota
 from .commands import LAST_COMMAND_RESULTS, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
 from .polltiers import RateLimit, SlowTiers
 from .powertrain import CHARGING_SECTIONS
@@ -44,6 +44,8 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+# Air quality not offered for this car or market (403/404): ask again after this long.
+_AIR_QUALITY_RETRY_SECONDS = 86400.0
 
 # Seconds of silence on an open update stream before we give up on that connection and reconnect.
 STREAM_IDLE_TIMEOUT = 900.0
@@ -545,6 +547,8 @@ class VolvoClient:
         self._month: dict[str, Any] | None = None
         self._month_key: tuple[Any, ...] | None = None
         self._month_at = 0.0
+        # Air quality answered 403/404 (not offered here): not asked again until this time.monotonic() (a day).
+        self._air_quality_off_until = 0.0
         self._session = session
         self.vin = vin
         self._dpop_key = load_dpop_key(dpop_key_pem)
@@ -580,6 +584,7 @@ class VolvoClient:
         self._tiers.expire_all()
         self._last_trip_at = 0.0
         self._month_at = 0.0
+        self._air_quality_off_until = 0.0
 
     # -------- access token lifecycle --------
 
@@ -1233,6 +1238,27 @@ class VolvoClient:
             return None
         return _parse_weather_report_frame(frame)
 
+    async def get_air_quality(self) -> dict[str, Any]:
+        """Outside air quality and pollen at the car's location (see air_quality.py); ``{}`` when there is none.
+
+        A 403 or 404 (not offered for this car or market) is also ``{}``, and it isn't asked again for a day (or
+        until the Refresh button), like Polestar C3's unsupported re-probe.
+        """
+        if time.monotonic() < getattr(self, "_air_quality_off_until", 0.0):
+            return {}
+        headers = await self._auth_headers()
+        headers.update({"Accept": "application/json", "Accept-Language": "en", "vin": self.vin})
+        self._count(air_quality.PATH)
+        async with self._session.get(API_BASE + air_quality.PATH.format(vin=self.vin), headers=headers) as r:
+            if r.status in (403, 404):
+                _LOGGER.debug("air quality not offered for this car (%s); asking again in a day", r.status)
+                self._air_quality_off_until = time.monotonic() + _AIR_QUALITY_RETRY_SECONDS
+                return {}
+            if r.status != 200:
+                self._check_limited(air_quality.PATH, r.status, headers=r.headers)
+                raise VolvoApiError(f"GET {air_quality.PATH}: {r.status}")
+            return air_quality.parse(await r.json(content_type=None))
+
     async def get_target_soc(self) -> dict[str, Any]:
         return await self._ndjson_first_frame(
             "/chronos.services.v1.TargetSocService/GetTargetSoc",
@@ -1715,6 +1741,7 @@ class VolvoClient:
             "software_info": self.get_software_info,
             "ota_schedule": self.get_ota_schedule,
             "weather": self.get_weather_report,
+            "air_quality": self.get_air_quality,
             "last_trip": self.get_last_trip,
             "trips_month": self.get_trips_month,
             "car_images": self.get_car_images,

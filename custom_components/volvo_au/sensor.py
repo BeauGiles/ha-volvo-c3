@@ -38,6 +38,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
+from . import air_quality as aq
 from . import chronos, engine_start, images, ota
 from . import climate_timers as ct
 from .const import DOMAIN
@@ -156,6 +157,17 @@ def _climate(snap: dict[str, Any]) -> dict[str, Any] | None:
 
 # WeatherProtos.WeatherCondition in the Volvo app (the app's names).
 WEATHER_CONDITIONS = {1: "Cloudy", 2: "Partly cloudy", 3: "Sunny", 4: "Rainy", 5: "Snowy"}
+
+
+# The same codes as enum sensor states (0 not sent, 6 unknown: no state).
+WEATHER_CONDITION_OPTIONS = {1: "cloudy", 2: "partly_cloudy", 3: "sunny", 4: "rainy", 5: "snowy"}
+
+
+def weather_condition(code: Any) -> str | None:
+    """The weather service's condition at the car (cloudy, partly cloudy, sunny, rainy, snowy), or None."""
+    if isinstance(code, bool) or not isinstance(code, int):
+        return None
+    return WEATHER_CONDITION_OPTIONS.get(code)
 
 
 def weather_condition_attributes(code: Any) -> dict[str, Any]:
@@ -542,6 +554,13 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         value_fn=lambda s: _round1(_path(s, "weather", "temperature_c")),
         attrs_fn=lambda s, car: weather_condition_attributes(_path(s, "weather", "condition_code")),
     ),
+    VolvoSensorDescription(
+        key="weather_condition",
+        translation_key="weather_condition",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(WEATHER_CONDITION_OPTIONS.values()),
+        value_fn=lambda s: weather_condition(_path(s, "weather", "condition_code")),
+    ),
     # Service / health
     VolvoSensorDescription(
         key="distance_to_service",
@@ -678,6 +697,23 @@ async def async_setup_entry(
             supports_response=SupportsResponse.ONLY,
         )
     async_add_entities([VolvoLocationAddress(coordinator), VolvoSoftwareVersion(coordinator), VolvoVin(coordinator), VolvoVehicleInfo(coordinator), VolvoConnection(coordinator), VolvoChargingError(coordinator), VolvoLastCommand(coordinator), VolvoCarImages(coordinator)])
+    _setup_air_quality(entry, coordinator, async_add_entities)
+
+
+def _setup_air_quality(entry: ConfigEntry, coordinator: VolvoCoordinator, async_add_entities: AddEntitiesCallback) -> None:
+    """Add an air quality or pollen sensor the first time a reply holds it (the reply varies by place and season)."""
+    added: set[tuple[str, str]] = set()
+
+    def _add_new() -> None:
+        section = (coordinator.data or {}).get("air_quality")
+        new = [k for k in aq.entity_keys(section) if k not in added]
+        if not new:
+            return
+        added.update(new)
+        async_add_entities([_air_quality_entity(coordinator, kind, key) for kind, key in new])
+
+    _add_new()
+    entry.async_on_unload(coordinator.async_add_listener(_add_new))
 
 
 class VolvoSensor(VolvoEntity, SensorEntity):
@@ -1345,3 +1381,146 @@ class VolvoDistanceThisMonth(_VolvoMonthTotal):
     _attr_suggested_display_precision = 0
     _field = "distance_km"
     _key = "distance_this_month"
+
+
+# Translation keys for the pollutants and pollen types the app knows; others use "outside_pollutant" and
+# "pollen" with the reply's name filled in.
+_POLLUTANT_TRANSLATION_KEYS = {
+    "pm25": "outside_pm25",
+    "pm10": "outside_pm10",
+    "no2": "outside_no2",
+    "o3": "outside_o3",
+    "so2": "outside_so2",
+    "co": "outside_co",
+}
+_POLLEN_TRANSLATION_KEYS = {
+    "alder": "pollen_alder",
+    "ash": "pollen_ash",
+    "birch": "pollen_birch",
+    "cottonwood": "pollen_cottonwood",
+    "grass": "pollen_grass",
+    "hazel": "pollen_hazel",
+    "mugwort": "pollen_mugwort",
+    "oak": "pollen_oak",
+    "olive": "pollen_olive",
+    "pine": "pollen_pine",
+    "ragweed": "pollen_ragweed",
+}
+
+
+def _air_quality_entity(coordinator: VolvoCoordinator, kind: str, key: str) -> SensorEntity:
+    if kind == "aqi":
+        return VolvoAirQualityIndex(coordinator)
+    if kind == "level":
+        return VolvoAirQualityLevel(coordinator)
+    if kind == "pollutant":
+        return VolvoPollutant(coordinator, key)
+    return VolvoPollen(coordinator, key)
+
+
+class _VolvoAirQualityBase(VolvoEntity, SensorEntity):
+    """Outside air quality and pollen at the car's location, read about hourly."""
+
+    def __init__(self, coordinator: VolvoCoordinator, unique_key: str) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_{unique_key}"
+
+    @property
+    def _section(self) -> dict[str, Any]:
+        section = (self.coordinator.data or {}).get("air_quality")
+        return section if isinstance(section, dict) and "_error" not in section else {}
+
+
+class VolvoAirQualityIndex(_VolvoAirQualityBase):
+    """The overall air quality index, only where the provider gives one (it sends -1 elsewhere)."""
+
+    _attr_translation_key = "outside_air_quality_index"
+    _attr_device_class = SensorDeviceClass.AQI
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator, "outside_air_quality_index")
+
+    @property
+    def native_value(self) -> int | None:
+        return self._section.get("aqi")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return aq.level_attributes(self._section)
+
+
+class VolvoAirQualityLevel(_VolvoAirQualityBase):
+    """Good, moderate or bad: the worst pollutant's level, as the app colours its air quality card."""
+
+    _attr_translation_key = "outside_air_quality"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = aq.POLLUTANT_LEVEL_OPTIONS
+    _attr_icon = "mdi:air-filter"
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator, "outside_air_quality")
+
+    @property
+    def native_value(self) -> str | None:
+        return self._section.get("level")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return aq.level_attributes(self._section)
+
+
+class VolvoPollutant(_VolvoAirQualityBase):
+    """One pollutant's concentration; its level (good, moderate, bad) is an attribute."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(self, coordinator: VolvoCoordinator, key: str) -> None:
+        super().__init__(coordinator, f"outside_{key}")
+        self._key = key
+        pollutant = (self._section.get("pollutants") or {}).get(key) or {}
+        unit = pollutant.get("unit")
+        self._attr_native_unit_of_measurement = unit
+        device_class = aq.pollutant_device_class(key, unit)
+        if device_class is not None:
+            self._attr_device_class = SensorDeviceClass(device_class)
+        if key in _POLLUTANT_TRANSLATION_KEYS:
+            self._attr_translation_key = _POLLUTANT_TRANSLATION_KEYS[key]
+        else:
+            self._attr_translation_key = "outside_pollutant"
+            self._attr_translation_placeholders = {"pollutant": pollutant.get("name") or key}
+            self._attr_icon = "mdi:molecule"
+
+    @property
+    def native_value(self) -> float | None:
+        return ((self._section.get("pollutants") or {}).get(self._key) or {}).get("value")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return aq.pollutant_attributes(self._section, self._key)
+
+
+class VolvoPollen(_VolvoAirQualityBase):
+    """One pollen type's level, none to very high."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = aq.POLLEN_LEVEL_OPTIONS
+    _attr_icon = "mdi:flower-pollen"
+
+    def __init__(self, coordinator: VolvoCoordinator, key: str) -> None:
+        super().__init__(coordinator, f"pollen_{key}")
+        self._key = key
+        if key in _POLLEN_TRANSLATION_KEYS:
+            self._attr_translation_key = _POLLEN_TRANSLATION_KEYS[key]
+        else:
+            pollen = (self._section.get("pollen") or {}).get(key) or {}
+            self._attr_translation_key = "pollen"
+            self._attr_translation_placeholders = {"pollen": pollen.get("name") or key.title()}
+
+    @property
+    def native_value(self) -> str | None:
+        return ((self._section.get("pollen") or {}).get(self._key) or {}).get("level")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return aq.pollen_attributes(self._section, self._key)
