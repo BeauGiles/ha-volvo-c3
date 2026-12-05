@@ -3,8 +3,8 @@
 Only with the Climate timers option on. Each calendar shows when its timer next has the car ready. Creating, moving
 or deleting the event creates, changes or deletes the timer in the car. A timer switched off has no event; its
 details are on the calendar's attributes, its switch turns it back on, and creating an event in its slot replaces it
-(chronos ParkingClimateTimerService). The calendars live under Configuration; a slot that held a timer when the
-integration started is on by default, the others are off until enabled.
+(chronos ParkingClimateTimerService). The calendars live under Configuration, are named after their timer and are
+hidden while their slot is empty.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from . import climate_timers as ct
 from .button import raise_if_command_failed
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
-from .entity import VolvoEntity
+from .entity import ClimateTimerSlotEntity, VolvoEntity
 from .online import ensure_car_online
 
 PARALLEL_UPDATES = 1
@@ -46,9 +46,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     )
 
 
-def slot_in_use(coordinator: VolvoCoordinator, slot: int) -> bool:
-    """Whether the slot held a timer when the entities were made (those are on by default)."""
-    return ct.timer_in_slot((coordinator.data or {}).get("climate_timers"), slot) is not None
+def slot_empty(coordinator: VolvoCoordinator, slot: int) -> bool | None:
+    """Whether a slot is empty; None while the timers haven't been read."""
+    reply = (coordinator.data or {}).get("climate_timers")
+    if reply is None:
+        return None
+    return ct.timer_in_slot(reply, slot) is None
 
 
 async def async_write_timer(
@@ -81,8 +84,8 @@ async def _async_done(coordinator: VolvoCoordinator, res: Any, what: str) -> Non
     await coordinator.async_request_refresh()
 
 
-class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
-    """One parking climate timer slot (slot n holds the car's timer with index n)."""
+class VolvoParkingClimateTimerCalendar(ClimateTimerSlotEntity, VolvoEntity, CalendarEntity):
+    """One parking climate timer slot (slot n holds the car's timer with index n), named after its timer."""
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:calendar-clock"
@@ -94,17 +97,19 @@ class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
         super().__init__(coordinator)
         self._slot = slot
         self._maximum = maximum
-        self._attr_entity_registry_enabled_default = slot_in_use(coordinator, slot)
-        if maximum == 1:
-            self._attr_translation_key = "parking_climate_timer_single"
-        else:
-            self._attr_translation_key = "parking_climate_timer"
-            self._attr_translation_placeholders = {"number": str(slot + 1)}
+        self._slot_object_id = ct.slot_label(slot, maximum, "Parking climate timer")
+        self._attr_translation_key = "parking_climate_timer_single" if maximum == 1 else "parking_climate_timer"
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_parking_climate_timer_{slot + 1}"
 
     @property
     def timer(self) -> dict[str, Any] | None:
         return ct.timer_in_slot((self.coordinator.data or {}).get("climate_timers"), self._slot)
+
+    def _slot_name(self) -> str:
+        return ct.timer_name(self.timer, self._slot, self._maximum, "Climate calendar", "Climate calendar")
+
+    def _slot_empty(self) -> bool | None:
+        return slot_empty(self.coordinator, self._slot)
 
     @property
     def event(self) -> CalendarEvent | None:
@@ -122,7 +127,7 @@ class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
 
     def _events(self, start: datetime, end: datetime) -> list[CalendarEvent]:
         timer = self.timer
-        summary = ct.slot_label(self._slot, self._maximum, "Climate timer")
+        summary = ct.timer_name(timer, self._slot, self._maximum)
         return [
             CalendarEvent(
                 summary=summary, start=when, end=when + timedelta(minutes=1), uid=timer["timer_id"], rrule=ct.rrule(timer)

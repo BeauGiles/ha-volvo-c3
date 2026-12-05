@@ -18,10 +18,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import chronos
 from . import climate_timers as ct
-from .calendar import async_delete_timer, async_write_timer, slot_in_use
+from .calendar import async_delete_timer, async_write_timer, slot_empty
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
-from .entity import VolvoEntity, async_gate_unsupported
+from .entity import ClimateTimerSlotEntity, VolvoEntity, async_gate_unsupported
 from .binary_sensor import _connected
 from .button import raise_if_command_failed
 from .online import ensure_car_online
@@ -265,12 +265,12 @@ class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
         raise_if_command_failed(res, "Stop air purification")
 
 
-class VolvoClimateTimerSwitch(VolvoEntity, SwitchEntity):
+class VolvoClimateTimerSwitch(ClimateTimerSlotEntity, VolvoEntity, SwitchEntity):
     """One climate timer slot: on while its timer is switched on, as in the app's timer list.
 
-    Unknown while the slot is empty (not unavailable: Home Assistant skips unavailable entities in actions, and
-    set_climate_timer must reach an empty slot to fill it; the slot's calendar can too). Only with
-    the Climate timers option on. A slot that held a timer when the integration started is on by default.
+    Named after its timer ("Climate 07:00 Mon–Fri"), and hidden while the slot is empty. Unknown while empty (not
+    unavailable: Home Assistant skips unavailable entities in actions, and set_climate_timer must reach an empty slot
+    to fill it; the slot's calendar can too). Only with the Climate timers option on.
     """
 
     _attr_icon = "mdi:timer-cog-outline"
@@ -278,17 +278,20 @@ class VolvoClimateTimerSwitch(VolvoEntity, SwitchEntity):
     def __init__(self, coordinator: VolvoCoordinator, slot: int, maximum: int) -> None:
         super().__init__(coordinator)
         self._slot = slot
-        if maximum == 1:
-            self._attr_translation_key = "climate_timer_single"
-        else:
-            self._attr_translation_key = "climate_timer"
-            self._attr_translation_placeholders = {"number": str(slot + 1)}
+        self._maximum = maximum
+        self._slot_object_id = ct.slot_label(slot, maximum, "Climate timer")
+        self._attr_translation_key = "climate_timer_single" if maximum == 1 else "climate_timer"
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_climate_timer_{slot + 1}"
-        self._attr_entity_registry_enabled_default = slot_in_use(coordinator, slot)
 
     @property
     def timer(self) -> dict[str, Any] | None:
         return ct.timer_in_slot((self.coordinator.data or {}).get("climate_timers"), self._slot)
+
+    def _slot_name(self) -> str:
+        return ct.timer_name(self.timer, self._slot, self._maximum)
+
+    def _slot_empty(self) -> bool | None:
+        return slot_empty(self.coordinator, self._slot)
 
     @property
     def is_on(self) -> bool | None:

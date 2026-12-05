@@ -2,6 +2,7 @@
 
 import asyncio
 import types
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -34,9 +35,14 @@ class FakeRegistry:
         self.removed = getattr(self, "removed", []) + [entity_id]
         del self.entries[entity_id]
 
-    def async_update_entity(self, entity_id, *, disabled_by):
-        self.updates.append((entity_id, disabled_by))
-        self.entries[entity_id].disabled_by = disabled_by
+    def async_update_entity(self, entity_id, *, disabled_by=None, **changes):
+        if not changes:
+            self.updates.append((entity_id, disabled_by))
+            self.entries[entity_id].disabled_by = disabled_by
+            return
+        self.updates.append((entity_id, changes))
+        for key, value in changes.items():
+            setattr(self.entries[entity_id], key, value)
 
 
 @pytest.fixture
@@ -919,6 +925,80 @@ def test_climate_timer_switch_flips_only_activated(volvo, monkeypatch):
     assert empty.is_on is None and empty.extra_state_attributes == {"slot": 6, "empty": True}
     with pytest.raises(Exception, match="empty"):
         asyncio.run(empty.async_turn_on())
+
+
+def test_climate_timer_names_follow_the_timer(volvo):
+    ct = volvo.climate_timers
+    assert ct.days_label([1, 2, 3, 4, 5]) == "Mon–Fri"
+    assert ct.days_label([6, 7]) == "Sat–Sun"
+    assert ct.days_label([1, 3, 5]) == "Mon, Wed, Fri"
+    assert ct.days_label([1, 2]) == "Mon, Tue"
+    assert ct.days_label([1, 2, 3, 5, 6, 7]) == "Mon–Wed, Fri–Sun"
+    assert ct.days_label(list(range(1, 8))) == "Every day"
+    weekdays = {"hour": 7, "minute": 0, "weekdays": [1, 2, 3, 4, 5], "repeat": True}
+    assert ct.timer_name(weekdays, 0, 8) == "Climate 07:00 Mon–Fri"
+    assert ct.timer_name({**weekdays, "hour": 16, "minute": 5, "weekdays": [7], "repeat": False}, 0, 8) == (
+        "Climate 16:05 Sun (once)"
+    )
+    assert ct.timer_name(None, 2, 8) == "Climate timer 3 (empty)"
+    assert ct.timer_name(None, 0, 1) == "Climate timer (empty)"
+    assert ct.timer_name(weekdays, 0, 8, "Climate calendar", "Climate calendar") == "Climate calendar 07:00 Mon–Fri"
+    assert ct.timer_name(None, 2, 8, "Climate calendar", "Climate calendar") == "Climate calendar 3 (empty)"
+
+
+def test_climate_timer_slots_are_named_after_their_timer_but_keep_their_entity_id(volvo, monkeypatch):
+    monkeypatch.setattr(volvo.calendar, "dt_util", SimpleNamespace(DEFAULT_TIME_ZONE=timezone.utc))
+    monkeypatch.setattr(volvo.calendar, "CalendarEvent", lambda **kwargs: SimpleNamespace(**kwargs))
+    coordinator = SimpleNamespace(data={"climate_timers": XC40_TIMERS}, client=SimpleNamespace(vin="VIN"), car_info=None)
+    switch = volvo.switch.VolvoClimateTimerSwitch(coordinator, 1, 8)
+    assert switch.name == "Climate 13:00 Sat (once)"
+    assert switch.suggested_object_id == "Climate timer 2"
+    assert switch._attr_unique_id == "volvo_au_VIN_climate_timer_2"
+    assert volvo.switch.VolvoClimateTimerSwitch(coordinator, 4, 8).name == "Climate timer 5 (empty)"
+    calendar = volvo.calendar.VolvoParkingClimateTimerCalendar(coordinator, 0, 8)
+    assert calendar.name == "Climate calendar 08:40 Sat (once)"
+    assert calendar.suggested_object_id == "Parking climate timer 1"
+    on = {**XC40_TIMERS, "parkingClimateTimers": [{**XC40_TIMERS["parkingClimateTimers"][1], "activated": True}]}
+    coordinator.data = {"climate_timers": on}
+    events = calendar._events(datetime(2026, 11, 27, tzinfo=timezone.utc), datetime(2026, 12, 5, tzinfo=timezone.utc))
+    assert [e.summary for e in events] == ["Climate 08:40 Sat (once)"]
+
+
+def test_an_empty_climate_timer_slot_is_hidden_until_it_holds_a_timer(volvo, monkeypatch):
+    registry = FakeRegistry({
+        "switch.xc40_climate_timer_1": SimpleNamespace(entity_id="switch.xc40_climate_timer_1", hidden_by=None),
+        "switch.xc40_climate_timer_6": SimpleNamespace(entity_id="switch.xc40_climate_timer_6", hidden_by=None),
+        "switch.xc40_climate_timer_7": SimpleNamespace(entity_id="switch.xc40_climate_timer_7", hidden_by="user"),
+    })
+    monkeypatch.setattr(volvo.entity.er, "async_get", lambda hass: registry)
+    hider = volvo.entity.er.RegistryEntryHider
+    coordinator = SimpleNamespace(data={"climate_timers": XC40_TIMERS}, client=SimpleNamespace(vin="VIN"), car_info=None)
+
+    def slot(n):
+        entity = volvo.switch.VolvoClimateTimerSwitch(coordinator, n - 1, 8)
+        entity.hass, entity.registry_entry = None, registry.entries[f"switch.xc40_climate_timer_{n}"]
+        return entity
+
+    for n in (1, 6, 7):
+        slot(n)._sync_slot_hidden()
+    assert registry.updates == [("switch.xc40_climate_timer_6", {"hidden_by": hider.INTEGRATION})]
+
+    # A timer added in slot 6 shows it again; the user's own hiding of slot 7 is left alone.
+    coordinator.data = {"climate_timers": {**XC40_TIMERS, "parkingClimateTimers": [
+        *XC40_TIMERS["parkingClimateTimers"],
+        {"timerId": "f00d", "index": 5, "readyAt": {"hour": 6, "minute": 30}, "activated": True, "repeat": True,
+         "weekdays": ["MONDAY"]},
+        {"timerId": "beef", "index": 6, "readyAt": {"hour": 6, "minute": 30}, "activated": True, "repeat": True,
+         "weekdays": ["MONDAY"]},
+    ]}}
+    slot(6)._sync_slot_hidden()
+    slot(7)._sync_slot_hidden()
+    assert registry.updates[1:] == [("switch.xc40_climate_timer_6", {"hidden_by": None})]
+
+    # Nothing changes before the timers have been read.
+    coordinator.data = {}
+    slot(1)._sync_slot_hidden()
+    assert len(registry.updates) == 2
 
 
 def _commands():

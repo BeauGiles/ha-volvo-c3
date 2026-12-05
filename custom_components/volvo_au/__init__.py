@@ -76,6 +76,21 @@ def _migrate_climate_timers_option(hass: HomeAssistant, entry: ConfigEntry) -> N
         _LOGGER.info("Climate timers are now an option; left on because a timer calendar is in use")
 
 
+def _enable_climate_timer_slots(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Empty timer slots used to be added disabled; they are now hidden instead, and shown when they hold a timer.
+
+    Enables the slots the integration disabled (not ones the user disabled) and hides them until their timer is read.
+    """
+    if not entry.options.get(CONF_CLIMATE_TIMERS):
+        return
+    vin = entry.data.get(CONF_VIN)
+    prefixes = (f"{DOMAIN}_{vin}_climate_timer_", f"{DOMAIN}_{vin}_parking_climate_timer_")
+    registry = er.async_get(hass)
+    for e in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if e.unique_id.startswith(prefixes) and e.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+            registry.async_update_entity(e.entity_id, disabled_by=None, hidden_by=er.RegistryEntryHider.INTEGRATION)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a config entry."""
     data = entry.data
@@ -110,6 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     _migrate_old_default_intervals(hass, entry)
     _migrate_climate_timers_option(hass, entry)
+    _enable_climate_timer_slots(hass, entry)
 
     car_info = await _fetch_car_info(client, data[CONF_VIN])
 

@@ -135,3 +135,50 @@ def async_remove_registered_entities(hass: HomeAssistant, domain: str, unique_id
         entity_id = registry.async_get_entity_id(domain, DOMAIN, unique_id)
         if entity_id is not None:
             registry.async_remove(entity_id)
+
+
+class ClimateTimerSlotEntity:
+    """Mixin for a parking climate timer slot (switch or calendar): named after its timer, hidden while empty.
+
+    The name follows the timer, as the app lists timers by time and days ("Climate 07:00 Mon–Fri"); the entity ID
+    stays the slot's (``climate_timer_3``), so automations keep working when the timer changes. An empty slot is hidden
+    rather than disabled, so the set_climate_timer action can still fill it, and is shown again once it holds a timer.
+    A slot the user hid themselves is left alone. Put it before the entity base classes.
+    """
+
+    _slot: int
+    _slot_object_id: str
+
+    def _slot_name(self) -> str:
+        raise NotImplementedError
+
+    def _slot_empty(self) -> bool | None:
+        """Whether the slot is empty; None while the timers haven't been read."""
+        raise NotImplementedError
+
+    @property
+    def name(self) -> str:
+        return self._slot_name()
+
+    @property
+    def suggested_object_id(self) -> str:
+        return self._slot_object_id
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()  # type: ignore[misc]
+        self._sync_slot_hidden()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._sync_slot_hidden()
+        super()._handle_coordinator_update()  # type: ignore[misc]
+
+    @callback
+    def _sync_slot_hidden(self) -> None:
+        entry = getattr(self, "registry_entry", None)
+        empty = self._slot_empty()
+        if empty is None or entry is None or entry.hidden_by not in (None, er.RegistryEntryHider.INTEGRATION):
+            return
+        wanted = er.RegistryEntryHider.INTEGRATION if empty else None
+        if entry.hidden_by != wanted:
+            er.async_get(self.hass).async_update_entity(entry.entity_id, hidden_by=wanted)  # type: ignore[attr-defined]
