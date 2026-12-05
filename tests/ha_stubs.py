@@ -30,6 +30,11 @@ class RegistryEntryDisabler(enum.StrEnum):
     USER = "user"
 
 
+class RegistryEntryHider(enum.StrEnum):
+    INTEGRATION = "integration"
+    USER = "user"
+
+
 @dataclasses.dataclass(frozen=True, kw_only=True)
 class EntityDescription:
     key: str
@@ -123,6 +128,7 @@ def _install(monkeypatch: Any) -> None:
     sys.modules["homeassistant.exceptions"].HomeAssistantError = type("HomeAssistantError", (Exception,), {})
     sys.modules["homeassistant.helpers.entity"].EntityCategory = EntityCategory
     sys.modules["homeassistant.helpers.entity_registry"].RegistryEntryDisabler = RegistryEntryDisabler
+    sys.modules["homeassistant.helpers.entity_registry"].RegistryEntryHider = RegistryEntryHider
     sys.modules["homeassistant.helpers.update_coordinator"].CoordinatorEntity = FakeCoordinatorEntity
     sys.modules["homeassistant.helpers.update_coordinator"].DataUpdateCoordinator = _Placeholder
     # `from homeassistant.helpers import entity_registry as er` needs the submodule as an attribute.

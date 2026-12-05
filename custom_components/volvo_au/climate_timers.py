@@ -73,6 +73,41 @@ def slot_label(slot: int, maximum: int, prefix: str) -> str:
     return prefix if maximum == 1 else f"{prefix} {slot + 1}"
 
 
+_DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def days_label(weekdays: list[int]) -> str:
+    """Days the way the app lists them: "Every day", "Mon–Fri", "Sat–Sun", "Mon, Wed, Fri"."""
+    days = sorted({d for d in weekdays if isinstance(d, int) and 1 <= d <= 7})
+    if len(days) == 7:
+        return "Every day"
+    runs: list[list[int]] = []
+    for day in days:
+        if runs and runs[-1][-1] == day - 1:
+            runs[-1].append(day)
+        else:
+            runs.append([day])
+    parts: list[str] = []
+    for run in runs:
+        if len(run) >= 3 or run == [6, 7]:
+            parts.append(f"{_DAY_NAMES[run[0] - 1]}–{_DAY_NAMES[run[-1] - 1]}")
+        else:
+            parts.extend(_DAY_NAMES[day - 1] for day in run)
+    return ", ".join(parts)
+
+
+def timer_name(
+    timer: dict[str, Any] | None, slot: int, maximum: int, prefix: str = "Climate", empty: str = "Climate timer"
+) -> str:
+    """Name a slot after its timer ("Climate 07:00 Mon–Fri", "Climate 16:00 Sun (once)"), or "Climate timer 3 (empty)"."""
+    if timer is None:
+        return f"{slot_label(slot, maximum, empty)} (empty)"
+    name = f"{prefix} {timer['hour']:02d}:{timer['minute']:02d}"
+    if days := days_label(timer["weekdays"]):
+        name += f" {days}"
+    return name if timer["repeat"] else f"{name} (once)"
+
+
 def _weekday(value: Any) -> int | None:
     """1..7 from ``"SATURDAY"``, ``"WEEKDAY_SATURDAY"`` or a number."""
     if isinstance(value, int) and not isinstance(value, bool):

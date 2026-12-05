@@ -6,6 +6,11 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- Climate timer switches and calendars are named after their timer, as the app lists them: **Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**, **Climate calendar 07:00 Mon–Fri**. The name follows the timer when it changes in the app; entity IDs stay `climate_timer_1`, `parking_climate_timer_1` and so on, so automations are unaffected. Calendar events use the same name. Matches Polestar C3.
+- Empty timer slots are hidden instead of disabled, and show again by themselves when a timer is added to them (from the app or with `set_climate_timer`). Slots that were added disabled are enabled and hidden once, which reloads the integration once after updating. Slots you disabled or hid yourself are left alone.
+
 ## 0.5.16b6 (5 December)
 
 ### Added
