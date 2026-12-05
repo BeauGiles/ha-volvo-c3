@@ -280,7 +280,7 @@ Download diagnostics from **Settings → Devices & Services → Volvo C3 → ⋮
 
 ## For developers
 
-The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_api.py`. It talks to the same backend the Volvo Cars iOS app uses. Run `uv run --with pytest --with voluptuous --with python-dateutil pytest -q` for the tests. A design for sharing the backend code with Polestar C3 is in [docs/design-shared-c3-library.md](docs/design-shared-c3-library.md).
+The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_api.py`. It talks to the same backend the Volvo Cars iOS app uses. Run `uv run --with pytest --with voluptuous --with python-dateutil pytest -q` for the tests. A design for sharing the backend code with Polestar C3 is in [docs/design-shared-c3-library.md](docs/design-shared-c3-library.md). [docs/backends.md](docs/backends.md) covers the C3 backend and why Volvo has no PCCS.
 
 ## Credits
 
