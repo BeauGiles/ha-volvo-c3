@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.5.16b6 (5 December)
+
 ### Added
 
 - **Climate timers option** (off by default, under Configure), like the driving journal. It turns on everything for the parking climate timers; with it off the timers are not read at all (one request fewer every 5 to 30 minutes). If a timer calendar was enabled before this version, the option is turned on for you, so nothing disappears. Matches Polestar C3 0.6.11b6.
