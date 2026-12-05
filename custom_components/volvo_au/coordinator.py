@@ -174,6 +174,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         active_interval: int = POLL_ACTIVE,
         live_updates: bool = True,
         driving_journal: bool = False,
+        climate_timers: bool = False,
         settings_minutes: int = DEFAULT_SETTINGS_MINUTES,
     ) -> None:
         super().__init__(
@@ -185,6 +186,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._idle_interval = idle_interval
         self._live_updates = live_updates
         self._journal_wanted = driving_journal
+        self._climate_timers_wanted = climate_timers
         self.client = client
         client.on_command = self.async_update_listeners  # the Last command sensor
         tiers = getattr(client, "_tiers", None)
@@ -227,8 +229,9 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         client.supports_journal = self.driving_journal
         # Fuel is read unless the car record says it has no engine (None = not stated, so try).
         client.has_fuel = has_combustion_engine(car_info) is not False
-        # Climate timers are read only for cars that allow them (the XC40 says 8; None = not stated, so try).
-        client.supports_climate_timers = max_timers(car_info) > 0
+        # Opt in (options). Read only for cars that allow them (the XC40 says 8; None = not stated, so try).
+        self.climate_timers = self._climate_timers_wanted and max_timers(car_info) > 0
+        client.supports_climate_timers = self.climate_timers
         client.supports_engine_remote_start = (
             has_combustion_engine(car_info) is not False and supports_engine_remote_start(car_info) is not False
         )

@@ -63,6 +63,7 @@
           "settings_interval": "Settings check interval (minutes)",
           "live_updates": "Live updates",
           "driving_journal": "Driving journal (trips)",
+          "climate_timers": "Climate timers",
           "registration_plate": "Registration plate (optional)"
         },
         "data_description": {
@@ -71,6 +72,7 @@
           "settings_interval": "Default 30. Between 5 and 60. How often the charge and timer settings (target charge level, amp limit, charge timer, climate timers) are read while the car is parked and unplugged; every 5 minutes while it is in use or plugged in. A change made here shows at once; one made in the Volvo app shows within this time.",
           "live_updates": "On by default. Keeps a connection open to Volvo so changes arrive as they happen. A service Volvo doesn't push updates for falls back to polling by itself. Turn off to poll only.",
           "driving_journal": "Read your trips from the Volvo driving journal: adds a Last trip sensor and the get_trips and get_trips_summary services. Off by default because trips include where you drove. The journal must be turned on in the Volvo app.",
+          "climate_timers": "Read and set the car's parking climate timers: adds a switch per timer slot to turn each timer on or off, a calendar per slot, a Next climate timer sensor and the set_climate_timer and delete_climate_timer actions. Off by default. Temperature and seat heating for timers stay in the Volvo app.",
           "registration_plate": "Shown in the device name. Volvo normally supplies this itself; only fill it in to override it. Leave blank to use the plate Volvo reports."
         },
         "description": "How often to ask Volvo for updates. Live updates bring most changes as they happen; polling fills in the rest. Idle is used while the car is parked, including while plugged in but not charging. Active is used while it is charging, in use, has a door or window open or is running its climate, and for 5 minutes after a trip. A command always triggers quick checks for a minute or so."
@@ -362,9 +364,15 @@
           "failed": "Failed"
         },
         "state_attributes": {
-          "command": { "name": "Command" },
-          "message": { "name": "Reason" },
-          "at": { "name": "Sent at" }
+          "command": {
+            "name": "Command"
+          },
+          "message": {
+            "name": "Reason"
+          },
+          "at": {
+            "name": "Sent at"
+          }
         }
       },
       "charging_power": {
@@ -569,6 +577,9 @@
       },
       "vin": {
         "name": "VIN"
+      },
+      "next_climate_timer": {
+        "name": "Next climate timer"
       }
     },
     "switch": {
@@ -583,6 +594,12 @@
       },
       "climatization": {
         "name": "Climate"
+      },
+      "climate_timer": {
+        "name": "Climate timer {number}"
+      },
+      "climate_timer_single": {
+        "name": "Climate timer"
       }
     },
     "time": {
@@ -603,6 +620,10 @@
     "cancel_ota": {
       "name": "Cancel scheduled software update",
       "description": "Cancels a scheduled software update install."
+    },
+    "delete_climate_timer": {
+      "name": "Delete climate timer",
+      "description": "Deletes the parking climate timer in the targeted slot. Target a Climate timer switch."
     },
     "get_trips": {
       "name": "Get trips",
@@ -647,6 +668,28 @@
         "delay_minutes": {
           "name": "Delay",
           "description": "Minutes from now (0 starts it as soon as the car allows)."
+        }
+      }
+    },
+    "set_climate_timer": {
+      "name": "Set climate timer",
+      "description": "Creates or replaces the parking climate timer in the targeted slot. Target a Climate timer switch.",
+      "fields": {
+        "ready_at": {
+          "name": "Ready at",
+          "description": "When the car should be ready."
+        },
+        "weekdays": {
+          "name": "Days",
+          "description": "Days the timer runs on, e.g. monday, friday. Without repeat it runs once, on the next of these days."
+        },
+        "repeat": {
+          "name": "Repeat weekly",
+          "description": "Run every week on these days. Off runs it once."
+        },
+        "activated": {
+          "name": "Switched on",
+          "description": "Whether the timer is on. Default on."
         }
       }
     }

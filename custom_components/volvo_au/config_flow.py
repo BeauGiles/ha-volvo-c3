@@ -31,6 +31,7 @@ from .const import (
     CONF_APP_INSTALLATION_ID,
     CONF_DPOP_PRIVATE_KEY_PEM,
     CONF_IDLE_INTERVAL,
+    CONF_CLIMATE_TIMERS,
     CONF_DRIVING_JOURNAL,
     CONF_LIVE_UPDATES,
     CONF_SETTINGS_INTERVAL,
@@ -87,6 +88,7 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
                 CONF_SETTINGS_INTERVAL: user_input.get(CONF_SETTINGS_INTERVAL, DEFAULT_SETTINGS_MINUTES),
                 CONF_LIVE_UPDATES: user_input.get(CONF_LIVE_UPDATES, True),
                 CONF_DRIVING_JOURNAL: user_input.get(CONF_DRIVING_JOURNAL, False),
+                CONF_CLIMATE_TIMERS: user_input.get(CONF_CLIMATE_TIMERS, False),
             }
             # A blank plate removes the override, so the plate from Volvo is used again.
             if plate:
@@ -112,6 +114,7 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
                     ): vol.All(int, vol.Range(min=5, max=60)),
                     vol.Optional(CONF_LIVE_UPDATES, default=opts.get(CONF_LIVE_UPDATES, True)): bool,
                     vol.Optional(CONF_DRIVING_JOURNAL, default=opts.get(CONF_DRIVING_JOURNAL, False)): bool,
+                    vol.Optional(CONF_CLIMATE_TIMERS, default=opts.get(CONF_CLIMATE_TIMERS, False)): bool,
                     vol.Optional(
                         CONF_REGISTRATION_PLATE,
                         description={"suggested_value": opts.get(CONF_REGISTRATION_PLATE, "")},

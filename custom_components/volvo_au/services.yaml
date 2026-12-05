@@ -60,3 +60,41 @@ cancel_ota:
     entity:
       integration: volvo_au
       domain: update
+set_climate_timer:
+  target:
+    entity:
+      integration: volvo_au
+      domain: switch
+  fields:
+    ready_at:
+      required: true
+      selector:
+        time:
+    weekdays:
+      required: true
+      selector:
+        select:
+          multiple: true
+          options:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+    repeat:
+      required: false
+      default: false
+      selector:
+        boolean:
+    activated:
+      required: false
+      default: true
+      selector:
+        boolean:
+delete_climate_timer:
+  target:
+    entity:
+      integration: volvo_au
+      domain: switch

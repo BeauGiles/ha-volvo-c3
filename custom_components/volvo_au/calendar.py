@@ -1,9 +1,10 @@
 """Volvo C3 calendar platform: parking climate timers, one calendar per timer slot.
 
-Each calendar shows when its timer next has the car ready. Creating, moving or deleting the event creates, changes
-or deletes the timer in the car. A timer switched off in the app shows no event; its details are on the calendar's
-attributes, and creating an event in its slot replaces it (chronos ParkingClimateTimerService). The calendars live under Configuration and
-are off until enabled.
+Only with the Climate timers option on. Each calendar shows when its timer next has the car ready. Creating, moving
+or deleting the event creates, changes or deletes the timer in the car. A timer switched off has no event; its
+details are on the calendar's attributes, its switch turns it back on, and creating an event in its slot replaces it
+(chronos ParkingClimateTimerService). The calendars live under Configuration; a slot that held a timer when the
+integration started is on by default, the others are off until enabled.
 """
 
 from __future__ import annotations
@@ -37,17 +38,53 @@ PARALLEL_UPDATES = 1
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator: VolvoCoordinator = hass.data[DOMAIN][entry.entry_id]
+    if not coordinator.climate_timers:
+        return
     maximum = ct.max_timers(coordinator.car_info)
     async_add_entities(
         VolvoParkingClimateTimerCalendar(coordinator, slot, maximum) for slot in range(ct.slot_count(coordinator.car_info))
     )
 
 
+def slot_in_use(coordinator: VolvoCoordinator, slot: int) -> bool:
+    """Whether the slot held a timer when the entities were made (those are on by default)."""
+    return ct.timer_in_slot((coordinator.data or {}).get("climate_timers"), slot) is not None
+
+
+async def async_write_timer(
+    coordinator: VolvoCoordinator, slot: int, *, timer_id: str, hour: int, minute: int, activated: bool, repeat: bool,
+    weekdays: list[int],
+) -> None:
+    """Create (no timer_id) or change the timer in a slot, after checking the car can hold it."""
+    try:
+        ct.check_allowed(coordinator.car_info, repeat, weekdays)
+    except ct.TimerError as err:
+        raise HomeAssistantError(str(err)) from err
+    ensure_car_online(coordinator)
+    res = await coordinator.client.set_climate_timer(
+        timer_id=timer_id, index=slot, hour=hour, minute=minute, activated=activated, repeat=repeat, weekdays=weekdays,
+    )
+    await _async_done(coordinator, res, "Set climate timer")
+
+
+async def async_delete_timer(coordinator: VolvoCoordinator, timer_id: str) -> None:
+    ensure_car_online(coordinator)
+    res = await coordinator.client.delete_climate_timer(timer_id)
+    await _async_done(coordinator, res, "Delete climate timer")
+
+
+async def _async_done(coordinator: VolvoCoordinator, res: Any, what: str) -> None:
+    if not isinstance(res, dict):
+        res = {"ok": False, "error": f"unexpected reply {res!r}"}
+    coordinator.note_command("set_climate_timer")
+    raise_if_command_failed(res, what)
+    await coordinator.async_request_refresh()
+
+
 class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
     """One parking climate timer slot (slot n holds the car's timer with index n)."""
 
     _attr_entity_category = EntityCategory.CONFIG
-    _attr_entity_registry_enabled_default = False
     _attr_icon = "mdi:calendar-clock"
     _attr_supported_features = (
         CalendarEntityFeature.CREATE_EVENT | CalendarEntityFeature.UPDATE_EVENT | CalendarEntityFeature.DELETE_EVENT
@@ -57,6 +94,7 @@ class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
         super().__init__(coordinator)
         self._slot = slot
         self._maximum = maximum
+        self._attr_entity_registry_enabled_default = slot_in_use(coordinator, slot)
         if maximum == 1:
             self._attr_translation_key = "parking_climate_timer_single"
         else:
@@ -117,9 +155,7 @@ class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
         timer = self.timer
         if timer is None or timer["timer_id"] != uid:
             raise HomeAssistantError("Climate timer not found")
-        ensure_car_online(self.coordinator)
-        res = await self.coordinator.client.delete_climate_timer(uid)
-        await self._done(res, "Delete climate timer")
+        await async_delete_timer(self.coordinator, uid)
 
     async def _write(self, event: dict[str, Any], *, timer_id: str) -> None:
         start = event.get(EVENT_START)
@@ -129,16 +165,7 @@ class VolvoParkingClimateTimerCalendar(VolvoEntity, CalendarEntity):
             hour, minute, repeat, weekdays = ct.from_event(start, event.get(EVENT_RRULE))
         except ct.TimerError as err:
             raise HomeAssistantError(str(err)) from err
-        ensure_car_online(self.coordinator)
-        res = await self.coordinator.client.set_climate_timer(
-            timer_id=timer_id, index=self._slot, hour=hour, minute=minute, activated=True, repeat=repeat,
+        await async_write_timer(
+            self.coordinator, self._slot, timer_id=timer_id, hour=hour, minute=minute, activated=True, repeat=repeat,
             weekdays=weekdays,
         )
-        await self._done(res, "Set climate timer")
-
-    async def _done(self, res: Any, what: str) -> None:
-        if not isinstance(res, dict):
-            res = {"ok": False, "error": f"unexpected reply {res!r}"}
-        self.coordinator.note_command("set_climate_timer")
-        raise_if_command_failed(res, what)
-        await self.coordinator.async_request_refresh()

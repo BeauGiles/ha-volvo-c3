@@ -36,8 +36,10 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
+from homeassistant.util import dt as dt_util
 
 from . import chronos, engine_start, images, ota
+from . import climate_timers as ct
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
@@ -653,6 +655,8 @@ async def async_setup_entry(
         async_add_entities([VolvoBatteryCapacity(coordinator)])
     if fuel_tank_litres(coordinator.car_info):
         async_add_entities([VolvoFuelLevel(coordinator)])
+    if coordinator.climate_timers:
+        async_add_entities([VolvoNextClimateTimer(coordinator)])
     if coordinator.driving_journal:
         async_add_entities([VolvoLastTrip(coordinator), VolvoTripsThisMonth(coordinator), VolvoDistanceThisMonth(coordinator)])
         platform = entity_platform.async_get_current_platform()
@@ -1083,6 +1087,36 @@ class VolvoChargingError(VolvoEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return chronos.error_attributes(self._frame())
+
+
+class VolvoNextClimateTimer(VolvoEntity, SensorEntity):
+    """When a switched-on climate timer next has the car ready, as the app's climate tile shows. Unknown when none is.
+
+    Worked out at each update (every poll), so it moves on to the following timer within a poll of one passing.
+    Only with the Climate timers option on.
+    """
+
+    _attr_translation_key = "next_climate_timer"
+    _attr_icon = "mdi:timer-outline"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_next_climate_timer"
+
+    def _next(self) -> tuple[datetime, dict[str, Any]] | None:
+        reply = (self.coordinator.data or {}).get("climate_timers")
+        return ct.next_ready(reply, dt_util.now(), dt_util.DEFAULT_TIME_ZONE)
+
+    @property
+    def native_value(self) -> datetime | None:
+        found = self._next()
+        return found[0] if found else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        found = self._next()
+        return {"slot": found[1]["index"] + 1, **ct.attributes(found[1])} if found else {}
 
 
 class VolvoLastCommand(VolvoEntity, SensorEntity):
