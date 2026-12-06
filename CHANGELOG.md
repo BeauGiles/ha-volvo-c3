@@ -4,6 +4,12 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+### Changed
+
+- The **12V battery** problem sensor is now called **12V battery status**, so it reads OK when the battery is fine. Existing entity IDs stay the same.
+
 ## 0.6.0 (6 December)
 
 Everything since 0.5.15, gathered from the 0.5.16 and 0.6.0 betas.
