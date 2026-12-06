@@ -275,3 +275,13 @@ def test_the_15_minute_tier_still_reads_every_second_poll():
             tiers.put("weather", {})
             reads.append(poll)
     assert reads == [0, 2, 4, 6]
+
+
+def test_requests_are_counted_by_a_useful_name():
+    """6 December: the air quality read showed in diagnostics as "{vin}" and the car record as "car"."""
+    name = polltiers.call_name
+    assert name("/air-quality/current-conditions/{vin}", "VIN1") == "air-quality/current-conditions"
+    assert name("/air-quality/current-conditions/VIN1", "VIN1") == "air-quality/current-conditions"
+    assert name("/car-information/car") == "car-information/car"
+    assert name("/dtlinternet.DtlInternetService/StreamLastParkedLocations") == "StreamLastParkedLocations"
+    assert name("token refresh") == "token refresh"

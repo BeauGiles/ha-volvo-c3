@@ -32,7 +32,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from . import air_quality, chronos, climate, images, journal, ota
 from .commands import LAST_COMMAND_RESULTS, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
-from .polltiers import RateLimit, SlowTiers
+from .polltiers import RateLimit, SlowTiers, call_name
 from .powertrain import CHARGING_SECTIONS
 from .const import (
     API_BASE,
@@ -570,7 +570,7 @@ class VolvoClient:
     # -------- request accounting and "too many requests" --------
 
     def _count(self, path: str) -> None:
-        self.api_calls[path.rsplit("/", 1)[-1].split("?", 1)[0] or path] += 1
+        self.api_calls[call_name(path, self.vin)] += 1
 
     def _check_limited(self, path: str, http_status: Any, grpc_status: Any = None, headers: Any = None) -> None:
         """Raise VolvoRateLimitedError (and start the pause) when Volvo answered "too many requests"."""

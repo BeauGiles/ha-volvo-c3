@@ -81,6 +81,20 @@ RATE_LIMIT_START_SECONDS = 300.0
 RATE_LIMIT_MAX_SECONDS = 3600.0
 
 
+def call_name(path: str, vin: str = "") -> str:
+    """The name a request is counted under in diagnostics (api_calls).
+
+    A gRPC path (/package.Service/Method) by its method; a REST path by its whole path without the VIN, so
+    /air-quality/current-conditions/{vin} isn't counted as "{vin}" and /car-information/car as "car".
+    """
+    segments = [s for s in path.split("?", 1)[0].split("/") if s and s not in ("{vin}", vin)]
+    if not segments:
+        return path
+    if "." in segments[0]:
+        return segments[-1]
+    return "/".join(segments)
+
+
 class RateLimit:
     """Tracks a "too many requests" pause. Pure Python, clock injectable for tests."""
 
