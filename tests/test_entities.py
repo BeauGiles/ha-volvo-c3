@@ -1242,7 +1242,9 @@ def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo)
             return {"x": 1}
         setattr(client, f"get_{name}", reader)
     client.rate_limit = volvo.polltiers.RateLimit(lambda: 0.0)
-    client._tiers = SimpleNamespace(is_slow=lambda n: False, cached=lambda n: (False, None), has=lambda n: False)
+    client._tiers = SimpleNamespace(
+        is_slow=lambda n: False, cached=lambda n: (False, None), has=lambda n: False, poll_started=lambda: None
+    )
     client.has_charging = False
     asyncio.run(client.snapshot())
     assert "odometer" in read and "fuel" in read

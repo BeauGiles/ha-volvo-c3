@@ -54,6 +54,7 @@ from .polltiers import (
     POST_COMMAND_DELAYS,
     POST_TRIP_LOCATION_READS,
     POST_TRIP_SECONDS,
+    PollGrid,
     STREAM_FRESH_SECONDS,
     STREAMED_POLL_SECONDS,
     STREAMED_POST_COMMAND_DELAYS,
@@ -375,6 +376,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return set()
         now = time.time()
         polled = self.__dict__.setdefault("_polled_at", {})
+        grid = self.__dict__.setdefault("_stream_poll_grid", PollGrid())
+        grid.poll_started(now)
         tasks = getattr(self, "_stream_tasks", None) or {}
         skip = set()
         for name in (*STREAMS, *GRPC_STREAMS):
@@ -387,7 +390,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if not self._stream_proven(name):
                 continue
             last = max(polled.get(name, 0.0), self.stream_policies[name].last_update or 0.0)
-            if now - last < STREAMED_POLL_SECONDS:
+            if grid.fresh(last, STREAMED_POLL_SECONDS, now):  # on the poll grid, see polltiers.PollGrid
                 skip.add(name)
         return skip
 
