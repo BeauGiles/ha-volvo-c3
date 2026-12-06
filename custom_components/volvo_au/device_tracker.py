@@ -37,6 +37,13 @@ class VolvoLocationTracker(VolvoEntity, TrackerEntity):
         return (self.coordinator.data or {}).get("location") or None
 
     @property
+    def force_update(self) -> bool:
+        """Write the state only when the position, its attributes or the zone change."""
+        # TrackerEntity returns True for non-polling entities and ignores
+        # _attr_force_update, so every coordinator update would reset last_changed.
+        return False
+
+    @property
     def source_type(self) -> SourceType:
         return SourceType.GPS
 
