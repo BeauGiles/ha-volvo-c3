@@ -25,6 +25,9 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Target SoC mode | Cars with presets in the app, such as the EX30 and EX90 | Switch between Daily, Long trip and Custom. Does the app follow, and does Target SoC change to match? |
 | Seat and steering wheel heating | Cars that can set them in the app (not the XC40) | Set each one, start the climate, and check the car uses the setting. |
 | Battery thermal event | Any | Tell us if this sensor ever turns on, and what the car showed. |
+| Timer temperature and seat heating | Cars that set a temperature or seat heating on a climate timer in the app (the EX30 and EX90) | Not built yet ([#156](https://github.com/BeauGiles/ha-volvo-c3/issues/156)). Attach the diagnostics download so we can see the car's timer settings flag, or tell us if you can test a branch. |
+| Manual battery preconditioning | Cars that show a Start preconditioning button in the app (the EX60 after its latest update, likely the EX90) | Not built yet ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153)). Download the diagnostics and tell us what `supportsRemoteManualFastChargingBatteryPreconditioning` says in the car record, and whether the app shows the button. |
+| 12V battery level | An EX30 or EX90 | Not built yet ([#157](https://github.com/BeauGiles/ha-volvo-c3/issues/157)). Attach the diagnostics download and say what the app or another tool shows for the 12V battery at the same time. |
 
 ## Confirmed
 
