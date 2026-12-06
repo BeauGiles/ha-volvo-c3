@@ -126,6 +126,9 @@ def _install(monkeypatch: Any) -> None:
         "CalendarEntityFeature", ["CREATE_EVENT", "DELETE_EVENT", "UPDATE_EVENT"]
     )
     sys.modules["homeassistant.exceptions"].HomeAssistantError = type("HomeAssistantError", (Exception,), {})
+    sys.modules["homeassistant.exceptions"].ServiceValidationError = type(
+        "ServiceValidationError", (sys.modules["homeassistant.exceptions"].HomeAssistantError,), {}
+    )
     sys.modules["homeassistant.helpers.entity"].EntityCategory = EntityCategory
     sys.modules["homeassistant.helpers.entity_registry"].RegistryEntryDisabler = RegistryEntryDisabler
     sys.modules["homeassistant.helpers.entity_registry"].RegistryEntryHider = RegistryEntryHider
@@ -177,6 +180,6 @@ def load_volvo(monkeypatch: Any, registry: Any = None) -> types.SimpleNamespace:
         return module
 
     for name in ("const", "chronos", "climate_timers", "engine_start", "livestream", "polltiers", "powertrain", "climate", "journal", "schedule", "online",
-                 "coordinator", "entity", "button", "calendar", "sensor", "binary_sensor", "switch", "number", "select", "time", "lock"):
+                 "coordinator", "entity", "button", "calendar", "sensor", "binary_sensor", "switch", "number", "select", "time", "lock", "timer_actions"):
         load(name)
     return types.SimpleNamespace(**modules)

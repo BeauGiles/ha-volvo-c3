@@ -5,14 +5,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import voluptuous as vol
-
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -56,16 +53,7 @@ async def async_setup_entry(
             VolvoClimateTimerSwitch(coordinator, slot, maximum) for slot in range(ct.slot_count(coordinator.car_info))
         )
         platform = entity_platform.async_get_current_platform()
-        platform.async_register_entity_service(
-            "set_climate_timer",
-            {
-                vol.Required("ready_at"): cv.time,
-                vol.Required("weekdays"): vol.All(cv.ensure_list, [cv.string]),
-                vol.Optional("repeat", default=False): cv.boolean,
-                vol.Optional("activated", default=True): cv.boolean,
-            },
-            "async_set_timer",
-        )
+        # set_climate_timer and change_climate_timer are integration actions (timer_actions.py).
         platform.async_register_entity_service("delete_climate_timer", {}, "async_delete_timer")
 
 
@@ -314,22 +302,10 @@ class VolvoClimateTimerSwitch(ClimateTimerSlotEntity, VolvoEntity, SwitchEntity)
     async def _set_activated(self, activated: bool) -> None:
         timer = self.timer
         if timer is None:
-            raise HomeAssistantError("This climate timer slot is empty. Use the set_climate_timer action to add one.")
+            raise HomeAssistantError("This climate timer slot is empty. Use the set_climate_timer action to add a timer.")
         await async_write_timer(
             self.coordinator, self._slot, timer_id=timer["timer_id"], hour=timer["hour"], minute=timer["minute"],
             activated=activated, repeat=timer["repeat"], weekdays=timer["weekdays"],
-        )
-
-    async def async_set_timer(self, ready_at: Any, weekdays: list[str], repeat: bool = False, activated: bool = True) -> None:
-        """set_climate_timer: create or replace the timer in this slot."""
-        try:
-            days = ct.weekday_numbers(weekdays)
-        except ct.TimerError as err:
-            raise HomeAssistantError(str(err)) from err
-        timer = self.timer
-        await async_write_timer(
-            self.coordinator, self._slot, timer_id=timer["timer_id"] if timer else "", hour=ready_at.hour,
-            minute=ready_at.minute, activated=activated, repeat=repeat, weekdays=days,
         )
 
     async def async_delete_timer(self) -> None:

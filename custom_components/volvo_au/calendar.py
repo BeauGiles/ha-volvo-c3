@@ -56,7 +56,7 @@ def slot_empty(coordinator: VolvoCoordinator, slot: int) -> bool | None:
 
 async def async_write_timer(
     coordinator: VolvoCoordinator, slot: int, *, timer_id: str, hour: int, minute: int, activated: bool, repeat: bool,
-    weekdays: list[int],
+    weekdays: list[int], what: str = "Set climate timer",
 ) -> None:
     """Create (no timer_id) or change the timer in a slot, after checking the car can hold it."""
     try:
@@ -66,8 +66,9 @@ async def async_write_timer(
     ensure_car_online(coordinator)
     res = await coordinator.client.set_climate_timer(
         timer_id=timer_id, index=slot, hour=hour, minute=minute, activated=activated, repeat=repeat, weekdays=weekdays,
+        what=what,
     )
-    await _async_done(coordinator, res, "Set climate timer")
+    await _async_done(coordinator, res, what)
 
 
 async def async_delete_timer(coordinator: VolvoCoordinator, timer_id: str) -> None:
