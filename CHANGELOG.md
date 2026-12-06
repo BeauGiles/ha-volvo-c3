@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.1b4 (6 December)
+
 ### Fixed
 
 - **Location** no longer gets a new last changed time on every update while the car stays put. Triggers and conditions with `for:` on it now hold, and a parked car no longer adds a history row on every update. It still updates when the position or zone changes.
