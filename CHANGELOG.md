@@ -8,6 +8,8 @@ Dates are 2026.
 
 ### Changed
 
+- The same command is no longer sent twice in quick succession. While a command is on its way, or for 10 seconds after it worked, sending it again (a double tap, or an automation that fires twice) does nothing, unless another command was sent in between. A command that failed can be sent again at once. Settings count as the same command only with the same value.
+- **Lock**, **Boot lock**, **Climate** and **Charging** send nothing when the car already reports the state asked for: lock when locked, unlock when unlocked, climate on while it is starting or running, climate off while it is off (unless it was started from Home Assistant in the last minute), start charging while charging, stop charging while unplugged. When the car's state isn't known, the command is sent as before. Each skipped command is logged at info level.
 - The **12V battery** problem sensor is now called **12V battery status**, so it reads OK when the battery is fine. Existing entity IDs stay the same.
 
 ## 0.6.0 (6 December)

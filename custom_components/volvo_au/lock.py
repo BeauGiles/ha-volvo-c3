@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .commands import skip_in_state
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported
@@ -65,21 +66,27 @@ class VolvoLock(VolvoEntity, LockEntity):
         return None
 
     async def async_lock(self, **kwargs: Any) -> None:
+        if self.is_locked is True:
+            skip_in_state("Lock", "locked")
+            return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("Lock command")
         res = await self.coordinator.client.lock()
         if not res.get("ok"):
             _LOGGER.warning("Lock failed: %s", res)
-        self.coordinator.note_command("lock")
+        self.coordinator.note_command("lock", res)
         _raise_if_failed(res, "Lock")
 
     async def async_unlock(self, **kwargs: Any) -> None:
+        if self.is_locked is False:
+            skip_in_state("Unlock", "unlocked")
+            return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("Unlock command")
         res = await self.coordinator.client.unlock()
         if not res.get("ok"):
             _LOGGER.warning("Unlock failed: %s", res)
-        self.coordinator.note_command("unlock")
+        self.coordinator.note_command("unlock", res)
         _raise_if_failed(res, "Unlock")
 
 
@@ -167,6 +174,9 @@ class VolvoTailgateLock(VolvoEntity, LockEntity):
         super()._handle_coordinator_update()
 
     async def async_lock(self, **kwargs: Any) -> None:
+        if self.is_locked is True:
+            skip_in_state("Lock", "locked")
+            return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("Tailgate lock -> lock all")
         self._latched_unlocked = False
@@ -175,10 +185,13 @@ class VolvoTailgateLock(VolvoEntity, LockEntity):
         res = await self.coordinator.client.lock()
         if not res.get("ok"):
             _LOGGER.warning("Lock failed: %s", res)
-        self.coordinator.note_command("lock")
+        self.coordinator.note_command("lock", res)
         _raise_if_failed(res, "Lock")
 
     async def async_unlock(self, **kwargs: Any) -> None:
+        if self.is_locked is False:
+            skip_in_state("Unlock boot", "unlocked")
+            return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("Unlock tailgate")
         self._latched_unlocked = True
@@ -190,5 +203,5 @@ class VolvoTailgateLock(VolvoEntity, LockEntity):
             _LOGGER.warning("Unlock tailgate failed: %s", res)
             self._latched_unlocked = False
             self.async_write_ha_state()
-        self.coordinator.note_command("unlock_tailgate")
+        self.coordinator.note_command("unlock_tailgate", res)
         _raise_if_failed(res, "Unlock tailgate")

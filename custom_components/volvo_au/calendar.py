@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 
 from . import climate_timers as ct
 from .button import raise_if_command_failed
+from .commands import skipped
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import ClimateTimerSlotEntity, VolvoEntity
@@ -80,9 +81,10 @@ async def async_delete_timer(coordinator: VolvoCoordinator, timer_id: str) -> No
 async def _async_done(coordinator: VolvoCoordinator, res: Any, what: str) -> None:
     if not isinstance(res, dict):
         res = {"ok": False, "error": f"unexpected reply {res!r}"}
-    coordinator.note_command("set_climate_timer")
+    coordinator.note_command("set_climate_timer", res)
     raise_if_command_failed(res, what)
-    await coordinator.async_request_refresh()
+    if not skipped(res):
+        await coordinator.async_request_refresh()
 
 
 class VolvoParkingClimateTimerCalendar(ClimateTimerSlotEntity, VolvoEntity, CalendarEntity):
