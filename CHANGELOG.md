@@ -4,12 +4,6 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
-## Unreleased
-
-### Changed
-
-- The diagnostics download shows how polling is going: how many polls have run, how long ago each section was last read by a poll, and which sections and fields the car answered with nothing (so their entities are hidden). That is the first thing to check when a sensor shows unknown.
-
 ## 0.6.0 (6 December)
 
 Everything since 0.5.15, gathered from the 0.5.16 and 0.6.0 betas.
@@ -49,6 +43,7 @@ Everything since 0.5.15, gathered from the 0.5.16 and 0.6.0 betas.
 - Fewer requests: the 10 minute poll no longer re-reads the battery, odometer, doors and locks, availability, climate and air purification while their live stream has delivered in the last 10 minutes (about 900 fewer requests a day while parked on the XC40).
 - The Charging status sensor waits 15 seconds before showing a drop from charging to idle while the car is still plugged in, so the car's brief mid-charge "idle" reports no longer flicker dashboards or set off automations. Unplugging, done and every other change still show at once.
 - Live updates is no longer called experimental.
+- The diagnostics download shows how polling is going: how many polls have run, how long ago each section was last read by a poll, and which sections and fields the car answered with nothing (so their entities are hidden). That is the first thing to check when a sensor shows unknown.
 
 ### Fixed
 
