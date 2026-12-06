@@ -23,7 +23,7 @@ from .binary_sensor import _connected
 from .button import raise_if_command_failed
 from .online import ensure_car_online
 from .powertrain import climate_action
-from .schedule import current_schedule
+from .schedule import charge_timer, current_schedule
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,7 +117,7 @@ class VolvoChargeScheduleSwitch(VolvoEntity, SwitchEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        timer = ((self.coordinator.data or {}).get("global_charge_timer") or {}).get("globalChargeTimer") or {}
+        timer = charge_timer(self.coordinator.data or {}) or {}
         return chronos.sync_attributes(timer.get("metadata")) or None
 
     async def async_turn_on(self, **kwargs: Any) -> None:

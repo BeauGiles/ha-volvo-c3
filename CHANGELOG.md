@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- The charging schedule shows a change the car hasn't confirmed yet, as the app does. A change made while the car was asleep showed the old time until the car woke, and changing the other end of the window in that time sent the old time back. Its switch's `sync_status` says `syncing` until the car has it.
+
 ## 0.6.0b1 (6 December)
 
 Everything since 0.5.15, gathered from the 0.5.16 betas.
