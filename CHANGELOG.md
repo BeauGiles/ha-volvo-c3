@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.1b2 (6 December)
+
 ### Added
 
 - Diagnostics show which C3 host Volvo's host lookup gives the account (`c3_discovery`), asked once each time the integration starts. Nothing uses it yet: this is to find out whether the integration can look its host up instead of always using the one it has built in, which may not suit cars outside Australia.
