@@ -10,7 +10,6 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 
 | Feature | How to check |
 |---|---|
-| All timer slots in use | Fill every slot, then add one more with `set_climate_timer`: it should say all slots are in use. |
 | One-off timers after they run | Set a one-off timer (repeat off) and let it run. Does its switch stay on afterwards (the XC40's did, 6 Dec), and does it run again the next week if left on? |
 | Replacing a timer switched off in the app | Switch a timer off in the app. Add an event in that timer's calendar: it should replace the timer and switch it on. |
 | Time zone | Set the charging schedule and check the time in the app matches (timers are confirmed). Most useful just after the clocks change. |
@@ -41,4 +40,4 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - Live updates: XC40, Dec 2026
 - Last command, including timer changes: XC40, Dec 2026
 - Charging status through a whole charge (no flicker to idle; unplugging shows at once): XC40, Dec 2026
-- Adding a timer with `set_climate_timer` (targeting the car, first empty slot) and changing one with `change_climate_timer` (only the time changes): XC40, Dec 2026
+- Adding a timer with `set_climate_timer` (targeting the car, first empty slot) changing one with `change_climate_timer` (only the time changes), and the error when all 8 slots are in use: XC40, Dec 2026
