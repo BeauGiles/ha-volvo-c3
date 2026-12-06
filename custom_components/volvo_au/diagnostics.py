@@ -111,6 +111,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 },
             },
             "api_calls": _api_call_diagnostics(coordinator.client),
+            "c3_discovery": getattr(coordinator.client, "c3_discovery", None),
             "extra_reads": extra,
         },
         vin=vin,

@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-from . import air_quality, chronos, climate, images, journal, ota
+from . import air_quality, chronos, climate, discovery, images, journal, ota
 from .commands import LAST_COMMAND_RESULTS, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
 from .polltiers import RateLimit, SlowTiers, call_name
 from .powertrain import CHARGING_SECTIONS
@@ -1237,6 +1237,26 @@ class VolvoClient:
         if not frame:
             return None
         return _parse_weather_report_frame(frame)
+
+    async def probe_c3_discovery(self) -> dict[str, Any]:
+        """Ask Volvo's C3 lookup which host this account belongs to, and remember the answer for diagnostics.
+
+        A probe only (issue #172): nothing switches to the host it gives. Never raises.
+        """
+        try:
+            headers = await self._auth_headers()
+            headers["Accept"] = discovery.ACCEPT
+            self._count("cnepmob")
+            async with self._session.get(discovery.URL, headers=headers) as r:
+                if r.status != 200:
+                    result = {"ok": False, "http_status": r.status, "body": (await r.text())[:200]}
+                else:
+                    result = discovery.summary(await r.json(content_type=None), API_BASE)
+        except Exception as err:  # noqa: BLE001 - a probe must never break setup
+            result = {"ok": False, "error": f"{type(err).__name__}: {err}"}
+        self.c3_discovery = result
+        _LOGGER.info("Volvo C3 host lookup: %s", result)
+        return result
 
     async def get_air_quality(self) -> dict[str, Any]:
         """Outside air quality and pollen at the car's location (see air_quality.py); ``{}`` when there is none.

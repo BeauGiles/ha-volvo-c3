@@ -151,6 +151,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     timer_actions.async_register(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await coordinator.async_start_streams()
+    # Which C3 host Volvo's lookup gives this account, for diagnostics only (issue #172). One call per start.
+    entry.async_create_background_task(hass, client.probe_c3_discovery(), name="volvo-c3-discovery-probe")
     entry.async_on_unload(coordinator.async_stop_streams)
     # The listener also fires when a rotated refresh token is saved to entry.data, so only
     # reload when the options (plate override, poll intervals) actually changed.
