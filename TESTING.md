@@ -11,7 +11,7 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Feature | How to check |
 |---|---|
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
-| Climate action and the one-off timer turning off | Run the climate on a warm day and on a cold morning (or let a one-off timer run). Climate action should show Cooling, then Heating, Off once it stops, and the one-off timer's switch should turn off when the climate ends. |
+| Climate action: Heating | Run the climate on a cold morning (or let a timer run). Climate action should show Heating, then Off once it stops. |
 | Time to charge for trip, time to minimum SoC | Plan a trip in the car that needs a charge stop, or set a minimum SoC on a charge location. Note when each sensor gets a value. |
 
 ## Needs other owners
@@ -41,3 +41,4 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - Adding a timer with `set_climate_timer` (targeting the car, first empty slot), changing one with `change_climate_timer` (only the time changes), and the error when all 8 slots are in use: XC40, Dec 2026
 - Replacing a timer switched off in the app (an event in its calendar replaces it and switches it on): XC40, Dec 2026
 - One-off timers switch themselves off after they run (12:30 timer, off at 12:30:07): XC40, Dec 2026
+- Climate action (Cooling, then Off) and Home Assistant showing a one-off timer switched off soon after its climate ends: XC40, Dec 2026
