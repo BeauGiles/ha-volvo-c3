@@ -22,7 +22,6 @@ Changes since 0.6.0b1.
 
 - A climate running with the car's ventilation at neutral (fans only) showed no `action`. It shows `ventilating`.
 - When a climate a one-off timer started ends, the timers are read again, so the timer shows switched off at once instead of up to 30 minutes later.
-
 - The charging schedule shows a change the car hasn't confirmed yet, as the app does. A change made while the car was asleep showed the old time until the car woke, and changing the other end of the window in that time sent the old time back. Its switch's `sync_status` says `syncing` until the car has it.
 
 ## 0.6.0b1 (6 December)
