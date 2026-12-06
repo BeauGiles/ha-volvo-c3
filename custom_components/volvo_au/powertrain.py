@@ -306,6 +306,7 @@ WATCHED_FIELDS = (
     ("battery", "battery", "chargingType"),
     ("battery", "battery", "chargerPowerStatus"),
     ("battery", "battery", "coldBatteryStatus"),
+    ("battery", "battery", "dischargeInfo"),
     ("odometer", "odometer", "averageSpeedKmPerHourAutomatic"),
 )
 

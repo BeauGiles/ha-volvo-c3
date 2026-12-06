@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- **Battery energy available**, **Battery energy gain when warm** and **Battery discharge power limit** sensors, from the battery's discharge info: how much energy a cold battery can give now, how much more it will once it has warmed up, and its power limit. They are hidden on cars that don't send it (the Polestar 2 and XC40 tested here don't), and come back by themselves if the car starts sending it. Thanks to [Hisingen](https://github.com/NicolasKheirallah/Hisingen) for the units.
+
 ### Changed
 
 - The same command is no longer sent twice in quick succession. While a command is on its way, or for 10 seconds after it worked, sending it again (a double tap, or an automation that fires twice) does nothing, unless another command was sent in between. A command that failed can be sent again at once. Settings count as the same command only with the same value.

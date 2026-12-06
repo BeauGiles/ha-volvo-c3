@@ -86,6 +86,18 @@ USAGE_MODE_OPTIONS = ("abandoned", "inactive", "convenience", "active", "driving
 _reported_unknown: set[str] = set()
 
 
+def _discharge_value(snap: dict[str, Any], field: str) -> float | None:
+    """A value from the battery's discharge info. Proto3 JSON leaves a zero out, so a field missing from a
+    discharge info that is there reads 0."""
+    info = _path(snap, "battery", "battery", "dischargeInfo")
+    if not isinstance(info, dict):
+        return None
+    try:
+        return round(float(info.get(field) or 0), 2)
+    except (TypeError, ValueError):
+        return None
+
+
 def _enum_state(raw: Any, options: tuple[str, ...], *prefixes: str) -> str | None:
     """Turn a backend enum such as ``CHARGING_STATUS_V2_IDLE`` into its option key (``idle``).
 
@@ -330,6 +342,45 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         value_fn=lambda s: _enum_state(
             _path(s, "battery", "battery", "coldBatteryStatus"), COLD_BATTERY_STATUS_OPTIONS, "COLD_BATTERY_STATUS_"
         ),
+    ),
+    # Battery field 27, discharge info: what a cold battery can give now (energy available, the gain once it has
+    # warmed up, the power limit). Hidden when the car's battery reply never has it; thanks to Hisingen
+    # (NicolasKheirallah/Hisingen) for the units.
+    VolvoSensorDescription(
+        key="discharge_energy_available",
+        requires_charging=True,
+        translation_key="discharge_energy_available",
+        icon="mdi:battery-snowflake",
+        device_class=SensorDeviceClass.ENERGY_STORAGE,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        requires_data="battery.dischargeInfo",
+        value_fn=lambda s: _discharge_value(s, "energyAvailable"),
+    ),
+    VolvoSensorDescription(
+        key="discharge_energy_increase",
+        requires_charging=True,
+        translation_key="discharge_energy_increase",
+        icon="mdi:battery-plus-variant",
+        device_class=SensorDeviceClass.ENERGY_STORAGE,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        requires_data="battery.dischargeInfo",
+        value_fn=lambda s: _discharge_value(s, "energyAvailableIncrease"),
+    ),
+    VolvoSensorDescription(
+        key="discharge_power_limit",
+        requires_charging=True,
+        translation_key="discharge_power_limit",
+        icon="mdi:speedometer-slow",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        requires_data="battery.dischargeInfo",
+        value_fn=lambda s: _discharge_value(s, "powerLimit"),
     ),
     VolvoSensorDescription(
         key="charging_type",

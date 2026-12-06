@@ -1730,3 +1730,20 @@ def test_car_images_sensor_shows_every_picture(volvo):
     assert sensor.entity_picture == url.format(5)
     sensor.coordinator = SimpleNamespace(data={"car_images": None})
     assert sensor.native_value is None and sensor.extra_state_attributes == {} and sensor.entity_picture is None
+
+
+def test_discharge_info_sensors(volvo):
+    # Battery field 27, as Volvo's JSON names it. The XC40 doesn't send it, so the sensors are hidden there.
+    hidden = volvo.powertrain.sections_without_data({"battery": {"battery": XC40_BATTERY}})
+    assert "battery.dischargeInfo" in hidden
+    info = {"energyAvailable": 52.5, "energyAvailableIncrease": 6.25, "powerLimit": 120.0}
+    snap = {"battery": {"battery": {**XC40_BATTERY, "dischargeInfo": info}}}
+    assert "battery.dischargeInfo" not in volvo.powertrain.sections_without_data(snap)
+    by_key = {d.key: d for d in volvo.sensor.SENSORS}
+    keys = ("discharge_energy_available", "discharge_energy_increase", "discharge_power_limit")
+    assert [by_key[k].value_fn(snap) for k in keys] == [52.5, 6.25, 120.0]
+    assert all(by_key[k].requires_data == "battery.dischargeInfo" for k in keys)
+    # Proto3 JSON leaves a zero out: no gain once warm reads 0, and no discharge info at all reads unknown.
+    no_gain = {"battery": {"battery": {"dischargeInfo": {"energyAvailable": 60.0, "powerLimit": 150.0}}}}
+    assert by_key["discharge_energy_increase"].value_fn(no_gain) == 0.0
+    assert by_key["discharge_energy_available"].value_fn({"battery": {"battery": XC40_BATTERY}}) is None
