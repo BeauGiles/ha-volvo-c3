@@ -527,6 +527,10 @@ class VolvoClient:
         app_installation_id: str = DEFAULT_APP_INSTALLATION_ID,
     ) -> None:
         self._tiers = SlowTiers()
+        # The C3 host: looked up once from Volvo's host lookup on the first request, else the built-in API_BASE.
+        self.api_base = API_BASE
+        self.c3_discovery: dict[str, Any] | None = None
+        self._host_lock = asyncio.Lock()
         # Requests per method since setup (shown in diagnostics), and the "too many requests" pause.
         self.api_calls: Counter[str] = Counter()
         self.api_calls_since = datetime.now(UTC)
@@ -673,7 +677,7 @@ class VolvoClient:
         if with_vin:
             headers["vin"] = self.vin
         self._count(path)
-        async with self._session.get(API_BASE + path, headers=headers) as r:
+        async with self._session.get(await self._base() + path, headers=headers) as r:
             if r.status != 200:
                 self._check_limited(path, r.status, headers=r.headers)
                 raise VolvoApiError(f"GET {path}: {r.status} {await r.text()}")
@@ -690,7 +694,7 @@ class VolvoClient:
         )
         self._count(path)
         async with self._session.post(
-            API_BASE + path, headers=headers, data=json.dumps(body)
+            await self._base() + path, headers=headers, data=json.dumps(body)
         ) as r:
             if r.status != 200:
                 self._check_limited(path, r.status, headers=r.headers)
@@ -714,7 +718,7 @@ class VolvoClient:
         headers.update({"Accept": "application/x-ndjson", "Content-Type": "application/x-ndjson", "vin": self.vin})
         timeout = aiohttp.ClientTimeout(total=None, connect=15, sock_read=STREAM_IDLE_TIMEOUT)
         self._count(path)
-        async with self._session.post(API_BASE + path, headers=headers, data=json.dumps(body), timeout=timeout) as r:
+        async with self._session.post(await self._base() + path, headers=headers, data=json.dumps(body), timeout=timeout) as r:
             if r.status != 200:
                 self._check_limited(path, r.status, headers=r.headers)
                 raise VolvoApiError(f"POST {path}: {r.status} {(await r.text())[:200]}")
@@ -742,7 +746,7 @@ class VolvoClient:
 
     async def _parked_location_frames(self, body: bytes, headers: dict[str, str], timeout: httpx.Timeout):
         async with httpx.AsyncClient(http2=True, timeout=timeout) as cli:
-            async with cli.stream("POST", API_BASE + _PARKED_LOCATIONS, headers=headers, content=body) as r:
+            async with cli.stream("POST", await self._base() + _PARKED_LOCATIONS, headers=headers, content=body) as r:
                 grpc_status = r.headers.get("grpc-status")
                 self._check_limited(_PARKED_LOCATIONS, r.status_code, grpc_status, r.headers)
                 if r.status_code != 200 or grpc_status not in (None, "0"):
@@ -924,13 +928,14 @@ class VolvoClient:
         if path.startswith("/invocation."):
             timeout = max(timeout, COMMAND_TIMEOUT_S)
         self._count(path)
+        url = await self._base() + path
         t0 = time.monotonic()
         # What arrived so far. _do fills it while it reads, so it is still there when a timeout ends the read.
         prog: dict[str, Any] = {"http_status": None, "headers": {}, "buf": b"", "times": [], "headers_at": None}
 
         def _do() -> None:
             with httpx.Client(http2=True, timeout=timeout) as cli:
-                with cli.stream("POST", API_BASE + path, headers=headers, content=body) as r:
+                with cli.stream("POST", url, headers=headers, content=body) as r:
                     prog["http_status"] = r.status_code
                     prog["headers"] = dict(r.headers)
                     prog["headers_at"] = round(time.monotonic() - t0, 1)
@@ -1162,10 +1167,11 @@ class VolvoClient:
         loop = asyncio.get_running_loop()
 
         self._count(path)
+        url = await self._base() + path
 
         def _do() -> bytes | None:
             with httpx.Client(http2=True, timeout=timeout) as cli:
-                with cli.stream("POST", API_BASE + path, headers=headers, content=body) as r:
+                with cli.stream("POST", url, headers=headers, content=body) as r:
                     grpc_status = r.headers.get("grpc-status")
                     self._check_limited(path, r.status_code, grpc_status, r.headers)
                     if r.status_code != 200 or (grpc_status not in (None, "0")):
@@ -1238,24 +1244,40 @@ class VolvoClient:
             return None
         return _parse_weather_report_frame(frame)
 
-    async def probe_c3_discovery(self) -> dict[str, Any]:
-        """Ask Volvo's C3 lookup which host this account belongs to, and remember the answer for diagnostics.
+    async def _base(self) -> str:
+        """The C3 host to send requests to: looked up once (the first time it's needed), else the built-in one."""
+        if self.c3_discovery is None:
+            async with self._host_lock:
+                if self.c3_discovery is None:
+                    await self.look_up_c3_host()
+        return self.api_base
 
-        A probe only (issue #172): nothing switches to the host it gives. Never raises.
+    async def look_up_c3_host(self) -> dict[str, Any]:
+        """Ask Volvo's C3 host lookup which host this account belongs to, as Polestar C3 and the Volvo Cars app do.
+
+        Uses the host it gives; if the lookup fails or gives something unexpected, keeps the built-in API_BASE.
+        The answer is kept for diagnostics. Never raises.
         """
         try:
             headers = await self._auth_headers()
             headers["Accept"] = discovery.ACCEPT
             self._count("cnepmob")
-            async with self._session.get(discovery.URL, headers=headers) as r:
+            async with self._session.get(
+                discovery.URL, headers=headers, timeout=aiohttp.ClientTimeout(total=15)
+            ) as r:
                 if r.status != 200:
                     result = {"ok": False, "http_status": r.status, "body": (await r.text())[:200]}
                 else:
                     result = discovery.summary(await r.json(content_type=None), API_BASE)
-        except Exception as err:  # noqa: BLE001 - a probe must never break setup
+        except Exception as err:  # noqa: BLE001 - the built-in host still works if the lookup doesn't
             result = {"ok": False, "error": f"{type(err).__name__}: {err}"}
+        self.api_base = discovery.base_url(result) or API_BASE
+        result["using"] = self.api_base
         self.c3_discovery = result
-        _LOGGER.info("Volvo C3 host lookup: %s", result)
+        if self.api_base == API_BASE:
+            _LOGGER.debug("Volvo C3 host: %s (lookup: %s)", self.api_base, result)
+        else:
+            _LOGGER.info("Volvo C3 host lookup gives %s, instead of the built-in %s", self.api_base, API_BASE)
         return result
 
     async def get_air_quality(self) -> dict[str, Any]:
@@ -1269,7 +1291,7 @@ class VolvoClient:
         headers = await self._auth_headers()
         headers.update({"Accept": "application/json", "Accept-Language": "en", "vin": self.vin})
         self._count(air_quality.PATH)
-        async with self._session.get(API_BASE + air_quality.PATH.format(vin=self.vin), headers=headers) as r:
+        async with self._session.get(await self._base() + air_quality.PATH.format(vin=self.vin), headers=headers) as r:
             if r.status in (403, 404):
                 _LOGGER.debug("air quality not offered for this car (%s); asking again in a day", r.status)
                 self._air_quality_off_until = time.monotonic() + _AIR_QUALITY_RETRY_SECONDS

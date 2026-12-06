@@ -148,6 +148,11 @@ def _client(status, body, captured):
         return {"Authorization": "Bearer t"}
 
     client._auth_headers = auth_headers
+
+    async def base():
+        return "https://cepmobtoken.kr.prod.c3.volvocars.com"
+
+    client._base = base
     client._count = lambda path: captured.setdefault("counted", path)
     client._check_limited = lambda *a, **k: None
 
@@ -157,7 +162,7 @@ def _client(status, body, captured):
 
     client._session = SimpleNamespace(get=get)
     client.get_air_quality.__func__.__globals__.update(
-        air_quality=aq, API_BASE="https://cepmobtoken.kr.prod.c3.volvocars.com", time=_CLOCK,
+        air_quality=aq, time=_CLOCK,
         _AIR_QUALITY_RETRY_SECONDS=86400.0,
         VolvoApiError=type("VolvoApiError", (Exception,), {}),
         _LOGGER=SimpleNamespace(debug=lambda *a, **k: None),

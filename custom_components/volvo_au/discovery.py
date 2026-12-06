@@ -2,13 +2,14 @@
 
 Pure Python (no Home Assistant or HTTP imports) so it can be tested on its own.
 
-For now this is a probe only: the integration still uses API_BASE (const.py), and the answer is shown in diagnostics
-to find out whether the lookup accepts a Volvo ID token and which host it gives (issue #172).
+The integration uses the host the lookup gives, and falls back to the built-in API_BASE (const.py) if the lookup
+fails or gives something unexpected (issue #172). The answer is shown in diagnostics.
 """
 
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 URL = "https://cnepmob.volvocars.com/"
 ACCEPT = "application/volvo.cloud.cnepmob.v1+json"
@@ -35,3 +36,17 @@ def summary(reply: Any, api_base: str) -> dict[str, Any]:
         "in_use": api_base,
         "matches_in_use": (url.rstrip("/") == api_base.rstrip("/")) if isinstance(url, str) else None,
     }
+
+
+def base_url(result: dict[str, Any]) -> str | None:
+    """The C3 base URL from a summary, if it's an https Volvo Cars host; else None (use the built-in one)."""
+    if not result.get("ok"):
+        return None
+    url = (result.get("c3") or {}).get("url")
+    if not isinstance(url, str):
+        return None
+    parsed = urlsplit(url.strip())
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not host.endswith(".volvocars.com") or parsed.path.strip("/"):
+        return None
+    return f"https://{parsed.netloc}"
