@@ -177,6 +177,38 @@ INVALIDATED_BY: dict[str, tuple[str, ...]] = {
 }
 
 
+# A read counts as made at the start of the poll it belongs to, and a read made between polls (a command's
+# follow-up read, the Refresh button, a pushed stream line) as made at the poll before it. So a tier stays on the
+# poll grid: with 10 minute polls an hourly reader is read every 6th poll, not every 7th. Comparing the real read
+# time instead let every reader slip one poll each time (6 December: hourly reads came every 70 minutes, 30 minute
+# reads every 40). Home Assistant can start a poll up to a second short of the interval, hence the slack.
+POLL_GRID_SLACK_SECONDS = 5.0
+
+
+class PollGrid:
+    """The start times of recent scheduled polls. Pure Python, no clock of its own."""
+
+    def __init__(self, keep: int = 64) -> None:
+        self._starts: list[float] = []
+        self._keep = keep
+
+    def poll_started(self, at: float) -> None:
+        if not self._starts or at > self._starts[-1]:
+            self._starts.append(at)
+            del self._starts[: -self._keep]
+
+    def snap(self, at: float) -> float:
+        """The start of the latest poll at or before ``at``; ``at`` itself when there is none."""
+        for start in reversed(self._starts):
+            if start <= at:
+                return start
+        return at
+
+    def fresh(self, read_at: float, ttl: float, now: float) -> bool:
+        """A reader read at ``read_at`` isn't due yet at ``now``."""
+        return now - self.snap(read_at) < ttl - POLL_GRID_SLACK_SECONDS
+
+
 class SlowTiers:
     def __init__(
         self,
@@ -188,6 +220,7 @@ class SlowTiers:
         self._in_use_ttls = IN_USE_TTLS if in_use_ttls is None else in_use_ttls
         self._clock = clock
         self._store: dict[str, tuple[float, Any]] = {}
+        self.grid = PollGrid()
         # Set by the coordinator from the latest data: the car is awake (IN_USE_TTLS), a charger is connected
         # (PLUGGED_IN_TTLS).
         self.in_use = False
@@ -213,7 +246,11 @@ class SlowTiers:
         if entry is None:
             return False, None
         stored_at, value = entry
-        return self._clock() - stored_at < self.ttl(name), value
+        return self.grid.fresh(stored_at, self.ttl(name), self._clock()), value
+
+    def poll_started(self) -> None:
+        """A scheduled poll is about to decide which readers are due."""
+        self.grid.poll_started(self._clock())
 
     def has(self, name: str) -> bool:
         return name in self._store

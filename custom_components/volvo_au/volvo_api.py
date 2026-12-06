@@ -1755,6 +1755,7 @@ class VolvoClient:
             due = dict(readers)
         else:
             # Slow readers are served from cache until their tier is due (see polltiers.py).
+            self._tiers.poll_started()
             due = {n: fn for n, fn in readers.items() if not (self._tiers.is_slow(n) and self._tiers.cached(n)[0])}
         # Run concurrently — gateway handles parallel requests fine
         fetched = dict(zip(due.keys(), await asyncio.gather(*(fn() for fn in due.values()), return_exceptions=True)))

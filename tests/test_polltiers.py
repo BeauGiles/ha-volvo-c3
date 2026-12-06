@@ -23,9 +23,9 @@ def test_value_is_fresh_until_its_tier_is_due():
     tiers = polltiers.SlowTiers({"weather": 900.0}, clock)
     assert tiers.cached("weather") == (False, None)  # nothing yet: must read
     tiers.put("weather", {"temperature_c": 21})
-    clock.t += 899
+    clock.t += 894
     assert tiers.cached("weather") == (True, {"temperature_c": 21})
-    clock.t += 2
+    clock.t += 2  # within POLL_GRID_SLACK_SECONDS of the tier: a poll that starts a moment early still reads it
     fresh, stale = tiers.cached("weather")
     assert fresh is False and stale == {"temperature_c": 21}  # due, but a stale fallback is kept
 
@@ -234,3 +234,44 @@ def test_old_default_intervals_are_moved_to_the_new_ones_once():
     assert (chosen["idle_interval"], chosen["active_interval"]) == (180, 60)  # a deliberate choice is kept
     later = {"idle_interval": 300, "active_interval": 60, "intervals_0_5_14": True}
     assert migrate(later, 600, 120) is None  # 300/60 chosen after the move stays
+
+
+def test_a_tier_stays_on_the_poll_grid():
+    """6 December: a read stored a moment after its poll started made the matching later poll miss it by
+    milliseconds, so hourly readers came every 70 minutes and 30 minute ones every 40."""
+    clock = Clock()
+    tiers = polltiers.SlowTiers({"air_quality": 3600.0, "climate_timers": 1800.0}, clock)
+    reads = {"air_quality": [], "climate_timers": []}
+    for poll in range(13):  # two hours of 10 minute polls, each read finishing 0.8 s after its poll starts
+        clock.t = 1000.0 + poll * 600.0 - (0.4 if poll % 2 else 0.0)  # Home Assistant may start a poll a bit early
+        tiers.poll_started()
+        due = [name for name in reads if not tiers.cached(name)[0]]
+        clock.t += 0.8
+        for name in due:
+            tiers.put(name, {"x": poll})
+            reads[name].append(poll)
+    assert reads == {"air_quality": [0, 6, 12], "climate_timers": [0, 3, 6, 9, 12]}
+
+
+def test_a_read_between_polls_counts_from_the_poll_before():
+    clock = Clock()
+    tiers = polltiers.SlowTiers({"climate_timers": 1800.0}, clock)
+    tiers.poll_started()  # poll at 1000
+    clock.t = 1250.0
+    tiers.put("climate_timers", [])  # a command's follow-up read
+    clock.t = 1000.0 + 1800.0
+    tiers.poll_started()
+    assert not tiers.cached("climate_timers")[0]  # due 30 minutes after the 1000 poll, not at the 40 minute one
+
+
+def test_the_15_minute_tier_still_reads_every_second_poll():
+    clock = Clock()
+    tiers = polltiers.SlowTiers({"weather": 900.0}, clock)
+    reads = []
+    for poll in range(7):
+        clock.t = 1000.0 + poll * 600.0
+        tiers.poll_started()
+        if not tiers.cached("weather")[0]:
+            tiers.put("weather", {})
+            reads.append(poll)
+    assert reads == [0, 2, 4, 6]
