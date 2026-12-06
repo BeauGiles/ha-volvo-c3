@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -10,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_VIN, DOMAIN
+from .powertrain import sections_without_data, seconds_since
 from .redact import redact
 
 # Identifying values in the car record, scrubbed wherever they turn up (raw replies have no key names to go by).
@@ -90,6 +92,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
             "snapshot": coordinator.data,
             "polling": {
                 "update_interval_s": interval.total_seconds() if interval else None,
+                "poll_count": getattr(coordinator, "_poll_count", 0),
+                # Seconds since each section was last read by a poll (a healthy live stream is read less often).
+                "seconds_since_poll_read": seconds_since(coordinator.__dict__.get("_polled_at"), time.time()),
+                # Sections and fields the car answered with nothing, so their entities are hidden.
+                "sections_without_data": sorted(sections_without_data(coordinator.data)),
                 "last_update_success": coordinator.last_update_success,
                 "live_updates": coordinator._live_updates,
                 "streams": streams,

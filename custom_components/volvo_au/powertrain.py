@@ -341,6 +341,13 @@ def sections_without_data(snapshot) -> frozenset:
     return frozenset(empty)
 
 
+def seconds_since(read_at: Any, now: float) -> dict[str, int]:
+    """Seconds since each section was last read by a poll, from ``{section: epoch seconds}``, for diagnostics."""
+    if not isinstance(read_at, dict):
+        return {}
+    return {name: round(now - at) for name, at in sorted(read_at.items()) if isinstance(at, (int, float))}
+
+
 def service_attributes(warning: Any) -> dict[str, str]:
     """How urgent a service warning is and what triggers it (empty while there is no warning).
 
