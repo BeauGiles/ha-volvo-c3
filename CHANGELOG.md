@@ -6,103 +6,43 @@ Dates are 2026.
 
 ## Unreleased
 
+Everything since 0.5.15, gathered from the 0.5.16 betas.
+
+### Upgrading from 0.5.15
+
+- Parking climate timers are now behind the **Climate timers** option (Configure, off by default), like the driving journal. If you had a timer calendar enabled, the option is turned on for you, so nothing disappears. With the option off the timers aren't read at all.
+- Empty timer slots are hidden instead of disabled. Home Assistant reloads the integration once after updating to do this. Slots you disabled or hid yourself are left alone.
+- The climate, air purification and charging schedule switches, the charging schedule times, and the amp limit and target SoC numbers raise an error when Volvo refuses the command, as the buttons and locks already did. An automation that used to carry on after a refused command now stops there.
+- Cars without a charging plug (petrol, diesel, mild hybrid) lose their battery and charging entities. They are disabled, not deleted, and come back by themselves if the car's record changes. Electric cars and plug-in hybrids are unaffected.
+- Entity IDs don't change, and nothing else needs doing.
+
+### Added
+
+- **Outside air quality and pollen** at the car's location, as the app's air quality card shows them, read hourly. They are attributes of the **Weather condition** sensor: `air_quality` (good, moderate or poor), `air_quality_index` (only where the provider gives one; Australia doesn't), `air_quality_time`, each pollutant's concentration (`pm25`, `pm10`, `no2`, `o3`, `co`, `so2`) with `<pollutant>_level`, `pollutant_unit`, and `pollen_<type>` (none to very high). What's there varies by country and season. Where it isn't offered, it's asked again once a day or with the Refresh button.
+- **Weather condition** sensor: cloudy, partly cloudy, sunny, rainy or snowy, from the weather report the outside temperature comes from (it used to be an attribute of Outside temperature). The icon follows the weather.
+- **Climate timers** (with the option on):
+  - A **Climate timer** switch per slot turns a timer on or off without deleting it, as the app's timer list does. Attributes give the ready time, days, repeat and `sync_status` (`synced`, or `pending` until the car has the change).
+  - Switches and calendars are named after their timer, as the app lists them (**Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**) and follow it when it changes. Entity IDs stay `climate_timer_1`, `parking_climate_timer_1` and so on.
+  - **Next climate timer** sensor: when a switched-on timer next has the car ready, with that timer's details.
+  - `set_climate_timer` adds a new timer in the car's first empty slot: target the car, or any of its entities. It can set a one-off timer on several days (it runs once, on the next of them), which a calendar event can't. When all slots are in use it says so.
+  - `change_climate_timer` changes a timer in place (target its switch or calendar), only the fields given: ready time, days, repeat, on or off.
+  - `delete_climate_timer` deletes the timer of a Climate timer switch. Volvo then moves the later timers down a slot, so an automation that names a timer switch by entity ID can end up pointing at a different timer.
+- **Last command** sensor (diagnostic): how Volvo answered the last command sent from Home Assistant: Sent, or Failed with the reason ("privacy mode is on in the car", "another command is still in progress" and so on). Done and Delivered show only when Volvo's reply says so. Climate timer changes are included. Commands from the Volvo Cars app don't show here.
+- **Car images** sensor (diagnostic): every picture Volvo has of the car as built, as attributes (`exterior_studio_side_left`, `interior_studio_driver`, the app's top-view layers, `paint_colour` and so on, with `exterior_back`, `exterior_front`, `exterior_side_left` and `exterior_side_right` for Lovelace car cards). One request a day, kept out of the recorder.
+
 ### Changed
 
-- The Climate timers option and README say what the XC40 actually does with timers: 22°C, and seat and steering wheel heating on by themselves when it's cold outside. They used to say the settings stay in the Volvo app, which has none.
-- README: Live updates is no longer called experimental. Feature table: Weather condition, air quality and the timer calendars are marked supported on both cars; the adaptive polling note says charging only speeds up polls when the battery isn't streaming.
-- `set_climate_timer` always adds a new timer, in the car's first empty slot, and says so when all slots are in use. Target the car, or any of its entities (a Climate timer switch, say): the target only says which car. It used to replace the timer in the targeted switch's slot. An assistant such as Assist or Claude can now add a timer without finding a hidden empty slot.
-- New `change_climate_timer` action: changes the timer of a Climate timer switch or timer calendar in place, only the fields given (ready time, days, repeat, on or off). Last command shows it as "Change climate timer". To change a timer from an automation, use this instead of `set_climate_timer`.
-- The `set_climate_timer` **Ready at** field reads "When you plan to leave. The car is ready by then.", as the Volvo app asks it.
-- README: deleting a timer moves the later timers down a slot.
+- Up to eight climate timer slots (as many as the car allows; the XC40 allows eight) instead of three. Timer switches and calendars are under **Configuration** on the device page. A car that says it has no weekday timers gets no timer entities and isn't asked for its timers. Setting a timer the car can't hold is refused before anything is sent.
+- The Climate timers option says what the XC40 does: timers have no temperature or seat heating settings; it uses 22°C and turns seat and steering wheel heating on by itself when it's cold outside.
+- Fewer requests: the 10 minute poll no longer re-reads the battery, odometer, doors and locks, availability, climate and air purification while their live stream has delivered in the last 10 minutes (about 900 fewer requests a day while parked on the XC40).
+- The Charging status sensor waits 15 seconds before showing a drop from charging to idle while the car is still plugged in, so the car's brief mid-charge "idle" reports no longer flicker dashboards or set off automations. Unplugging, done and every other change still show at once.
+- Live updates is no longer called experimental.
 
 ### Fixed
 
-- Slow reads come as often as they should. Each one slipped a poll every time: with the 10 minute poll, hourly reads (air quality and pollen, software) came every 70 minutes and 30 minute reads (charge and timer settings) every 40. A read now counts as made at the start of its poll, and a read between polls (after a command, the Refresh button, a live update) as made at the poll before. No extra requests.
-- Diagnostics name REST requests by their path: the air quality read is counted as `air-quality/current-conditions` and the car record as `car-information/car` under `api_calls`, instead of `{vin}` and `car`.
-
-## 0.5.16b10 (5 December)
-
-### Changed
-
-- Outside air quality and pollen are now attributes of the **Weather condition** sensor instead of a sensor each, so they no longer crowd the device page: `air_quality` (good, moderate or poor), `air_quality_index` (only where the provider gives one), `air_quality_time`, each pollutant's concentration (`pm25`, `pm10`, `no2`, `o3`, `co`, `so2`) with `<pollutant>_level`, `pollutant_unit`, and `pollen_<type>` (none to very high). The separate sensors from 0.5.16b9 are removed when the integration loads. Still one request an hour. Matches Polestar C3.
-- Climate timer switches are under **Configuration** on the device page instead of Controls. They still work in automations and dashboards as before. Matches Polestar C3.
-
-## 0.5.16b9 (5 December)
-
-### Added
-
-- **Outside air quality and pollen** at the car's location, as the app's air quality card shows them. Read hourly from `GET /air-quality/current-conditions/{vin}` on the same host and sign-in as the other REST calls (the Volvo app's OutsideAirQualityService). Sensors appear only for what the reply holds, so they vary by country and season. Matches Polestar C3.
-  - **Outside air quality**: good, moderate or poor (the worst pollutant), with each pollutant's level as attributes.
-  - **Outside air quality index**: only where the provider gives an index. In Australia it sends none (-1), so this sensor doesn't appear.
-  - One sensor per pollutant (PM2.5, PM10, nitrogen dioxide, ozone, carbon monoxide, sulphur dioxide) with its concentration in µg/m³ and its level as an attribute.
-  - One sensor per pollen type (grass, birch, ragweed, alder, ash, oak, olive, pine, mugwort, cottonwood, hazel), from none to very high, with the plants' levels as an attribute.
-  - Where it isn't offered (403 or 404), nothing is added and it is asked again once a day or with the Refresh button, as on Polestar C3.
-- **Weather condition** sensor: cloudy, partly cloudy, sunny, rainy or snowy, from the weather report the outside temperature already comes from (it was an attribute of Outside temperature). The icon follows the state (mdi:weather-cloudy, -partly-cloudy, -sunny, -rainy, -snowy, from `icons.json`); entity ID `sensor.<car>_weather_condition` in both integrations. Unknown when the car doesn't send one. Matches Polestar C3.
-
-## 0.5.16b8 (5 December)
-
-### Fixed
-
-- Turning a climate timer off from Home Assistant now switches it off. The timer was sent without its on/off field when off (and without any other field that was 0), and Volvo keeps the old value of a field that is missing, so the timer stayed on although Volvo answered "sent". Every field is now sent, as Polestar C3 already did.
-
-## 0.5.16b7 (5 December)
-
-### Changed
-
-- Climate timer switches and calendars are named after their timer, as the app lists them: **Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**, **Climate calendar 07:00 Mon–Fri**. The name follows the timer when it changes in the app; entity IDs stay `climate_timer_1`, `parking_climate_timer_1` and so on, so automations are unaffected. Calendar events use the same name. Matches Polestar C3.
-- Empty timer slots are hidden instead of disabled, and show again by themselves when a timer is added to them (from the app or with `set_climate_timer`). Slots that were added disabled are enabled and hidden once, which reloads the integration once after updating. Slots you disabled or hid yourself are left alone.
-
-## 0.5.16b6 (5 December)
-
-### Added
-
-- **Climate timers option** (off by default, under Configure), like the driving journal. It turns on everything for the parking climate timers; with it off the timers are not read at all (one request fewer every 5 to 30 minutes). If a timer calendar was enabled before this version, the option is turned on for you, so nothing disappears. Matches Polestar C3 0.6.11b6.
-- **Climate timer switches**, one per slot: turn a timer on or off without deleting it, as the app's timer list does. Attributes give the ready time, days, repeat and `sync_status` (`synced`, or `pending` until the car has the change).
-- **Next climate timer** sensor: when a switched-on timer next has the car ready, with that timer's details as attributes.
-- **`set_climate_timer` and `delete_climate_timer` actions**, targeting a Climate timer switch. `set_climate_timer` can set a one-off timer on several days (runs once, on the next of them), which a calendar event can't express.
-
-### Changed
-
-- Up to eight timer slots (as many as the car allows; the XC40 allows eight) instead of three, so timers made in the app in slots 4 to 8 show up. Three when the car record doesn't give a number, as before; none (and no timer requests) on a car that says it has no weekday timers, even with the option on. A slot that holds a timer when the integration starts is enabled by default; empty ones are added disabled.
-- Setting a timer checks the car allows it first: repeating timers need `supportsParkingClimatizationRepeatedWeekdayTimers`, one-off timers `supportsParkingClimatizationUnrepeatedWeekdayTimers` (both true on the XC40).
-
-## 0.5.16b5 (30 November)
-
-### Added
-
-- A Last command sensor (diagnostic) shows how Volvo answered the last command sent from Home Assistant: Sent, or Failed with the reason ("privacy mode is on in the car", "another command is still in progress", "no final answer from the car after 60 s" and so on). Done and Delivered show only if Volvo's reply says so; for commands that worked it has so far only said it took them. Attributes give the command ("Unlock", "Start climate", "Set amp limit" and so on), the reason and when it was sent. Commands from the Volvo Cars app don't show here. Polestar C3 has the same sensor, and the Volvo car card uses it to say why a command failed.
-
-### Changed
-
-- The climate, air purification and charging schedule switches, the charging schedule times, and the amp limit and target SoC numbers now report a command Volvo refused as an error, like the buttons and locks already did. They used to only write a warning to the log, so the switch or dashboard looked as if it had worked.
-
-## 0.5.16b4 (30 November)
-
-### Fixed
-
-- Stopping the climate a few seconds after starting it could leave it running: Volvo accepts the stop, but if the car hasn't begun the start yet it starts anyway and runs its full session (seen on a Polestar 2 on the same backend). When a stop is sent within a minute of a start that the car hasn't reported yet, and the car then reports the climate starting or running within 90 seconds, the stop is sent once more. Matches Polestar C3 0.6.11b3.
-
-## 0.5.16b3 (30 November)
-
-### Changed
-
-- The Charging status sensor waits 15 seconds before showing a drop from charging to idle while the car is still plugged in. The car sometimes reports idle for 5 to 10 seconds in the middle of a charge, which made dashboards flicker and set off automations waiting for charging to stop. Unplugging, done and every other change still show at once.
-
-## 0.5.16b2 (29 November)
-
-### Added
-
-- A Car images sensor with every picture Volvo has of the car as built (paint, wheels and trim), read with one request a day. Each picture is an attribute named after it, such as `exterior_studio_side_left`, `exterior_studio_rear`, `interior_studio_driver`, and the app's top-view layers (`top_view_component_lfdo` for the left front door open, `top_view_component_chargingcable_charging`, and so on; a layer with several frames is a list). `exterior_back`, `exterior_front`, `exterior_side_left` and `exterior_side_right` repeat the studio pictures under the names Lovelace car cards look for, and `paint_colour` gives the paint as a hex colour. The state is the number of pictures and the sensor's own picture is the car. The links load in the browser straight from Volvo, and the attributes are kept out of the recorder database.
-
-### Changed
-
-- Cars without a charging plug (petrol, diesel and mild hybrid) no longer get battery and charging entities, battery stream or charging reads. A car counts as having no plug when its record gives an engine type of plain petrol or diesel (Volvo's public API gives plug-in hybrids their own fuel type, and mild hybrids plain petrol or diesel), or an engine and a battery capacity of 0, or when a car with an engine answers its first battery read without a charge level (checked once, at start-up; a failed read doesn't count). This is an assumption, as no such car has been tested yet. An electric car is never counted, and a hybrid whose record and battery read don't say keeps everything, as before. Hidden: state of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, current and voltage, time to full, time to charge for trip and to minimum SoC, average energy consumption, Plugged in, At charge location, Charging schedule overridden, Last charging error, the Charging and Charging schedule switches, charging schedule times, target SoC and its mode, and the charging amp limit. The Fuel filler flap stays. Entities hidden this way are disabled, not deleted, and come back by themselves if the record changes.
-
-## 0.5.16b1 (29 November)
-
-### Changed
-
-- The 10-minute poll no longer re-reads the battery, odometer, doors and locks, availability, climate and air purification while their live stream has delivered in the last 10 minutes. Each stream connection opens with the car's current state, but the poll only trusted streams that Volvo had pushed an update on, and while parked none do, so these six were read twice: by the stream every 7 minutes and by the poll every 10. On the test car that is about 900 fewer requests a day while parked (around 3,350 down to 2,450). A stream that stays open without sending anything is still polled after 10 minutes.
+- Slow reads come as often as they should. Hourly reads (air quality and pollen, software) came every 70 minutes and 30 minute reads (charge and timer settings) every 40, because each slipped one poll. No extra requests.
+- Stopping the climate a few seconds after starting it no longer leaves it running: the stop is sent once more if the car starts anyway.
+- Diagnostics name REST requests by their path under `api_calls` (the air quality read as `air-quality/current-conditions`, the car record as `car-information/car`), instead of `{vin}` and `car`.
 
 ## 0.5.15 (29 November)
 
