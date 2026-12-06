@@ -4,6 +4,12 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+### Changed
+
+- **Climate running status** moved to the diagnostic entities, next to Climate request type. The Climate switch, Climate active and Climate action show the same thing on the device page. Its entity ID and states don't change.
+
 ## 0.6.0b2 (6 December)
 
 Changes since 0.6.0b1.

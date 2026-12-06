@@ -602,6 +602,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         icon="mdi:air-conditioner",
         device_class=SensorDeviceClass.ENUM,
         options=list(climate.RUNNING_STATUS_OPTIONS),
+        entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=climate_running_status,
     ),
     VolvoSensorDescription(
