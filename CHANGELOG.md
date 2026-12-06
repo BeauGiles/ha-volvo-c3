@@ -6,10 +6,17 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- `set_climate_timer` always adds a new timer, in the car's first empty slot, and says so when all slots are in use. Target the car, or any of its entities (a Climate timer switch, say): the target only says which car. It used to replace the timer in the targeted switch's slot. An assistant such as Assist or Claude can now add a timer without finding a hidden empty slot.
+- New `change_climate_timer` action: changes the timer of a Climate timer switch or timer calendar in place, only the fields given (ready time, days, repeat, on or off). Last command shows it as "Change climate timer". To change a timer from an automation, use this instead of `set_climate_timer`.
+- The `set_climate_timer` **Ready at** field reads "When you plan to leave. The car is ready by then.", as the Volvo app asks it.
+- README: deleting a timer moves the later timers down a slot.
+
 ### Fixed
 
-- Slow reads come as often as they should. Each one slipped a poll every time: with the 10 minute poll, hourly reads (air quality and pollen, software) came every 70 minutes and 30 minute reads (charge and timer settings) every 40. A read now counts as made at the start of its poll, and a read between polls (after a command, the Refresh button, a live update) as made at the poll before. No extra requests. Matches Polestar C3.
-- Diagnostics name REST requests by their path: the air quality read is counted as `air-quality/current-conditions` and the car record as `car-information/car` under `api_calls`, instead of `{vin}` and `car`. Matches Polestar C3.
+- Slow reads come as often as they should. Each one slipped a poll every time: with the 10 minute poll, hourly reads (air quality and pollen, software) came every 70 minutes and 30 minute reads (charge and timer settings) every 40. A read now counts as made at the start of its poll, and a read between polls (after a command, the Refresh button, a live update) as made at the poll before. No extra requests.
+- Diagnostics name REST requests by their path: the air quality read is counted as `air-quality/current-conditions` and the car record as `car-information/car` under `api_calls`, instead of `{vin}` and `car`.
 
 ## 0.5.16b10 (5 December)
 

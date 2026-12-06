@@ -1606,10 +1606,10 @@ class VolvoClient:
             "/chronos.services.v1.ParkingClimateTimerService/GetTimers", self._chronos_body()
         )
 
-    @_command("Set climate timer", invocation=False)
+    @_command(lambda *args, what="Set climate timer", **kwargs: what, invocation=False)
     async def set_climate_timer(
         self, *, timer_id: str, index: int, hour: int, minute: int, activated: bool, repeat: bool,
-        weekdays: list[int],
+        weekdays: list[int], what: str = "Set climate timer",
     ) -> dict[str, Any]:
         """Create (empty ``timer_id``) or update one timer: SetTimers {1 request, 2 ParkingClimateTimer}.
 

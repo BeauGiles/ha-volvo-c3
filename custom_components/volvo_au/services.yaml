@@ -64,7 +64,6 @@ set_climate_timer:
   target:
     entity:
       integration: volvo_au
-      domain: switch
   fields:
     ready_at:
       required: true
@@ -98,3 +97,32 @@ delete_climate_timer:
     entity:
       integration: volvo_au
       domain: switch
+change_climate_timer:
+  target:
+    entity:
+      integration: volvo_au
+      domain:
+        - switch
+        - calendar
+  fields:
+    ready_at:
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          options:
+            - monday
+            - tuesday
+            - wednesday
+            - thursday
+            - friday
+            - saturday
+            - sunday
+    repeat:
+      selector:
+        boolean:
+    activated:
+      selector:
+        boolean:
