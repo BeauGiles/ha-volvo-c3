@@ -40,4 +40,4 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - Live updates: XC40, Dec 2026
 - Last command, including timer changes: XC40, Dec 2026
 - Charging status through a whole charge (no flicker to idle; unplugging shows at once): XC40, Dec 2026
-- Adding a timer with `set_climate_timer` (targeting the car, first empty slot) changing one with `change_climate_timer` (only the time changes), and the error when all 8 slots are in use: XC40, Dec 2026
+- Adding a timer with `set_climate_timer` (targeting the car, first empty slot), changing one with `change_climate_timer` (only the time changes), and the error when all 8 slots are in use: XC40, Dec 2026
