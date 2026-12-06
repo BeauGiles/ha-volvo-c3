@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.1b3 (6 December)
+
 ### Changed
 
 - The integration now looks up which C3 host your account belongs to, as Polestar C3 and the Volvo Cars app do, instead of always using the one it has built in. It asks once each time it starts, and keeps the built-in host if the lookup fails. For Australian accounts the lookup gives the same host as before, so nothing changes there. It may help cars in other countries. Diagnostics show the answer and the host in use (`c3_discovery.using`).
