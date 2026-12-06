@@ -4,39 +4,9 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
-## Unreleased
+## 0.6.0 (6 December)
 
-### Added
-
-- [Using with an AI assistant](docs/ai-assistant.md): which entities to read, which actions to call, what `sync_status` and Last command mean, a prompt to paste into Claude, Gemini or Assist, and an example script for Assist.
-
-### Changed
-
-- **Climate running status** moved to the diagnostic entities, next to Climate request type. The Climate switch, Climate active and Climate action show the same thing on the device page. Its entity ID and states don't change.
-
-## 0.6.0b2 (6 December)
-
-Changes since 0.6.0b1.
-
-### Upgrading
-
-- The Climate switch's attributes changed. `ventilation` is gone (`action` covers it). `start_reason` uses the Climate request type values (`timer`, `now_from_remote`, `now_from_hmi`, `keep_climate`) instead of `START_REASON_TIMER` and so on. `action`, `start_reason` and the new `target_temperature`, `started_at` and `ends_at` describe the running climate only, and are left out while it is off. `action` is `heating`, `cooling` or `ventilating` (`not_required` became `ventilating`). Automations that read these attributes need updating.
-- **Climate running status** shows Not running (`idle`) while the climate is off, and Unknown (`undefined`) only when the car doesn't say.
-
-### Added
-
-- **Climate action** sensor: Off, Heating, Cooling or Ventilating, so History and the logbook show what the climate did. It is also the Climate switch's `action` attribute.
-- Climate switch attributes `target_temperature`, `started_at` and `ends_at` while the climate runs, and `errors` and `warnings` while the car reports them: why it refused or stopped the climate (`battery_low`, `not_connected_to_power`, `reached_max_runtime` and so on) and what it warns about (`battery_low`, `run_time_nearing_limit`).
-
-### Fixed
-
-- A climate running with the car's ventilation at neutral (fans only) showed no `action`. It shows `ventilating`.
-- When a climate a one-off timer started ends, the timers are read again, so the timer shows switched off at once instead of up to 30 minutes later.
-- The charging schedule shows a change the car hasn't confirmed yet, as the app does. A change made while the car was asleep showed the old time until the car woke, and changing the other end of the window in that time sent the old time back. Its switch's `sync_status` says `syncing` until the car has it.
-
-## 0.6.0b1 (6 December)
-
-Everything since 0.5.15, gathered from the 0.5.16 betas.
+Everything since 0.5.15, gathered from the 0.5.16 and 0.6.0 betas.
 
 ### Upgrading from 0.5.15
 
@@ -44,6 +14,8 @@ Everything since 0.5.15, gathered from the 0.5.16 betas.
 - Empty timer slots are hidden instead of disabled. Home Assistant reloads the integration once after updating to do this. Slots you disabled or hid yourself are left alone.
 - The climate, air purification and charging schedule switches, the charging schedule times, and the amp limit and target SoC numbers raise an error when Volvo refuses the command, as the buttons and locks already did. An automation that used to carry on after a refused command now stops there.
 - Cars without a charging plug (petrol, diesel, mild hybrid) lose their battery and charging entities. They are disabled, not deleted, and come back by themselves if the car's record changes. Electric cars and plug-in hybrids are unaffected.
+- The Climate switch's attributes changed. `ventilation` is gone (`action` covers it). `start_reason` uses the Climate request type values (`timer`, `now_from_remote`, `now_from_hmi`, `keep_climate`) instead of `START_REASON_TIMER` and so on. `action`, `start_reason` and the new `target_temperature`, `started_at` and `ends_at` describe the running climate only, and are left out while it is off. `action` is `heating`, `cooling` or `ventilating` (`not_required` became `ventilating`). Automations that read these attributes need updating.
+- **Climate running status** shows Not running (`idle`) while the climate is off, and Unknown (`undefined`) only when the car doesn't say.
 - Entity IDs don't change, and nothing else needs doing.
 
 ### Added
@@ -59,9 +31,13 @@ Everything since 0.5.15, gathered from the 0.5.16 betas.
   - `delete_climate_timer` deletes the timer of a Climate timer switch. Volvo then moves the later timers down a slot, so an automation that names a timer switch by entity ID can end up pointing at a different timer.
 - **Last command** sensor (diagnostic): how Volvo answered the last command sent from Home Assistant: Sent, or Failed with the reason ("privacy mode is on in the car", "another command is still in progress" and so on). Done and Delivered show only when Volvo's reply says so. Climate timer changes are included. Commands from the Volvo Cars app don't show here.
 - **Car images** sensor (diagnostic): every picture Volvo has of the car as built, as attributes (`exterior_studio_side_left`, `interior_studio_driver`, the app's top-view layers, `paint_colour` and so on, with `exterior_back`, `exterior_front`, `exterior_side_left` and `exterior_side_right` for Lovelace car cards). One request a day, kept out of the recorder.
+- **Climate action** sensor: Off, Heating, Cooling or Ventilating, so History and the logbook show what the climate did. It is also the Climate switch's `action` attribute.
+- Climate switch attributes `target_temperature`, `started_at` and `ends_at` while the climate runs, and `errors` and `warnings` while the car reports them: why it refused or stopped the climate (`battery_low`, `not_connected_to_power`, `reached_max_runtime` and so on) and what it warns about (`battery_low`, `run_time_nearing_limit`).
+- [Using with an AI assistant](docs/ai-assistant.md): which entities to read, which actions to call, what `sync_status` and Last command mean, a prompt to paste into Claude, Gemini or Assist, and an example script for Assist.
 
 ### Changed
 
+- **Climate running status** is a diagnostic entity, next to Climate request type. The Climate switch, Climate active and Climate action show the same thing on the device page.
 - Up to eight climate timer slots (as many as the car allows; the XC40 allows eight) instead of three. Timer switches and calendars are under **Configuration** on the device page. A car that says it has no weekday timers gets no timer entities and isn't asked for its timers. Setting a timer the car can't hold is refused before anything is sent.
 - The Climate timers option says what the XC40 does: timers have no temperature or seat heating settings; it uses 22°C and turns seat and steering wheel heating on by itself when it's cold outside.
 - Fewer requests: the 10 minute poll no longer re-reads the battery, odometer, doors and locks, availability, climate and air purification while their live stream has delivered in the last 10 minutes (about 900 fewer requests a day while parked on the XC40).
@@ -70,6 +46,9 @@ Everything since 0.5.15, gathered from the 0.5.16 betas.
 
 ### Fixed
 
+- A climate running with the car's ventilation at neutral (fans only) showed no `action`. It shows `ventilating`.
+- When a climate a one-off timer started ends, the timers are read again, so the timer shows switched off at once instead of up to 30 minutes later.
+- The charging schedule shows a change the car hasn't confirmed yet, as the app does. A change made while the car was asleep showed the old time until the car woke, and changing the other end of the window in that time sent the old time back. Its switch's `sync_status` says `syncing` until the car has it.
 - Slow reads come as often as they should. Hourly reads (air quality and pollen, software) came every 70 minutes and 30 minute reads (charge and timer settings) every 40, because each slipped one poll. No extra requests.
 - Stopping the climate a few seconds after starting it no longer leaves it running: the stop is sent once more if the car starts anyway.
 - Diagnostics name REST requests by their path under `api_calls` (the air quality read as `air-quality/current-conditions`, the car record as `car-information/car`), instead of `{vin}` and `car`.
