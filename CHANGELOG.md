@@ -8,11 +8,8 @@ Dates are 2026.
 
 ### Fixed
 
-- Diagnostics name REST requests by their path: the air quality read is counted as `air-quality/current-conditions` and the car record as `car-information/car` under `api_calls`, instead of `{vin}` and `car`. Matches Polestar C3.
-
-### Fixed
-
 - Slow reads come as often as they should. Each one slipped a poll every time: with the 10 minute poll, hourly reads (air quality and pollen, software) came every 70 minutes and 30 minute reads (charge and timer settings) every 40. A read now counts as made at the start of its poll, and a read between polls (after a command, the Refresh button, a live update) as made at the poll before. No extra requests. Matches Polestar C3.
+- Diagnostics name REST requests by their path: the air quality read is counted as `air-quality/current-conditions` and the car record as `car-information/car` under `api_calls`, instead of `{vin}` and `car`. Matches Polestar C3.
 
 ## 0.5.16b10 (5 December)
 
