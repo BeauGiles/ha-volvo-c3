@@ -28,6 +28,9 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Timer temperature and seat heating | Cars that set a temperature or seat heating on a climate timer in the app (the EX30 and EX90) | Not built yet ([#156](https://github.com/BeauGiles/ha-volvo-c3/issues/156)). Attach the diagnostics download so we can see the car's timer settings flag, or tell us if you can test a branch. |
 | Manual battery preconditioning | Cars that show a Start preconditioning button in the app (the EX60 after its latest update, likely the EX90) | Not built yet ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153)). Download the diagnostics and tell us what `supportsRemoteManualFastChargingBatteryPreconditioning` says in the car record, and whether the app shows the button. |
 | 12V battery level | An EX30 or EX90 | Not built yet ([#157](https://github.com/BeauGiles/ha-volvo-c3/issues/157)). Attach the diagnostics download and say what the app or another tool shows for the 12V battery at the same time. |
+| Climate action with options | Cars that accept remote climate start with temperature or seat options (not the XC40) | Not built yet ([#163](https://github.com/BeauGiles/ha-volvo-c3/issues/163)). Tell us if you can test a branch, and which options the app lets you set when starting the climate. |
+| Charge timer actions | Cars with a charging schedule in the app | Not built yet ([#164](https://github.com/BeauGiles/ha-volvo-c3/issues/164)). Tell us if you can test a branch. Setting and clearing the schedule from an automation should match what the app shows. |
+| Charge location actions | Cars with charge locations saved in the app (the XC40 has none) | Not built yet ([#165](https://github.com/BeauGiles/ha-volvo-c3/issues/165)). Tell us if you can test a branch. Creating, changing and deleting a location should match what the app shows. |
 
 ## Confirmed
 
