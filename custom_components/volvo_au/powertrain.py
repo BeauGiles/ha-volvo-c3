@@ -274,7 +274,8 @@ def light_status(light_warnings: Any) -> tuple[bool | None, dict[str, str]]:
     """(any light failing?, per-light status) from the health ``lightWarnings`` map.
 
     Names become ``front_left_turn_indicator`` (camelCase to snake_case, trailing ``warning`` dropped).
-    A value is ``ok``, ``failure`` or ``unknown``. The problem flag is ``None`` when no light reports.
+    A value is ``ok`` or ``failure``; a light the car leaves unspecified is left out. The problem flag is ``None``
+    when no light reports.
     """
     if not isinstance(light_warnings, dict) or not light_warnings:
         return None, {}
@@ -284,8 +285,7 @@ def light_status(light_warnings: Any) -> tuple[bool | None, dict[str, str]]:
         name = _snake(str(key))
         name = name[: -len("_warning")] if name.endswith("_warning") else name
         if not isinstance(value, str) or value.endswith(("_UNSPECIFIED", "_UNKNOWN")):
-            attrs[name] = "unknown"
-            continue
+            continue  # the car doesn't report this light: not listed as unknown
         saw_known = True
         if value.endswith("_NO_WARNING"):
             attrs[name] = "ok"
