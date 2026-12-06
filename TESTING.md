@@ -10,7 +10,6 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 
 | Feature | How to check |
 |---|---|
-| One-off timers after they run | Set a one-off timer (repeat off) and let it run. Does its switch stay on afterwards (the XC40's did, 6 Dec), and does it run again the next week if left on? |
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | Time to charge for trip, time to minimum SoC | Plan a trip in the car that needs a charge stop, or set a minimum SoC on a charge location. Note when each sensor gets a value. |
 
@@ -40,3 +39,4 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - Charging status through a whole charge (no flicker to idle; unplugging shows at once): XC40, Dec 2026
 - Adding a timer with `set_climate_timer` (targeting the car, first empty slot), changing one with `change_climate_timer` (only the time changes), and the error when all 8 slots are in use: XC40, Dec 2026
 - Replacing a timer switched off in the app (an event in its calendar replaces it and switches it on): XC40, Dec 2026
+- One-off timers switch themselves off after they run (12:30 timer, off at 12:30:07): XC40, Dec 2026
