@@ -242,6 +242,8 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 
 The two update services target the **Software update** entity. The two trip services target one of the integration's sensors and need the driving journal turned on. The three climate timer actions need the climate timers option turned on: `set_climate_timer` targets the car or any of its entities, `change_climate_timer` a **Climate timer** switch or timer calendar, and `delete_climate_timer` a **Climate timer** switch. Fields are in **Developer tools → Actions**.
 
+Using Claude, Gemini or Home Assistant Assist with the timers and climate: see [Using with an AI assistant](docs/ai-assistant.md), with a prompt to paste and an example script.
+
 ## Dashboard card
 
 [Volvo Car Card](https://github.com/BeauGiles/ha-volvo-card) shows the car on a dashboard the way the app does: its own pictures in its own colour, battery and range, what's open, charging, climate, climate timers, the outside weather and the main controls. It's made for this integration (climate timers and the outside weather need 0.6.0 or later). Install it from HACS as a custom repository, category *Dashboard*.
