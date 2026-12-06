@@ -60,7 +60,8 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Service plan⁷ | ➖ | 🧪 |
 | Tyre warning, per-wheel grades | ◐ | ◐ |
 | Per-wheel tyre pressures | ◐ | ◐ |
-| 12V battery, brake fluid, washer fluid, light status | ✅ | ✅ |
+| 12V battery, brake fluid, washer fluid | ✅ | ✅ |
+| Light status: on when any light has failed, with one attribute per light the car reports (`ok`, `failure` or `unknown`): turn indicators, beams, fog, brake, position, daytime running, registration plate and, where the car has them, reverse, cornering, concealable headlamp and side marker lights | ✅ | ✅ |
 | Battery thermal event⁸ | 🧪 | 🧪 |
 | Cold battery status⁹ | ◐ | ◐ |
 | Engine coolant low | ✅ | ✅ |
