@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.1b1 (6 December)
+
 ### Added
 
 - **Battery energy available**, **Battery energy gain when warm** and **Battery discharge power limit** sensors, from the battery's discharge info: how much energy a cold battery can give now, how much more it will once it has warmed up, and its power limit. They are hidden on cars that don't send it (the Polestar 2 and XC40 tested here don't), and come back by themselves if the car starts sending it. Thanks to [Hisingen](https://github.com/NicolasKheirallah/Hisingen) for the units.
