@@ -4,6 +4,12 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+### Changed
+
+- **Light status** no longer lists the lights a car leaves unspecified (the attribute used to read `unknown`), so a car only shows the lights it reports.
+
 ## 0.6.0 (6 December)
 
 Everything since 0.5.15, gathered from the 0.5.16 and 0.6.0 betas.

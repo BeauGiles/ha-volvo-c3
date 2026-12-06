@@ -198,16 +198,16 @@ def test_light_status_lists_each_light_and_flags_failures():
         }
     )
     assert problem is True
+    # A light the car leaves unspecified (here the high beam) isn't listed.
     assert attrs == {
         "front_left_turn_indicator": "ok",
         "right_low_beam": "failure",
-        "high_beam": "unknown",
     }
 
 
 def test_light_status_all_ok_and_nothing_known():
     assert powertrain.light_status({"aWarning": "X_NO_WARNING"})[0] is False
-    assert powertrain.light_status({"aWarning": "X_UNKNOWN"})[0] is None
+    assert powertrain.light_status({"aWarning": "X_UNKNOWN"}) == (None, {})
     assert powertrain.light_status({}) == (None, {})
     assert powertrain.light_status(None) == (None, {})
 
