@@ -4,6 +4,12 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+### Changed
+
+- The diagnostics download shows how polling is going: how many polls have run, how long ago each section was last read by a poll, and which sections and fields the car answered with nothing (so their entities are hidden). That is the first thing to check when a sensor shows unknown.
+
 ## 0.6.0 (6 December)
 
 Everything since 0.5.15, gathered from the 0.5.16 and 0.6.0 betas.

@@ -440,6 +440,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self.client.rate_limit.success()
         now = time.time()
+        self._poll_count = getattr(self, "_poll_count", 0) + 1
         polled = self.__dict__.setdefault("_polled_at", {})
         for name, value in snap.items():
             if isinstance(value, dict) and value and "_error" not in value:

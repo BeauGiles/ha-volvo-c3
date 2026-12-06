@@ -272,3 +272,9 @@ def test_no_charging_for_plain_petrol_or_diesel_or_zero_battery_capacity(car, ex
 )
 def test_battery_reports_charge(snapshot, expected):
     assert powertrain.battery_reports_charge(snapshot) is expected
+
+
+def test_seconds_since_each_poll_read():
+    assert powertrain.seconds_since({"battery": 90.0, "doors": 100.0}, 130.0) == {"battery": 40, "doors": 30}
+    assert powertrain.seconds_since(None, 130.0) == {}
+    assert powertrain.seconds_since({"battery": "never"}, 130.0) == {}
