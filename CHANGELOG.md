@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- [Using with an AI assistant](docs/ai-assistant.md): which entities to read, which actions to call, what `sync_status` and Last command mean, a prompt to paste into Claude, Gemini or Assist, and an example script for Assist.
+
 ### Changed
 
 - **Climate running status** moved to the diagnostic entities, next to Climate request type. The Climate switch, Climate active and Climate action show the same thing on the device page. Its entity ID and states don't change.
