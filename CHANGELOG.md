@@ -6,25 +6,9 @@ Dates are 2026.
 
 ## Unreleased
 
-## 0.6.1b4 (6 December)
+## 0.6.1 (6 December)
 
-### Fixed
-
-- **Location** no longer gets a new last changed time on every update while the car stays put. Triggers and conditions with `for:` on it now hold, and a parked car no longer adds a history row on every update. It still updates when the position or zone changes.
-
-## 0.6.1b3 (6 December)
-
-### Changed
-
-- The integration now looks up which C3 host your account belongs to, as Polestar C3 and the Volvo Cars app do, instead of always using the one it has built in. It asks once each time it starts, and keeps the built-in host if the lookup fails. For Australian accounts the lookup gives the same host as before, so nothing changes there. It may help cars in other countries. Diagnostics show the answer and the host in use (`c3_discovery.using`).
-
-## 0.6.1b2 (6 December)
-
-### Added
-
-- Diagnostics show which C3 host Volvo's host lookup gives the account (`c3_discovery`), asked once each time the integration starts. Nothing uses it yet: this is to find out whether the integration can look its host up instead of always using the one it has built in, which may not suit cars outside Australia.
-
-## 0.6.1b1 (6 December)
+Everything since 0.6.0, gathered from the 0.6.1 betas. Updating needs nothing: no entity IDs change.
 
 ### Added
 
@@ -32,9 +16,14 @@ Dates are 2026.
 
 ### Changed
 
+- The integration now looks up which C3 host your account belongs to, as Polestar C3 and the Volvo Cars app do, instead of always using the one it has built in. It asks once each time it starts, and keeps the built-in host if the lookup fails. For Australian accounts the lookup gives the same host as before, so nothing changes there. It may help cars in other countries. Diagnostics show the answer and the host in use (`c3_discovery.using`).
 - The same command is no longer sent twice in quick succession. While a command is on its way, or for 10 seconds after it worked, sending it again (a double tap, or an automation that fires twice) does nothing, unless another command was sent in between. A command that failed can be sent again at once. Settings count as the same command only with the same value.
 - **Lock**, **Boot lock**, **Climate** and **Charging** send nothing when the car already reports the state asked for: lock when locked, unlock when unlocked, climate on while it is starting or running, climate off while it is off (unless it was started from Home Assistant in the last minute), start charging while charging, stop charging while unplugged. When the car's state isn't known, the command is sent as before. Each skipped command is logged at info level.
 - The **12V battery** problem sensor is now called **12V battery status**, so it reads OK when the battery is fine. Existing entity IDs stay the same.
+
+### Fixed
+
+- **Location** no longer gets a new last changed time on every update while the car stays put. Triggers and conditions with `for:` on it now hold, and a parked car no longer adds a history row on every update. It still updates when the position or zone changes.
 
 ## 0.6.0 (6 December)
 
