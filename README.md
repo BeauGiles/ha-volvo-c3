@@ -241,6 +241,12 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 
 The two update services target the **Software update** entity. The two trip services target one of the integration's sensors and need the driving journal turned on. The two climate timer services target a **Climate timer** switch (the slot) and need the climate timers option turned on. Fields are in **Developer tools → Actions**.
 
+## Dashboard card
+
+[Volvo Car Card](https://github.com/BeauGiles/ha-volvo-card) shows the car on a dashboard the way the app does: its own pictures in its own colour, battery and range, what's open, charging, climate, climate timers, the outside weather and the main controls. It's made for this integration (climate timers and the outside weather need 0.6.0 or later). Install it from HACS as a custom repository, category *Dashboard*.
+
+<img src="https://raw.githubusercontent.com/BeauGiles/ha-volvo-card/main/assets/screenshot-xc40.jpg" alt="XC40 cards: charging from behind with the cable plugged in, and the overhead view with a door and the boot open" width="420">
+
 ## Notifications and Live Activities
 
 Example automations for a charging and a climate (preconditioning) Live Activity on iOS and Android: see [docs/live-activities.md](docs/live-activities.md).
