@@ -85,5 +85,5 @@ class VolvoScheduleTime(VolvoEntity, TimeEntity):
         )
         if not res.get("ok"):
             _LOGGER.warning("SetGlobalChargeTimer failed: %s", res)
-        self.coordinator.note_command("set_global_charge_timer")
+        self.coordinator.note_command("set_global_charge_timer", res)
         raise_if_command_failed(res, "Charging schedule")

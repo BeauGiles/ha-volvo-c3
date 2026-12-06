@@ -73,8 +73,9 @@ def test_coordinator_resends_stop(volvo, monkeypatch):
     coord = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
     stops, commands, tasks = [], [], []
 
-    async def stop():
+    async def stop(repeat_ok=False):
         stops.append(1)
+        assert repeat_ok  # sent again right after the first stop: not skipped as a repeat
         return {"ok": True}
 
     coord.client = SimpleNamespace(vin="VIN", climatization_stop=stop)

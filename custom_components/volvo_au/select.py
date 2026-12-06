@@ -110,6 +110,6 @@ class VolvoTargetSocMode(VolvoEntity, SelectEntity):
             level = 100
         # Send the current level with the new mode; the car applies its own preset.
         res = await self.coordinator.client.set_target_soc(level, TARGET_SOC_MODES[option])
-        self.coordinator.note_command("set_target_soc")
+        self.coordinator.note_command("set_target_soc", res)
         raise_if_command_failed(res, "Target SoC mode")
         await self.coordinator.async_request_refresh()

@@ -120,5 +120,5 @@ class VolvoCommandButton(VolvoEntity, ButtonEntity):
             res = {"ok": False, "error": f"unexpected reply {res!r}"}
         if not res.get("ok"):
             _LOGGER.warning("%s failed: %s", self._what, res)
-        self.coordinator.note_command(self._method)
+        self.coordinator.note_command(self._method, res)
         raise_if_command_failed(res, self._what)

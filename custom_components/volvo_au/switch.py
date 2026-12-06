@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import chronos
 from . import climate_timers as ct
 from .calendar import async_delete_timer, async_write_timer, slot_empty
+from .commands import skip_in_state, skipped
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import ClimateTimerSlotEntity, VolvoEntity, async_gate_unsupported
@@ -81,9 +82,15 @@ class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         if _connected(self.coordinator.data or {}) is False:
             raise HomeAssistantError("The car is not plugged in, so it cannot start charging. Nothing was sent.")
+        if self.is_on is True:
+            skip_in_state("Start charging", "charging")
+            return
         await self._send("charge_start", "Start charging")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        if _connected(self.coordinator.data or {}) is False:
+            skip_in_state("Stop charging", "unplugged")
+            return
         await self._send("charge_stop", "Stop charging")
 
     async def _send(self, method: str, what: str) -> None:
@@ -91,9 +98,10 @@ class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
         res = await getattr(self.coordinator.client, method)()
         if not isinstance(res, dict):
             res = {"ok": False, "error": f"unexpected reply {res!r}"}
-        self.coordinator.note_command(method)
+        self.coordinator.note_command(method, res)
         raise_if_command_failed(res, what)
-        await self.coordinator.async_request_refresh()
+        if not skipped(res):
+            await self.coordinator.async_request_refresh()
 
 
 class VolvoChargeScheduleSwitch(VolvoEntity, SwitchEntity):
@@ -142,7 +150,7 @@ class VolvoChargeScheduleSwitch(VolvoEntity, SwitchEntity):
         )
         if not res.get("ok"):
             _LOGGER.warning("SetGlobalChargeTimer failed: %s", res)
-        self.coordinator.note_command("set_global_charge_timer")
+        self.coordinator.note_command("set_global_charge_timer", res)
         raise_if_command_failed(res, "Charging schedule")
 
 
@@ -174,6 +182,9 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         return climate.attributes(climate.record(self.coordinator.data))
 
     async def async_turn_on(self, **kwargs: Any) -> None:
+        if climate.starting_or_running(self.coordinator.data):
+            skip_in_state("Start climate", "running the climate")
+            return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("ClimatizationStart")
         res = await self.coordinator.client.climatization_start(
@@ -181,21 +192,24 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         )
         if not res.get("ok"):
             _LOGGER.warning("ClimatizationStart failed: %s", res)
-        else:
+        elif not skipped(res):
             self.coordinator.note_climate_start()
-        self.coordinator.note_command("climatization_start")
+        self.coordinator.note_command("climatization_start", res)
         raise_if_command_failed(res, "Start climate")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        if self.coordinator.climate_known_off():
+            skip_in_state("Stop climate", "off")
+            return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("ClimatizationStop")
         before = self.coordinator.data
         res = await self.coordinator.client.climatization_stop()
         if not res.get("ok"):
             _LOGGER.warning("ClimatizationStop failed: %s", res)
-        else:
+        elif not skipped(res):
             self.coordinator.note_climate_stop(before)
-        self.coordinator.note_command("climatization_stop")
+        self.coordinator.note_command("climatization_stop", res)
         raise_if_command_failed(res, "Stop climate")
 
 
@@ -227,7 +241,7 @@ class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
         res = await self.coordinator.client.precleaning_start()
         if not res.get("ok"):
             _LOGGER.warning("PreCleaning start failed: %s", res)
-        self.coordinator.note_command("precleaning_start")
+        self.coordinator.note_command("precleaning_start", res)
         raise_if_command_failed(res, "Start air purification")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
@@ -236,7 +250,7 @@ class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
         res = await self.coordinator.client.precleaning_stop()
         if not res.get("ok"):
             _LOGGER.warning("PreCleaning stop failed: %s", res)
-        self.coordinator.note_command("precleaning_stop")
+        self.coordinator.note_command("precleaning_stop", res)
         raise_if_command_failed(res, "Stop air purification")
 
 

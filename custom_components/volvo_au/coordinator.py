@@ -70,7 +70,8 @@ from .polltiers import (
     sections_changed,
     unreachable,
 )
-from .climate import EarlyStopWatch
+from .climate import CLIMATE_START_LAG, EarlyStopWatch
+from .commands import skipped
 from .climate_timers import max_timers, timers as climate_timer_list
 from . import climate as climate_state
 from .powertrain import (
@@ -261,11 +262,14 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._maybe_reload_car_info(force=True)
         await self.async_request_refresh()
 
-    def note_command(self, method: str | None = None) -> None:
+    def note_command(self, method: str | None = None, res: Any = None) -> None:
         """Call right after a command. Re-reads what ``method`` (the client method) changes until it changes.
 
-        Before 30 Nov 2026 every command started a minute of full 5 s polls (about 24 calls each).
+        Before 30 Nov 2026 every command started a minute of full 5 s polls (about 24 calls each). Does nothing when
+        ``res`` says the command was skipped (sent nothing).
         """
+        if skipped(res):
+            return
         self._last_command_at = time.time()
         self._wake_streams("command")
         sections = COMMAND_SECTIONS.get(method or "")
@@ -278,6 +282,15 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def note_climate_start(self) -> None:
         """A climate start was accepted."""
         self._early_stop.started(time.monotonic())
+
+    def climate_known_off(self) -> bool:
+        """The car reports the climate off (not unknown), and no start was sent from here in the last minute."""
+        pc = ((self.data or {}).get("parking_climatization") or {}).get("parkingClimatization") or {}
+        if pc.get("runningStatus") != "RUNNING_STATUS_OFF":
+            return False
+        watch = self.__dict__.get("_early_stop")
+        started = watch.started_at if watch is not None else None
+        return started is None or time.monotonic() - started >= CLIMATE_START_LAG
 
     def note_climate_stop(self, snap_before: dict[str, Any] | None) -> None:
         """A climate stop was accepted; ``snap_before`` is the data from just before it was sent."""
@@ -327,7 +340,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _resend_climate_stop(self) -> None:
         try:
-            res = await self.client.climatization_stop()
+            res = await self.client.climatization_stop(repeat_ok=True)
             if not res.get("ok"):
                 _LOGGER.warning("Sending the climate stop again failed: %s", res)
         except Exception as err:  # noqa: BLE001 - a background re-send must never raise into the event loop

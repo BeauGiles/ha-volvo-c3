@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import functools
 import logging
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Hashable
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,21 +92,99 @@ def command_outcome(res: dict[str, Any], invocation: bool = True) -> tuple[str, 
     return _STATUS_RESULTS.get(command_status(frames) or -1, "sent"), ""
 
 
+# A double tap, or an automation that fires twice, used to send the same command again while the first was still on
+# its way, or just after it worked. Each extra command is one more call to Volvo's servers and one more request the car
+# has to act on. A command is skipped while the same one is being sent, and for REPEAT_COOLDOWN_SECONDS after it worked
+# unless another command was sent since. A failed command can be sent again at once.
+REPEAT_COOLDOWN_SECONDS = 10.0
+
+
+class CommandGuard:
+    """Tracks the commands being sent and the ones that just worked, by key (the command and its values)."""
+
+    def __init__(
+        self, cooldown: float = REPEAT_COOLDOWN_SECONDS, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self._cooldown = cooldown
+        self._clock = clock
+        self._in_flight: set[Hashable] = set()
+        self._worked_at: dict[Hashable, float] = {}
+
+    def skip_reason(self, key: Hashable) -> str | None:
+        """Why the command with ``key`` shouldn't be sent now, or None to send it."""
+        if key in self._in_flight:
+            return "the same command is still being sent"
+        at = self._worked_at.get(key)
+        if at is not None:
+            ago = self._clock() - at
+            if ago < self._cooldown:
+                return f"the same command worked {ago:.0f} s ago"
+            del self._worked_at[key]
+        return None
+
+    def start(self, key: Hashable) -> None:
+        # Another command in between (stop after start, say) means a repeat is meant, not a double tap.
+        self._worked_at = {k: at for k, at in self._worked_at.items() if k == key}
+        self._in_flight.add(key)
+
+    def finish(self, key: Hashable, worked: bool) -> None:
+        self._in_flight.discard(key)
+        if worked:
+            self._worked_at[key] = self._clock()
+        else:
+            self._worked_at.pop(key, None)
+
+
+def command_guard(client: Any) -> CommandGuard:
+    """The client's guard against sending the same command twice in quick succession."""
+    guard = client.__dict__.get("_command_guard")
+    if guard is None:
+        guard = client._command_guard = CommandGuard()
+    return guard
+
+
 def _command(name: str | Callable[..., str], invocation: bool = True):
-    """Record a client command method's answer as the last command (see VolvoClient.last_command)."""
+    """Record a client command method's answer as the last command (see VolvoClient.last_command).
+
+    The same command with the same values is not sent while it is being sent or just after it worked: the call then
+    answers ``{"ok": True, "skipped": True, "reason": ...}`` without recording a last command. ``repeat_ok=True`` sends
+    it anyway (the climate stop sent again after an early stop).
+    """
 
     def wrap(fn):
         @functools.wraps(fn)
-        async def run(self, *args, **kwargs):
+        async def run(self, *args, repeat_ok: bool = False, **kwargs):
             what = name(*args, **kwargs) if callable(name) else name
+            guard = command_guard(self)
+            key = (fn.__name__, repr(args), repr(sorted(kwargs.items())))
+            reason = None if repeat_ok else guard.skip_reason(key)
+            if reason is not None:
+                _LOGGER.info("%s not sent: %s", what, reason)
+                return {"ok": True, "skipped": True, "reason": reason}
+            guard.start(key)
+            worked = False
             try:
                 res = await fn(self, *args, **kwargs)
             except Exception as err:
                 self._record_command(what, {"ok": False, "error": f"{type(err).__name__}: {err}"}, invocation)
                 raise
+            else:
+                worked = isinstance(res, dict) and command_outcome(res, invocation)[0] != "failed"
+            finally:
+                guard.finish(key, worked)
             self._record_command(what, res, invocation)
             return res
 
         return run
 
     return wrap
+
+
+def skip_in_state(what: str, state: str) -> None:
+    """Log a command not sent because the car already reports the state it asks for."""
+    _LOGGER.info("%s not sent: the car is already %s", what, state)
+
+
+def skipped(res: Any) -> bool:
+    """The command answer says nothing was sent (see _command)."""
+    return isinstance(res, dict) and bool(res.get("skipped"))

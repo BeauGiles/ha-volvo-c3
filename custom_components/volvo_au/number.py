@@ -88,7 +88,7 @@ class VolvoChargeCurrentLimit(VolvoEntity, NumberEntity):
         res = await self.coordinator.client.set_amp_limit(amps)
         if not res.get("ok"):
             _LOGGER.warning("SetAmpLimit failed: %s", res)
-        self.coordinator.note_command("set_amp_limit")
+        self.coordinator.note_command("set_amp_limit", res)
         raise_if_command_failed(res, "Set amp limit")
         # Before 17 Nov 2026 a refused value was only logged, so the slider just jumped back.
         raise_if_command_failed(res, f"Charge current {amps} A")
@@ -141,7 +141,7 @@ class VolvoTargetSoc(VolvoEntity, NumberEntity):
         res = await self.coordinator.client.set_target_soc(level)
         if not res.get("ok"):
             _LOGGER.warning("SetTargetSoc failed: %s", res)
-        self.coordinator.note_command("set_target_soc")
+        self.coordinator.note_command("set_target_soc", res)
         raise_if_command_failed(res, "Set target SoC")
         raise_if_command_failed(res, f"Charge limit {level} %")
 
