@@ -186,34 +186,6 @@ def capability(car: dict[str, Any] | None, key: str) -> bool | None:
 
 # --- Live readings (unverified key names: no test car reports them yet) --------------------------------------
 
-_ACTIONS = ("cooling_fast", "cooling", "heating", "ventilation_only", "ventilation", "not_required")
-
-
-def climate_action(climatization: dict | None) -> str | None:
-    """Heating, cooling or ventilating, from the parking climatisation record.
-
-    Reads ``heatOrCoolAction`` (the C3 field is ``heat_or_cool_action``), then ``ventilation``
-    (``VENTILATION_COOLING`` on an XC40, Nov 2026), and falls back to the
-    running-status variants (``RUNNING_STATUS_ON_HEATING`` ...). Returns None when the car says nothing.
-    """
-    if not isinstance(climatization, dict):
-        return None
-    ventilation = climatization.get("ventilation")
-    if isinstance(ventilation, str):
-        # The gateway sends VENTILATION_COOLING / _HEATING ...; drop the prefix so it is not read as "ventilating".
-        ventilation = ventilation.upper().removeprefix("VENTILATION_")
-    for raw in (climatization.get("heatOrCoolAction"), ventilation, climatization.get("runningStatus")):
-        if not isinstance(raw, str):
-            continue
-        text = raw.lower()
-        for action in _ACTIONS:
-            if action.replace("_", "") in text.replace("_", ""):
-                return {"cooling_fast": "cooling", "ventilation": "ventilating", "ventilation_only": "ventilating"}.get(
-                    action, action
-                )
-    return None
-
-
 _WHEELS = {
     "front_left": "frontLeft",
     "front_right": "frontRight",

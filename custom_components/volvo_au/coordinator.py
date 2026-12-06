@@ -71,7 +71,8 @@ from .polltiers import (
     unreachable,
 )
 from .climate import EarlyStopWatch
-from .climate_timers import max_timers
+from .climate_timers import max_timers, timers as climate_timer_list
+from . import climate as climate_state
 from .powertrain import (
     CHARGING_SECTIONS,
     NO_CHARGING,
@@ -286,6 +287,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Every data change (poll, section read, stream frame) passes here: check for a climate that started after
         an early stop first."""
         self._check_early_stop()
+        self._check_timer_climate_end()
         super().async_update_listeners()
 
     def _check_early_stop(self) -> bool:
@@ -295,6 +297,31 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _LOGGER.info("Volvo %s started climate after it was asked to stop; sending the stop again", self.client.vin)
         self.hass.async_create_background_task(
             self._resend_climate_stop(), name=f"volvo-{self.client.vin}-climate-stop-again"
+        )
+        return True
+
+    def _check_timer_climate_end(self) -> bool:
+        """When a climate a timer started ends while a one-off timer is on, read the timers again.
+
+        The car switches a one-off timer off once it has run; without this its switch and calendar showed it on until
+        the next settings read (up to 30 minutes). Returns whether a read was started.
+        """
+        pc = climate_state.record(self.data)
+        if pc is None:
+            return False
+        was = self.__dict__.get("_timer_climate_running", False)
+        now = climate_state.running_status(pc) == "active" and climate_state.start_reason(pc) == "timer"
+        self._timer_climate_running = now
+        if not was or climate_state.running_status(pc) == "active" or not getattr(self, "climate_timers", False):
+            return False
+        reply = (self.data or {}).get("climate_timers")
+        if not any(t["activated"] and not t["repeat"] for t in climate_timer_list(reply)):
+            return False
+        tiers = getattr(self.client, "_tiers", None)
+        if tiers is not None:
+            tiers.invalidate("climate_timers")
+        self.hass.async_create_background_task(
+            self._command_refresh(("climate_timers",)), name=f"volvo-{self.client.vin}-climate-timers-refresh"
         )
         return True
 

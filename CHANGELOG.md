@@ -6,7 +6,20 @@ Dates are 2026.
 
 ## Unreleased
 
+### Upgrading
+
+- The Climate switch's attributes changed. `ventilation` is gone (`action` covers it). `start_reason` uses the Climate request type values (`timer`, `now_from_remote`, `now_from_hmi`, `keep_climate`) instead of `START_REASON_TIMER` and so on. `action`, `start_reason` and the new `target_temperature`, `started_at` and `ends_at` describe the running climate only, and are left out while it is off. `action` is `heating`, `cooling` or `ventilating` (`not_required` became `ventilating`). Automations that read these attributes need updating.
+- **Climate running status** shows Not running (`idle`) while the climate is off, and Unknown (`undefined`) only when the car doesn't say.
+
+### Added
+
+- **Climate action** sensor: Off, Heating, Cooling or Ventilating, so History and the logbook show what the climate did. It is also the Climate switch's `action` attribute.
+- Climate switch attributes `target_temperature`, `started_at` and `ends_at` while the climate runs, and `errors` and `warnings` while the car reports them: why it refused or stopped the climate (`battery_low`, `not_connected_to_power`, `reached_max_runtime` and so on) and what it warns about (`battery_low`, `run_time_nearing_limit`).
+
 ### Fixed
+
+- A climate running with the car's ventilation at neutral (fans only) showed no `action`. It shows `ventilating`.
+- When a climate a one-off timer started ends, the timers are read again, so the timer shows switched off at once instead of up to 30 minutes later.
 
 - The charging schedule shows a change the car hasn't confirmed yet, as the app does. A change made while the car was asleep showed the old time until the car woke, and changing the other end of the window in that time sent the old time back. Its switch's `sync_status` says `syncing` until the car has it.
 

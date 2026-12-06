@@ -8,6 +8,7 @@ has been run against a real car that does. Pure Python (no Home Assistant import
 from __future__ import annotations
 
 import struct
+from datetime import UTC, datetime
 from typing import Any
 
 # The car's own flag for each setting, and the field that says how many levels it has (when it says).
@@ -128,3 +129,149 @@ class EarlyStopWatch:
             return False
         self.stop_at = None
         return True
+
+
+# --- The climate's state, harmonised with Polestar C3 ---------------------------------------------------------------
+
+_ACTIONS = ("cooling_fast", "cooling", "heating", "ventilation_only", "ventilation", "not_required", "neutral")
+_ACTION_WORDS = {
+    "cooling_fast": "cooling",
+    "ventilation": "ventilating",
+    "ventilation_only": "ventilating",
+    "not_required": "ventilating",
+    "neutral": "ventilating",
+}
+
+
+def climate_action(climatization: dict | None) -> str | None:
+    """Heating, cooling or ventilating while the climate runs, from the parking climatisation record.
+
+    Reads ``ventilation`` (``VENTILATION_COOLING`` on an XC40, Nov 2026; NEUTRAL is fans only, so ventilating), then
+    ``heatOrCoolAction`` and the running-status variants (``RUNNING_STATUS_ON_HEATING`` ...). Returns None while the
+    climate is off (the car keeps its last ventilation then) or when the car says nothing.
+    """
+    if not isinstance(climatization, dict):
+        return None
+    if not str(climatization.get("runningStatus") or "").startswith("RUNNING_STATUS_ON"):
+        return None
+    ventilation = climatization.get("ventilation")
+    if isinstance(ventilation, str):
+        # The gateway sends VENTILATION_COOLING / _HEATING ...; drop the prefix so it is not read as "ventilating".
+        ventilation = ventilation.upper().removeprefix("VENTILATION_")
+    for raw in (ventilation, climatization.get("heatOrCoolAction"), climatization.get("runningStatus")):
+        if not isinstance(raw, str):
+            continue
+        text = raw.lower().replace("_", "")
+        for action in _ACTIONS:
+            if action.replace("_", "") in text:
+                return _ACTION_WORDS.get(action, action)
+    return None
+
+
+# The Climate running status, request type and action sensors' states. "undefined" is the car not saying.
+RUNNING_STATUS_OPTIONS = ("undefined", "idle", "start_attempt", "active")
+REQUEST_TYPE_OPTIONS = ("undefined", "now_from_hmi", "now_from_remote", "timer", "keep_climate")
+ACTION_OPTIONS = ("off", "heating", "cooling", "ventilating")
+_RUNNING_STATUS = {"RUNNING_STATUS_ON": "active", "RUNNING_STATUS_PENDING": "start_attempt", "RUNNING_STATUS_OFF": "idle"}
+START_REASONS = {
+    "START_REASON_MANUALLY_FROM_CAR": "now_from_hmi",
+    "START_REASON_REMOTE": "now_from_remote",
+    "START_REASON_TIMER": "timer",
+    "START_REASON_KEEP_CLIMATE": "keep_climate",
+}
+# ParkingClimatization ErrorType and WarningType, by name and by number (as the app's proto has them).
+_ERRORS = ("fuel_low", "battery_low", "not_connected_to_power", "no_start_needed", "service_required",
+           "temporarily_not_available", "persistent_error_detected", "reached_max_runtime")
+_WARNINGS = ("battery_low", "run_time_nearing_limit")
+
+
+def record(snap: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The car's parkingClimatization record, or None when Volvo has not sent one."""
+    pc = ((snap or {}).get("parking_climatization") or {}).get("parkingClimatization")
+    return pc if isinstance(pc, dict) and pc else None
+
+
+def running_status(pc: dict[str, Any] | None) -> str | None:
+    """``active``, ``start_attempt`` (Volvo's PENDING), ``idle`` (off) or ``undefined`` (the car didn't say)."""
+    if pc is None:
+        return None
+    status = str(pc.get("runningStatus") or "")
+    if status.startswith("RUNNING_STATUS_ON"):
+        return "active"
+    return _RUNNING_STATUS.get(status, "undefined")
+
+
+def start_reason(pc: dict[str, Any] | None) -> str | None:
+    """What started the running climate (car, app, timer, keep climate); ``undefined`` while it is off."""
+    status = running_status(pc)
+    if status is None:
+        return None
+    if status not in ("active", "start_attempt"):
+        return "undefined"
+    return START_REASONS.get(str(pc.get("startReason") or ""), "undefined")
+
+
+def action_state(pc: dict[str, Any] | None) -> str | None:
+    """The Climate action sensor: ``off``, or what the running climate is doing (None when the car didn't say)."""
+    status = running_status(pc)
+    if status is None:
+        return None
+    if status != "active":
+        return "off"
+    return climate_action(pc)
+
+
+def _when(value: Any) -> str | None:
+    seconds = value.get("seconds") if isinstance(value, dict) else value
+    try:
+        seconds = int(seconds)
+    except (TypeError, ValueError):
+        return None
+    return datetime.fromtimestamp(seconds, UTC).isoformat() if seconds > 0 else None
+
+
+def _names(values: Any, prefix: str, known: tuple[str, ...]) -> list[str]:
+    """``["ERROR_TYPE_BATTERY_LOW"]`` (or the numbers) as ``["battery_low"]``, without UNSPECIFIED."""
+    out: list[str] = []
+    for value in values if isinstance(values, list) else ():
+        if isinstance(value, int) and not isinstance(value, bool):
+            name = known[value - 1] if 0 < value <= len(known) else (f"{prefix.lower()}{value}" if value else "")
+        else:
+            name = str(value or "").upper().removeprefix(prefix).lower()
+        if name and name != "unspecified" and name not in out:
+            out.append(name)
+    return out
+
+
+def attributes(pc: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Attributes for the Climate switch.
+
+    ``start_reason``, ``action``, ``target_temperature``, ``started_at`` and ``ends_at`` describe the running climate,
+    so they are left out while it is off. ``errors`` and ``warnings`` stay while the car reports them: they say why it
+    refused or stopped the climate.
+    """
+    if not pc:
+        return None
+    attrs: dict[str, Any] = {"runtime_left_minutes": pc.get("runtimeLeftMinutes")}
+    reason = start_reason(pc)
+    if reason and reason != "undefined":
+        attrs["start_reason"] = reason
+    running = running_status(pc) == "active"
+    if running:
+        if action := climate_action(pc):
+            attrs["action"] = action
+        target = pc.get("requestedCompartmentTemperatureCelsius")
+        if isinstance(target, (int, float)) and not isinstance(target, bool):
+            attrs["target_temperature"] = float(target)
+    current = pc.get("currentCompartmentTemperatureCelsius")
+    if isinstance(current, (int, float)) and not isinstance(current, bool):
+        attrs["current_temperature"] = float(current)
+    if running:
+        for name, key in (("started_at", "startedAt"), ("ends_at", "endingAt")):
+            if stamp := _when(pc.get(key)):
+                attrs[name] = stamp
+    if errors := _names(pc.get("errors"), "ERROR_TYPE_", _ERRORS):
+        attrs["errors"] = errors
+    if warnings := _names(pc.get("warnings"), "WARNING_TYPE_", _WARNINGS):
+        attrs["warnings"] = warnings
+    return attrs
