@@ -8,6 +8,8 @@ Dates are 2026.
 
 ### Changed
 
+- The Climate timers option and README say what the XC40 actually does with timers: 22°C, and seat and steering wheel heating on by themselves when it's cold outside. They used to say the settings stay in the Volvo app, which has none.
+- README: Live updates is no longer called experimental. Feature table: Weather condition, air quality and the timer calendars are marked supported on both cars; the adaptive polling note says charging only speeds up polls when the battery isn't streaming.
 - `set_climate_timer` always adds a new timer, in the car's first empty slot, and says so when all slots are in use. Target the car, or any of its entities (a Climate timer switch, say): the target only says which car. It used to replace the timer in the targeted switch's slot. An assistant such as Assist or Claude can now add a timer without finding a hidden empty slot.
 - New `change_climate_timer` action: changes the timer of a Climate timer switch or timer calendar in place, only the fields given (ready time, days, repeat, on or off). Last command shows it as "Change climate timer". To change a timer from an automation, use this instead of `set_climate_timer`.
 - The `set_climate_timer` **Ready at** field reads "When you plan to leave. The car is ready by then.", as the Volvo app asks it.

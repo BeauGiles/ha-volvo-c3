@@ -43,7 +43,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Charging schedule overridden³ | ✅ | ✅ |
 | Last charging error⁴ | ✅ | ✅ |
 | Last command (how the car or Volvo answered the last command sent from Home Assistant: sent or failed with the reason; done or delivered when the reply says so) | ✅ | ✅ |
-| Saved charge locations, "at charge location" | 🧪 ◐ | ✅ |
+| Saved charge locations, "at charge location" | 🧪 ◐ | 🧪 ◐ |
 | Location, with address | ✅ | ✅ |
 | Parked location | ➖ | ✅ |
 | Altitude, heading, speed⁵ | ➖ | ◐ |
@@ -54,8 +54,8 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Odometer, trip meters, average consumption, average speed (manual and auto trip) | ✅ | ✅ |
 | Fuel amount, fuel level, fuel range, average fuel consumption⁶ | 🧪 | ➖ |
 | Outside temperature | ✅ | ✅ |
-| Weather condition at the car (cloudy, partly cloudy, sunny, rainy, snowy) | 🧪 | 🧪 |
-| Outside air quality and pollen at the car, as attributes of Weather condition (good, moderate or poor; the index where the provider gives one; PM2.5, PM10, NO₂, O₃, CO, SO₂ with their levels; each pollen type, none to very high). Read hourly | ✅ | 🧪 |
+| Weather condition at the car (cloudy, partly cloudy, sunny, rainy, snowy) | ✅ | ✅ |
+| Outside air quality and pollen at the car, as attributes of Weather condition (good, moderate or poor; the index where the provider gives one; PM2.5, PM10, NO₂, O₃, CO, SO₂ with their levels; each pollen type, none to very high). Read hourly | ✅ | ✅ |
 | Service required (with urgency), days, distance and engine hours to service | ✅ | ✅ |
 | Service plan⁷ | ➖ | 🧪 |
 | Tyre warning, per-wheel grades | ◐ | ◐ |
@@ -72,7 +72,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Software version | ✅ | ✅ |
 | Driving journal: last trip, trips and distance this month (opt in) | ✅ | ➖ |
 | VIN, vehicle info, registration plate | ✅ | ✅ |
-| Car images (every picture of the car as built, for Lovelace cards) | ✅ | ➖ |
+| Car images (every picture of the car as built, as the app shows it, for Lovelace cards) | ✅ | ✅ |
 
 1. Time to charge for trip is probably set by the car's navigation when the next leg needs a charge (the car's field is the charging time to a target distance). Time to minimum SoC is for the minimum SoC setting of a saved charge location. Neither car has sent a value yet.
 2. Charge port is hidden on the Polestar 2, XC40 and C40, where it always reads closed. On a Volvo with an engine it is called Fuel filler flap.
@@ -105,9 +105,9 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Charging schedule: switch, start and end times | ✅ | ✅ |
 | Start and stop charging | ✅ | ✅ |
 | Parking climate timers: switches and next timer (opt in) | ✅ | ✅ |
-| Parking climate timers: calendars (opt in) | 🧪 | ✅ |
+| Parking climate timers: calendars (opt in) | ✅ | ✅ |
 | Software update: schedule, install, cancel | 🧪 | ✅ |
-| Manage saved charge locations (services) | ➖ | ✅ |
+| Manage saved charge locations (services) | ➖ | 🧪 ◐ |
 
 11. Cars with an opening sunroof. All Polestars have a fixed glass roof.
 12. Petrol, diesel and plug-in hybrid cars that report it. Hidden on electric cars.
@@ -125,7 +125,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | More than one car (one entry per car) | ✅ | ✅ |
 
 13. Offline, privacy mode, in use, busy or timed out.
-14. Polls faster while charging, driving or running the climate.
+14. Polls faster while driving or running the climate, and while charging if the battery isn't streaming.
 
 > [!CAUTION]
 > Commands act on a real car. You are responsible for how you use them and for any automations you build on them.
@@ -222,9 +222,9 @@ During config-flow, you'll be sent to Volvo ID in a browser to sign in (+ 2FA). 
 Open **Settings → Devices & Services → Volvo C3 → Configure**.
 
 - **Idle poll interval** (default 600 seconds, between 60 and 86400) and **active poll interval** (default 120 seconds, between 30 and 3600, never slower than idle). Before 0.5.14 the defaults were 300 and 60; a value you saved yourself is kept. The active interval is used while charging (unless a proven battery stream already pushes the charge level), with a door or window open, with climate on or while the car is in use (usage mode Convenience, Active, Driving, Engine on or Engine off). Being unlocked, plugged in or Inactive (which both cars report while charging) does not count. Data that changes slowly is read less often: weather every 15 minutes (5 while the car is in use), health every 15 minutes (every 5 while in use), fuel and the parked location every 15 minutes (every poll while in use and for 5 minutes after a trip), charge and timer settings every 30 minutes while parked and unplugged (the **Settings check interval** option, 5 to 60 minutes; every 5 while in use or plugged in; a change made from Home Assistant shows at once), the charge now override every poll while plugged in (hourly otherwise), software updates and outside air quality and pollen hourly, and the car record (capabilities) daily. The **Refresh** button reads all of it at once. A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval (at most 30 minutes). If Volvo answers "too many requests", polling pauses for 5 minutes, doubling each time it happens again, up to an hour. For 5 minutes after a trip the car counts as active, locked or not, and the parked location is re-read 1 and 3 minutes after parking so the new spot shows within a few minutes (as on Polestar C3). After a command it re-reads only what that command changes, at 3, 5, 10, 15, 30 and 60 seconds, and stops as soon as the car reports the change.
-- **Live updates** (experimental): keep a connection open to Volvo so changes arrive as they happen. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Diagnostics show, per service, whether a connection is open, how many readings arrived and when the last one did, so you can see whether Volvo pushes updates for your car. The parked location is polled, not streamed: every poll while in use, and 1 and 3 minutes after a trip ends. Volvo closes each connection after about 2 minutes; while the car is parked and idle the integration waits 5 minutes before reconnecting (at once when something happens), since each reconnect is a request. The doors and locks stream is the lookout: it reconnects after 30 seconds even while parked, so a door, unlock, lock or the alarm shows within about 30 seconds and wakes the rest (as on Polestar C3). While the car is in use, streams reconnect at once, except odometer, climate and air purification, which only change at the start or end of a trip: they wait while the car is driven and reconnect as soon as the trip ends. A connection that times out after a quiet spell reconnects at once, and one that stays open but delivers nothing for three idle intervals (30 minutes by default) is restarted after the next poll. Once Volvo has actually pushed an update on a stream (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net, as on Polestar C3. Diagnostics also count the requests made per API method since setup, with a daily rate after the first hour.
+- **Live updates** (on by default): keep a connection open to Volvo so changes arrive as they happen. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Diagnostics show, per service, whether a connection is open, how many readings arrived and when the last one did, so you can see whether Volvo pushes updates for your car. The parked location is polled, not streamed: every poll while in use, and 1 and 3 minutes after a trip ends. Volvo closes each connection after about 2 minutes; while the car is parked and idle the integration waits 5 minutes before reconnecting (at once when something happens), since each reconnect is a request. The doors and locks stream is the lookout: it reconnects after 30 seconds even while parked, so a door, unlock, lock or the alarm shows within about 30 seconds and wakes the rest (as on Polestar C3). While the car is in use, streams reconnect at once, except odometer, climate and air purification, which only change at the start or end of a trip: they wait while the car is driven and reconnect as soon as the trip ends. A connection that times out after a quiet spell reconnects at once, and one that stays open but delivers nothing for three idle intervals (30 minutes by default) is restarted after the next poll. Once Volvo has actually pushed an update on a stream (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net, as on Polestar C3. Diagnostics also count the requests made per API method since setup, with a daily rate after the first hour.
 - **Driving journal** (off by default): adds Last trip, Trips this month and Distance this month, and the `get_trips` and `get_trips_summary` services. Off by default because trips include where you drove. The journal must also be turned on in the Volvo app.
-- **Climate timers** (off by default): the car's parking climate timers, as set in the Volvo app or the car. Adds a **Climate timer** switch and a **Parking climate timer** calendar per slot (as many as the car allows, up to eight; the XC40 allows eight; three if the car doesn't say; none on a car without timers), a **Next climate timer** sensor and the `set_climate_timer`, `change_climate_timer` and `delete_climate_timer` actions. A switch turns its timer on or off without changing it, as in the app; its attributes give the time, days, repeat and whether the car has the change yet (`sync_status`). Each switch and calendar is named after its timer, as the app lists them (**Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**), and the name follows the timer when it changes; entity IDs stay `climate_timer_1` and so on. Empty slots (**Climate timer 3 (empty)**) are hidden, and show again when a timer is added to them, from the app or with `set_climate_timer`. The timers are not read at all while the option is off. Temperature and seat heating for timers are not set here: the XC40 and Polestar 2 always use 22°C, and cars that let you choose do it in the Volvo app. If you used a timer calendar before 0.5.16b6, the option was turned on for you.
+- **Climate timers** (off by default): the car's parking climate timers, as set in the Volvo app or the car. Adds a **Climate timer** switch and a **Parking climate timer** calendar per slot (as many as the car allows, up to eight; the XC40 allows eight; three if the car doesn't say; none on a car without timers), a **Next climate timer** sensor and the `set_climate_timer`, `change_climate_timer` and `delete_climate_timer` actions. A switch turns its timer on or off without changing it, as in the app; its attributes give the time, days, repeat and whether the car has the change yet (`sync_status`). Each switch and calendar is named after its timer, as the app lists them (**Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**), and the name follows the timer when it changes; entity IDs stay `climate_timer_1` and so on. Empty slots (**Climate timer 3 (empty)**) are hidden, and show again when a timer is added to them, from the app or with `set_climate_timer`. The timers are not read at all while the option is off. Timers have no temperature or seat heating settings: the XC40 always uses 22°C, and turns seat and steering wheel heating on by itself for a timer when it's cold outside (as the Volvo app's timer info says). Cars that let you choose do it in the Volvo app. If you used a timer calendar before 0.5.16b6, the option was turned on for you.
 
 > [!NOTE]
 > None of this polling wakes the car. Volvo's cloud reads cached telemetry that the car pushes opportunistically.
