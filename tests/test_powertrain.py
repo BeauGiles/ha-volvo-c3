@@ -148,24 +148,6 @@ def test_only_tyre_pressure_is_hidden_on_the_real_xc40():
     assert hidden == {"reportsTyrePressure", "reportsAbsoluteTyrePressure"}
 
 
-@pytest.mark.parametrize(
-    ("record", "expected"),
-    [
-        ({"heatOrCoolAction": "HEAT_OR_COOL_ACTION_COOLING"}, "cooling"),
-        ({"heatOrCoolAction": "HEAT_OR_COOL_ACTION_COOLING_FAST"}, "cooling"),
-        ({"heatOrCoolAction": "HEAT_OR_COOL_ACTION_HEATING"}, "heating"),
-        ({"heatOrCoolAction": "HEAT_OR_COOL_ACTION_VENTILATION_ONLY"}, "ventilating"),
-        ({"heatOrCoolAction": "HEAT_OR_COOL_ACTION_NOT_REQUIRED"}, "not_required"),
-        ({"runningStatus": "RUNNING_STATUS_ON_HEATING"}, "heating"),
-        ({"runningStatus": "RUNNING_STATUS_OFF"}, None),
-        ({}, None),
-        (None, None),
-    ],
-)
-def test_climate_action(record, expected):
-    assert powertrain.climate_action(record) == expected
-
-
 def test_tyre_pressure_kpa():
     health = {"frontLeftTyrePressureKpa": 250.04, "rearRightTyrePressure": 240, "frontRightTyrePressureKpa": 0}
     assert powertrain.tyre_pressure_kpa(health, "front_left") == 250.0
@@ -254,14 +236,6 @@ def test_in_use_follows_driving_or_the_car_in_use_reason():
 )
 def test_charge_port_hidden_on_electric_xc40_and_c40(car, expected):
     assert powertrain.reports_charge_port(car) is expected
-
-
-def test_climate_action_reads_ventilation_field():
-    """The XC40 sends the action as ``ventilation: VENTILATION_COOLING`` (climate-on dump, Nov 2026)."""
-    pc = {"runningStatus": "RUNNING_STATUS_ON", "ventilation": "VENTILATION_COOLING"}
-    assert powertrain.climate_action(pc) == "cooling"
-    assert powertrain.climate_action({**pc, "ventilation": "VENTILATION_HEATING"}) == "heating"
-    assert powertrain.climate_action({**pc, "ventilation": "VENTILATION_UNSPECIFIED"}) is None
 
 
 @pytest.mark.parametrize(

@@ -554,7 +554,7 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
 
     # Off: "Not running", nothing left, and a stale start reason is not shown.
     off = climate(runningStatus="RUNNING_STATUS_OFF", runtimeLeftMinutes=0, startReason="START_REASON_REMOTE")
-    assert by_key["climate_running_status"].value_fn(off) == "undefined"
+    assert by_key["climate_running_status"].value_fn(off) == "idle"
     assert by_key["climate_request_type"].value_fn(off) == "undefined"
     assert by_key["climate_time_remaining"].value_fn(off) == 0
     # A stale requested temperature after the climate stops is not shown.
@@ -566,6 +566,9 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
     assert by_key["climate_time_remaining"].value_fn({}) is None
     for key in ("climate_running_status", "climate_request_type"):
         assert set(by_key[key].options) >= {"undefined"}
+    assert by_key["climate_action"].value_fn(off) == "off"
+    assert by_key["climate_action"].value_fn(climate(runningStatus="RUNNING_STATUS_ON", ventilation="VENTILATION_NEUTRAL")) == "ventilating"
+    assert by_key["climate_action"].value_fn({}) is None
 
 
 # The XC40's own replies, from its diagnostics on 27 November 2026.

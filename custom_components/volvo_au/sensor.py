@@ -40,7 +40,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from . import air_quality as aq
-from . import chronos, engine_start, images, ota
+from . import chronos, climate, engine_start, images, ota
 from . import climate_timers as ct
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
@@ -83,16 +83,6 @@ UNAVAILABLE_REASON_OPTIONS = (
 )
 CHARGER_POWER_STATUS_OPTIONS = ("no_power", "initializing", "available_but_inactive", "providing_power", "fault")
 USAGE_MODE_OPTIONS = ("abandoned", "inactive", "convenience", "active", "driving", "engine_on", "engine_off")
-# Climate states: "undefined" is "Not running" (climate off).
-CLIMATE_RUNNING_STATUS_OPTIONS = ("undefined", "start_attempt", "active")
-CLIMATE_REQUEST_TYPE_OPTIONS = ("undefined", "now_from_hmi", "now_from_remote", "timer", "keep_climate")
-_CLIMATE_RUNNING = {"RUNNING_STATUS_ON": "active", "RUNNING_STATUS_PENDING": "start_attempt"}
-_CLIMATE_REQUEST = {
-    "START_REASON_MANUALLY_FROM_CAR": "now_from_hmi",
-    "START_REASON_REMOTE": "now_from_remote",
-    "START_REASON_TIMER": "timer",
-    "START_REASON_KEEP_CLIMATE": "keep_climate",
-}
 _reported_unknown: set[str] = set()
 
 
@@ -179,21 +169,18 @@ def weather_condition_attributes(code: Any) -> dict[str, Any]:
 
 
 def climate_running_status(snap: dict[str, Any]) -> str | None:
-    """``active``, ``start_attempt`` (Volvo's PENDING) or ``undefined`` (not running)."""
-    pc = _climate(snap)
-    if pc is None:
-        return None
-    return _CLIMATE_RUNNING.get(str(pc.get("runningStatus") or ""), "undefined")
+    """``active``, ``start_attempt`` (Volvo's PENDING), ``idle`` (off) or ``undefined`` (the car didn't say)."""
+    return climate.running_status(_climate(snap))
 
 
 def climate_request_type(snap: dict[str, Any]) -> str | None:
     """What started the climate (car, app, timer, keep climate); ``undefined`` while it is not running."""
-    status = climate_running_status(snap)
-    if status is None:
-        return None
-    if status == "undefined":
-        return "undefined"
-    return _CLIMATE_REQUEST.get(str((_climate(snap) or {}).get("startReason") or ""), "undefined")
+    return climate.start_reason(_climate(snap))
+
+
+def climate_action(snap: dict[str, Any]) -> str | None:
+    """Off, or heating, cooling or ventilating while the climate runs."""
+    return climate.action_state(_climate(snap))
 
 
 def climate_minutes_left(snap: dict[str, Any]) -> int | None:
@@ -201,7 +188,7 @@ def climate_minutes_left(snap: dict[str, Any]) -> int | None:
     status = climate_running_status(snap)
     if status is None:
         return None
-    if status == "undefined":
+    if status not in ("active", "start_attempt"):
         return 0
     left = (_climate(snap) or {}).get("runtimeLeftMinutes")
     return int(left) if isinstance(left, (int, float)) or (isinstance(left, str) and left.isdigit()) else None
@@ -614,7 +601,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         translation_key="climate_running_status",
         icon="mdi:air-conditioner",
         device_class=SensorDeviceClass.ENUM,
-        options=list(CLIMATE_RUNNING_STATUS_OPTIONS),
+        options=list(climate.RUNNING_STATUS_OPTIONS),
         value_fn=climate_running_status,
     ),
     VolvoSensorDescription(
@@ -624,8 +611,18 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         translation_key="climate_request_type",
         entity_category=EntityCategory.DIAGNOSTIC,
         device_class=SensorDeviceClass.ENUM,
-        options=list(CLIMATE_REQUEST_TYPE_OPTIONS),
+        options=list(climate.REQUEST_TYPE_OPTIONS),
         value_fn=climate_request_type,
+    ),
+    VolvoSensorDescription(
+        # A sensor as well as the Climate switch's action attribute, so History shows it.
+        key="climate_action",
+        requires_data="parking_climatization",
+        requires_capability="supportsParkingClimatization",
+        translation_key="climate_action",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(climate.ACTION_OPTIONS),
+        value_fn=climate_action,
     ),
     VolvoSensorDescription(
         key="climate_time_remaining",

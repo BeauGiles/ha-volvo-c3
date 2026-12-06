@@ -11,6 +11,7 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Feature | How to check |
 |---|---|
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
+| Climate action and the one-off timer turning off | Run the climate on a warm day and on a cold morning (or let a one-off timer run). Climate action should show Cooling, then Heating, Off once it stops, and the one-off timer's switch should turn off when the climate ends. |
 | Time to charge for trip, time to minimum SoC | Plan a trip in the car that needs a charge stop, or set a minimum SoC on a charge location. Note when each sensor gets a value. |
 
 ## Needs other owners

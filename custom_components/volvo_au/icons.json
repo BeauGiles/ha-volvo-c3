@@ -10,6 +10,15 @@
           "rainy": "mdi:weather-rainy",
           "snowy": "mdi:weather-snowy"
         }
+      },
+      "climate_action": {
+        "default": "mdi:hvac",
+        "state": {
+          "off": "mdi:hvac-off",
+          "heating": "mdi:fire",
+          "cooling": "mdi:snowflake",
+          "ventilating": "mdi:fan"
+        }
       }
     }
   }

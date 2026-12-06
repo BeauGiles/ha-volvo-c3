@@ -421,10 +421,20 @@
           "keep_climate": "Keep climate"
         }
       },
+      "climate_action": {
+        "name": "Climate action",
+        "state": {
+          "off": "Off",
+          "heating": "Heating",
+          "cooling": "Cooling",
+          "ventilating": "Ventilating"
+        }
+      },
       "climate_running_status": {
         "name": "Climate running status",
         "state": {
-          "undefined": "Not running",
+          "undefined": "Unknown",
+          "idle": "Not running",
           "start_attempt": "Start attempt",
           "active": "Active"
         }
