@@ -10,10 +10,11 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 
 | Feature | How to check |
 |---|---|
-| Parking climate timers | Enable the timer calendars (under Configuration). Add an event, then move it, then delete it. Each change should show in the Volvo Cars app within a minute, at the right time of day. |
+| Adding a timer with `set_climate_timer` | Target the car (not a timer switch) and add a one-off timer. It should land in the first empty slot and show in the app, at the right time of day. Fill every slot, then try once more: it should say all slots are in use. |
+| Changing a timer with `change_climate_timer` | Target a timer's switch and give only a new ready time. The app should show the new time with the days and repeat unchanged, and Last command should say "Change climate timer". |
+| One-off timers after they run | Set a one-off timer (repeat off) and let it run. Does its switch stay on afterwards (the XC40's did, 6 Dec), and does it run again the next week if left on? |
 | Replacing a timer switched off in the app | Switch a timer off in the app. Add an event in that timer's calendar: it should replace the timer and switch it on. |
-| Time zone | Set a timer or the charging schedule and check the time in the app matches. Most useful just after the clocks change. |
-| At charge location | Save a charge location in the app. After restarting Home Assistant, the sensor should appear and turn on when the car is parked there. |
+| Time zone | Set the charging schedule and check the time in the app matches (timers are confirmed). Most useful just after the clocks change. |
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | Time to charge for trip, time to minimum SoC | Plan a trip in the car that needs a charge stop, or set a minimum SoC on a charge location. Note when each sensor gets a value. |
 
@@ -21,6 +22,7 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 
 | Feature | Cars | How to check |
 |---|---|---|
+| At charge location | Cars with charge locations saved in the app (the XC40 has none) | After restarting Home Assistant, the sensor should appear and turn on when the car is parked at one. |
 | Engine remote start and stop, run time | Petrol, diesel or plug-in hybrid | Set the run time, start the engine, then stop it. Does it run for the set time, and does the Engine remote start sensor go Starting → Running → Off? |
 | Why a start was refused | Petrol, diesel or plug-in hybrid | Try a start with the key in the car or a door open. Does the Engine remote start refused sensor show the reason? |
 | Fuel sensors | Petrol or plug-in hybrid | Compare fuel amount, level and range with the car's display. Is the tank size right? |
@@ -34,3 +36,9 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 
 - Boot open and close: XC40, Nov 2026
 - Sunroof open and close, windows, flash lights: XC40, Nov 2026
+- Weather condition, outside air quality and pollen: XC40, Dec 2026
+- Parking climate timers (switches, calendars, Next climate timer, deleting a timer, timers made in the app showing up): XC40, Dec 2026
+- Time zone for timers (AEDT): XC40, Dec 2026
+- Live updates: XC40, Dec 2026
+- Last command, including timer changes: XC40, Dec 2026
+- Charging status through a whole charge (no flicker to idle; unplugging shows at once): XC40, Dec 2026

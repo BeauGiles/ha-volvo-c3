@@ -239,7 +239,13 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 - `volvo_au.change_climate_timer`: change a timer in place (target its Climate timer switch or timer calendar). Give only what changes: ready time, days, repeat weekly, on or off. On a car with one timer slot, this is how its timer changes, as `set_climate_timer` only adds.
 - `volvo_au.delete_climate_timer`: delete the timer of a Climate timer switch. Volvo then moves the later timers down a slot to close the gap, so the timer that was in `climate_timer_3` is in `climate_timer_2` afterwards. An automation that names a timer switch by entity ID can end up pointing at a different timer, or an empty slot.
 
-The two update services target the **Software update** entity. The two trip services target one of the integration's sensors and need the driving journal turned on. The two climate timer services target a **Climate timer** switch (the slot) and need the climate timers option turned on. Fields are in **Developer tools → Actions**.
+The two update services target the **Software update** entity. The two trip services target one of the integration's sensors and need the driving journal turned on. The three climate timer actions need the climate timers option turned on: `set_climate_timer` targets the car or any of its entities, `change_climate_timer` a **Climate timer** switch or timer calendar, and `delete_climate_timer` a **Climate timer** switch. Fields are in **Developer tools → Actions**.
+
+## Dashboard card
+
+[Volvo Car Card](https://github.com/BeauGiles/ha-volvo-card) shows the car on a dashboard the way the app does: its own pictures in its own colour, battery and range, what's open, charging, climate, climate timers, the outside weather and the main controls. It's made for this integration (climate timers and the outside weather need 0.6.0 or later). Install it from HACS as a custom repository, category *Dashboard*.
+
+<img src="https://raw.githubusercontent.com/BeauGiles/ha-volvo-card/main/assets/screenshot-xc40.jpg" alt="XC40 cards: charging from behind with the cable plugged in, and the overhead view with a door and the boot open" width="420">
 
 ## Notifications and Live Activities
 
