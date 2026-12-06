@@ -442,6 +442,15 @@
       "climate_time_remaining": {
         "name": "Climate time remaining"
       },
+      "discharge_energy_available": {
+        "name": "Battery energy available"
+      },
+      "discharge_energy_increase": {
+        "name": "Battery energy gain when warm"
+      },
+      "discharge_power_limit": {
+        "name": "Battery discharge power limit"
+      },
       "cold_battery_status": {
         "name": "Cold battery",
         "state": {
