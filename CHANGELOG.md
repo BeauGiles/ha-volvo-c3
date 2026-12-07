@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.3 (7 December)
+
 ### Fixed
 
 - The sign-in code adapted from [volvo2mqtt](https://github.com/Dielee/volvo2mqtt) now carries its MIT licence notice, which 0.6.2 left out. Nothing changes in how the integration works.
