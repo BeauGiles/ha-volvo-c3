@@ -193,37 +193,38 @@ Requires [HACS](https://hacs.xyz/). The first badge at the top adds this reposit
 
 ## Sign in
 
-Uses Volvo ID OAuth with PKCE + DPoP, same as the iOS app. You'll need:
-
-- A Volvo Cars account paired with the vehicle in the official iOS app first
-- Strongly recommended: a **secondary Volvo account** added as a "key user", paired via QR from the primary owner's app, used **only** by this integration — so the integration's token refresh activity doesn't disturb your primary phone's session
-
-There are two ways to sign in, for setup, reauthentication and **Reconfigure**:
-
-- **Sign in here with email and password**: enter your Volvo ID email and password, then the one-time code Volvo emails you. The password is sent only to Volvo and isn't saved. 🧪 New, so reports are welcome.
-- **Sign in with a web browser**: sign in on Volvo's own page and paste the address it ends on. Use this if the first way stops working, or if you'd rather not type your Volvo password into Home Assistant.
-
-### Signing in with a web browser
-
-You'll be sent to Volvo ID in a browser to sign in (+ 2FA). After login, Volvo tries to redirect to a `volvooncall://auth/callback?code=...&state=...` URL that the iOS app would normally handle. On a desktop browser there's no app to catch it, so you need to grab the URL manually and paste it back into Home Assistant.
+Before you start, add the car to your Volvo ID in the Volvo Cars app.
 
 > [!TIP]
-> **Use Chrome or Edge with DevTools.** Safari silently swallows custom-scheme redirects and won't show the URL anywhere.
+> **Use a second Volvo ID if you can.** Invite it to the car as a key user from the owner's app (it's paired with a QR code), and use it only for Home Assistant. That keeps Home Assistant's sign-in apart from the one on your phone.
 
-1. Open **Chrome** or **Edge**.
-2. Open **DevTools** (F12 or ⌥⌘I on Mac) → **Network** tab.
-3. Tick **"Preserve log"** so the redirect entry doesn't get wiped.
-4. Paste the Volvo ID login URL from Home Assistant into the address bar and sign in (complete 2FA).
-5. After login, the page will go blank or show an error — that's expected. In the Network tab, scroll to the **last entry**: it'll be a request to `volvooncall://auth/callback?code=...` (usually shown in red as `(failed)`).
-6. Right-click it → **Copy → Copy URL** (or **Copy link address**).
-7. Paste that full URL back into the Home Assistant config-flow field.
+1. When setup asks how to sign in, choose **Sign in here with email and password**.
+2. Enter your Volvo ID email and password. The password is sent only to Volvo, and isn't saved.
+3. Enter the one-time code Volvo emails you.
+4. If the account has more than one car, choose which to add. To add another later, run setup again.
 
-<img src="docs/images/devtools-callback.png" alt="DevTools showing the volvooncall:// callback URL in the Network tab" width="75%">
+You'll see the same choice if Home Assistant asks you to sign in again, or if you change the account: **Settings → Devices & Services → Volvo C3**, then **⋮ → Reconfigure** next to the car. Both keep your entities and their history, as long as the account has the same car.
 
-*The bits you care about: **Network** tab open, **Preserve log** ticked, then the failed `volvooncall://auth/callback?code=...` entry at the bottom — Request URL on the right is what you copy.*
+### Sign in with a web browser instead
 
-> [!IMPORTANT]
-> The `state` parameter in the URL must match the one Home Assistant generated for the current flow attempt. If you cancel and restart the flow, request a fresh login URL. Don't reuse an old one.
+Use this if the email and password don't work, or if you'd rather not type your Volvo password into Home Assistant. You sign in on Volvo's own page, then copy the address it ends on. You need **Chrome or Edge** on a computer, as Safari doesn't show that address.
+
+<details>
+<summary>Show the steps</summary>
+
+1. In Home Assistant, choose **Sign in with a web browser** and copy the address of the sign-in link (right-click it). Leave the dialog open.
+2. In Chrome or Edge, open a new tab, then open **DevTools** (F12, or ⌥⌘I on a Mac).
+3. On the **Network** tab, tick **Preserve log**.
+4. Paste the address into that tab and sign in, including the one-time code.
+5. The page goes blank or shows an error. That's expected: Volvo is trying to open its phone app. In the Network tab, find the last entry, `callback?code=…`, usually in red.
+6. Right-click it and choose **Copy → Copy URL**. It starts with `volvooncall://auth/callback?code=`.
+7. Paste it into Home Assistant.
+
+If you close the dialog and start again, use the new link. An address from an earlier attempt won't work.
+
+<img src="docs/images/devtools-callback.png" alt="Chrome DevTools on the Network tab with Preserve log ticked, showing the failed volvooncall:// callback entry and its Request URL" width="75%">
+
+</details>
 
 ## Options
 
@@ -292,11 +293,8 @@ The VIN (replaced everywhere it appears), registration plate, location, sign-in 
 **A command failed.**
 Volvo refuses a command in some situations, for example when the car is offline, being driven, or already busy. The error in Home Assistant says which, where Volvo tells us. Try again in a few minutes.
 
-**The Volvo sign-in page looks different.**
-This is about signing in with a web browser. Since late November 2026 the sign-in link from Home Assistant forwards you to a new Volvo ID page on `auth.volvocars.com`. That is expected. Enter your email, password and the one-time code Volvo emails you as usual. Afterwards you are sent back through the old Volvo ID service, and the browser ends on a `volvooncall://auth/callback?code=…` link that fails to open. Copy that link and paste it into Home Assistant as before. Tested on 27 November 2026 with Reconfigure: nothing in the integration needed to change, and existing sign-ins keep working.
-
-> [!TIP]
-> If you see "We're sorry! An error has occurred" after the one-time code, close the tab and start again from the link in Home Assistant. If it keeps happening, [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues) with the address the error appeared on, but leave out the `code=` part and any tokens.
+**I can't sign in.**
+If Home Assistant says Volvo refused the sign-in, or that it didn't go as expected, [sign in with a web browser](#sign-in-with-a-web-browser-instead) instead. If Volvo's page says "We're sorry! An error has occurred" after the one-time code, close the tab and start again from a new link. If it keeps happening, [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues) with the error, but leave out your password, the one-time code and anything after `code=`.
 
 **Something stopped working.**
 Download diagnostics from **Settings → Devices & Services → Volvo C3 → ⋮ → Download diagnostics** and attach it to an issue.
