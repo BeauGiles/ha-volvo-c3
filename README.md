@@ -198,9 +198,14 @@ Uses Volvo ID OAuth with PKCE + DPoP, same as the iOS app. You'll need:
 - A Volvo Cars account paired with the vehicle in the official iOS app first
 - Strongly recommended: a **secondary Volvo account** added as a "key user", paired via QR from the primary owner's app, used **only** by this integration — so the integration's token refresh activity doesn't disturb your primary phone's session
 
-### Capturing the `volvooncall://` callback URL
+There are two ways to sign in, for setup, reauthentication and **Reconfigure**:
 
-During config-flow, you'll be sent to Volvo ID in a browser to sign in (+ 2FA). After login, Volvo tries to redirect to a `volvooncall://auth/callback?code=...&state=...` URL that the iOS app would normally handle. On a desktop browser there's no app to catch it, so you need to grab the URL manually and paste it back into Home Assistant.
+- **Sign in here with email and password**: enter your Volvo ID email and password, then the one-time code Volvo emails you. The password is sent only to Volvo and isn't saved. 🧪 New, so reports are welcome.
+- **Sign in with a web browser**: sign in on Volvo's own page and paste the address it ends on. Use this if the first way stops working, or if you'd rather not type your Volvo password into Home Assistant.
+
+### Signing in with a web browser
+
+You'll be sent to Volvo ID in a browser to sign in (+ 2FA). After login, Volvo tries to redirect to a `volvooncall://auth/callback?code=...&state=...` URL that the iOS app would normally handle. On a desktop browser there's no app to catch it, so you need to grab the URL manually and paste it back into Home Assistant.
 
 > [!TIP]
 > **Use Chrome or Edge with DevTools.** Safari silently swallows custom-scheme redirects and won't show the URL anywhere.
@@ -288,7 +293,7 @@ The VIN (replaced everywhere it appears), registration plate, location, sign-in 
 Volvo refuses a command in some situations, for example when the car is offline, being driven, or already busy. The error in Home Assistant says which, where Volvo tells us. Try again in a few minutes.
 
 **The Volvo sign-in page looks different.**
-Since late November 2026 the sign-in link from Home Assistant forwards you to a new Volvo ID page on `auth.volvocars.com`. That is expected. Enter your email, password and the one-time code Volvo emails you as usual. Afterwards you are sent back through the old Volvo ID service, and the browser ends on a `volvooncall://auth/callback?code=…` link that fails to open. Copy that link and paste it into Home Assistant as before. Tested on 27 November 2026 with Reconfigure: nothing in the integration needed to change, and existing sign-ins keep working.
+This is about signing in with a web browser. Since late November 2026 the sign-in link from Home Assistant forwards you to a new Volvo ID page on `auth.volvocars.com`. That is expected. Enter your email, password and the one-time code Volvo emails you as usual. Afterwards you are sent back through the old Volvo ID service, and the browser ends on a `volvooncall://auth/callback?code=…` link that fails to open. Copy that link and paste it into Home Assistant as before. Tested on 27 November 2026 with Reconfigure: nothing in the integration needed to change, and existing sign-ins keep working.
 
 > [!TIP]
 > If you see "We're sorry! An error has occurred" after the one-time code, close the tab and start again from the link in Home Assistant. If it keeps happening, [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues) with the address the error appeared on, but leave out the `code=` part and any tokens.
@@ -302,7 +307,7 @@ The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_
 
 ## Credits
 
-This started as a fork of [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) (MIT), which worked out the Volvo ID sign-in and the C3 services for Australian Volvo EVs, and has since been reworked. Thanks to its author. See the [changelog](CHANGELOG.md) for what changed.
+This started as a fork of [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) (MIT), which worked out the Volvo ID sign-in and the C3 services for Australian Volvo EVs, and has since been reworked. Thanks to its author. The email and password sign-in is based on [volvo2mqtt](https://github.com/Dielee/volvo2mqtt) (MIT). See the [changelog](CHANGELOG.md) for what changed.
 
 ## ☕ Support
 
