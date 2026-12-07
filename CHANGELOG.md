@@ -6,11 +6,17 @@ Dates are 2026.
 
 ## Unreleased
 
-## 0.6.2b1 (7 December)
+## 0.6.2 (7 December)
+
+**You can now sign in to Volvo right in Home Assistant.** No more copying an address out of your browser's developer tools. Updating needs nothing: you stay signed in, and no entity IDs change.
 
 ### Added
 
-- Sign in with your Volvo ID email, password and the one-time code Volvo emails you, right in Home Assistant, with no address to copy out of a web browser. The password is sent only to Volvo and isn't saved. Signing in with a web browser is still there as the second choice, for setup, reauthentication and **Reconfigure**. Existing sign-ins keep working. Thanks to [volvo2mqtt](https://github.com/Dielee/volvo2mqtt), which worked out Volvo's new sign-in pages.
+- **Sign in with email and password**: enter your Volvo ID email and password, then the one-time code Volvo emails you. It works for setup, for signing in again and for **Reconfigure**. Your password is sent only to Volvo, and isn't saved. Thanks to [volvo2mqtt](https://github.com/Dielee/volvo2mqtt), which worked out Volvo's new sign-in pages.
+
+### Changed
+
+- Signing in with a web browser is now the second choice, in case the new way doesn't work for you. The README has [both sets of steps](https://github.com/BeauGiles/ha-volvo-c3#sign-in).
 
 ## 0.6.1 (6 December)
 
