@@ -305,7 +305,15 @@ The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_
 
 ## Credits
 
-This started as a fork of [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) (MIT), which worked out the Volvo ID sign-in and the C3 services for Australian Volvo EVs, and has since been reworked. Thanks to its author. The email and password sign-in is based on [volvo2mqtt](https://github.com/Dielee/volvo2mqtt) (MIT). See the [changelog](CHANGELOG.md) for what changed.
+This started as a fork of [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) (MIT), which worked out the Volvo ID sign-in and the C3 services for Australian Volvo EVs, and has since been reworked. Thanks to its author, and to:
+
+- [volvo2mqtt](https://github.com/Dielee/volvo2mqtt) (MIT) by Linus Dietz and contributors. The email and password sign-in is adapted from its sign-in code, written by Barry Jarman.
+- [John White](https://github.com/johnpwhite), for the window, boot and charging commands, the Online sensor and clear errors when a command fails.
+- [ericyew](https://github.com/ericyew/unofficial-polestar-api) (MIT), for what the replies to charging commands mean, and a fix for live updates.
+- [Hisingen](https://github.com/NicolasKheirallah/Hisingen) (MIT), for the units of the battery energy sensors.
+- Everyone who has reported an issue or tested on their own car.
+
+See the [changelog](CHANGELOG.md) for what changed.
 
 ## ☕ Support
 
@@ -313,7 +321,7 @@ If this saved you some time and you'd like to support me, you can leave a tip at
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT: see [LICENSE](./LICENSE). The sign-in code adapted from volvo2mqtt keeps its own MIT notice, in [signin.py](custom_components/volvo_au/signin.py).
 
 ## Disclaimer
 

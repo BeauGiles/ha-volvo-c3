@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- The sign-in code adapted from [volvo2mqtt](https://github.com/Dielee/volvo2mqtt) now carries its MIT licence notice, which 0.6.2 left out. Nothing changes in how the integration works.
+
 ## 0.6.2 (7 December)
 
 **You can now sign in to Volvo right in Home Assistant.** No more copying an address out of your browser's developer tools. Updating needs nothing: you stay signed in, and no entity IDs change.
