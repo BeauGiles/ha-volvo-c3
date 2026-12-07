@@ -1,3 +1,27 @@
+# Parts of this file are adapted from volvo2mqtt (https://github.com/Dielee/volvo2mqtt), under this licence:
+#
+# MIT License
+#
+# Copyright (c) 2023 Linus Dietz
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
 """Sign in to Volvo ID with an email, password and emailed code, without a browser.
 
 Follows the same pages a browser would: the authorize URL forwards to a Keycloak login page, which takes the
@@ -6,7 +30,7 @@ password, then the one-time code, and redirects back to the app's callback URL w
 The password and code are only sent to https://*.volvocars.com and are never stored or logged. If Volvo shows
 a page this doesn't know (or blocks the request), it gives up, and the browser sign-in can be used instead.
 
-The approach comes from volvo2mqtt (https://github.com/Dielee/volvo2mqtt, MIT).
+Adapted from volvo2mqtt (https://github.com/Dielee/volvo2mqtt); its licence is above.
 """
 
 from __future__ import annotations
