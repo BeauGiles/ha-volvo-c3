@@ -1,10 +1,11 @@
 """Config flow for Volvo C3 integration.
 
 Flow:
-1. user step: we generate a fresh DPoP keypair + PKCE pair, show the authorize URL.
-2. user pastes the redirect URL (containing ?code=...).
-3. we exchange the code for tokens (with DPoP) — verify by listing cars.
-4. ask which VIN to attach (if multiple); persist refresh_token + DPoP key.
+1. menu: sign in here (email, password, then the emailed code) or in a browser (paste the callback URL).
+2. we exchange the resulting code for tokens (with DPoP) and verify by listing cars.
+3. ask which VIN to attach (if multiple); persist refresh_token + DPoP key. The password is never stored.
+
+Reauth and reconfigure use the same two ways to sign in, then update the existing entry.
 """
 
 from __future__ import annotations
@@ -19,9 +20,12 @@ import time
 from typing import Any
 from urllib.parse import urlencode, urlparse, parse_qs
 
+import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_create_clientsession, async_get_clientsession
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .const import (
     ACR_VALUES,
@@ -51,6 +55,7 @@ from .const import (
     UI_LOCALES,
     USER_AGENT,
 )
+from .signin import SignInError, VolvoSignIn
 from .volvo_api import (
     VolvoApiError,
     VolvoAuthError,
@@ -63,6 +68,8 @@ from .volvo_api import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+_SIGN_IN_MENU = ["credentials", "browser"]
 
 
 def _pkce_pair() -> tuple[str, str]:
@@ -125,7 +132,7 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
 
 
 class VolvoC3ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle the OAuth-paste config flow."""
+    """Sign in to Volvo ID and pick the car."""
 
     VERSION = 1
 
@@ -140,81 +147,170 @@ class VolvoC3ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._tokens: dict[str, Any] | None = None
         self._cars: list[dict[str, Any]] = []
         self._reauth_entry: config_entries.ConfigEntry | None = None
+        self._success_reason = "reauth_successful"
+        self._signin: VolvoSignIn | None = None
+        self._signin_session: aiohttp.ClientSession | None = None
 
-    # Step 1: present the URL the user must open
+    # Step 1: choose how to sign in
     async def async_step_user(self, user_input=None):
+        return self.async_show_menu(step_id="user", menu_options=_SIGN_IN_MENU)
+
+    # Step 2a: email and password, then the emailed code
+    async def async_step_credentials(self, user_input=None):
+        if user_input is None:
+            return self._show_credentials()
+        email = user_input["email"].strip()
+        state = self._new_login()
+        self._close_signin()
+        # A session of its own, so Volvo's sign-in cookies stay out of Home Assistant's shared one.
+        self._signin_session = async_create_clientsession(
+            self.hass,
+            auto_cleanup=False,
+            cookie_jar=aiohttp.CookieJar(quote_cookie=False),
+            timeout=aiohttp.ClientTimeout(total=30),
+        )
+        self._signin = VolvoSignIn(self._signin_session, f"{self._authorize_url}&{urlencode({'state': state})}", state)
+        try:
+            code = await self._signin.async_submit_password(email, user_input["password"])
+        except SignInError as e:
+            _LOGGER.warning("Volvo sign-in failed: %s", e)
+            return self._show_credentials(e.key, email)
+        except (aiohttp.ClientError, TimeoutError) as e:
+            _LOGGER.warning("Could not reach Volvo to sign in: %s", type(e).__name__)
+            return self._show_credentials("cannot_connect", email)
+        if code is None:
+            return await self.async_step_otp()
+        result, error = await self._async_signed_in(code)
+        return result or self._show_credentials(error, email)
+
+    async def async_step_otp(self, user_input=None):
+        error = None
+        if user_input is not None:
+            assert self._signin is not None
+            try:
+                # Codes are often pasted with spaces.
+                code = await self._signin.async_submit_otp(re.sub(r"\s", "", user_input["otp"]))
+            except SignInError as e:
+                _LOGGER.warning("Volvo sign-in failed: %s", e)
+                if e.key != "invalid_otp":
+                    return self._show_credentials(e.key)
+                error = e.key
+            except (aiohttp.ClientError, TimeoutError) as e:
+                _LOGGER.warning("Could not reach Volvo to sign in: %s", type(e).__name__)
+                return self._show_credentials("cannot_connect")
+            else:
+                result, error = await self._async_signed_in(code)
+                return result or self._show_credentials(error)
+        return self.async_show_form(
+            step_id="otp",
+            data_schema=vol.Schema(
+                {vol.Required("otp"): TextSelector(TextSelectorConfig(autocomplete="one-time-code"))}
+            ),
+            errors={"base": error} if error else {},
+        )
+
+    def _show_credentials(self, error: str | None = None, email: str = ""):
+        return self.async_show_form(
+            step_id="credentials",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("email", description={"suggested_value": email}): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.EMAIL, autocomplete="username")
+                    ),
+                    vol.Required("password"): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="current-password")
+                    ),
+                }
+            ),
+            errors={"base": error} if error else {},
+        )
+
+    # Step 2b: sign in with a browser and paste the callback URL
+    async def async_step_browser(self, user_input=None):
+        if user_input is None:
+            self._new_login()
+            return self._show_browser()
+        code = self._extract_code(user_input["redirect_url"].strip())
+        if code == "__oauth_error__":
+            return self._show_browser("oauth_error")
+        if not code:
+            return self._show_browser("missing_code")
+        result, error = await self._async_signed_in(code)
+        return result or self._show_browser(error)
+
+    def _show_browser(self, error: str | None = None):
+        return self.async_show_form(
+            step_id="browser",
+            data_schema=vol.Schema({vol.Required("redirect_url"): str}),
+            description_placeholders={"authorize_url": self._authorize_url or ""},
+            errors={"base": error} if error else {},
+        )
+
+    def _new_login(self) -> str:
+        """Start a login: a DPoP key (once per flow), a PKCE pair and the authorize URL. Returns a state value."""
         if self._dpop_pem is None:
             self._dpop_pem = generate_dpop_key_pem()
-            self._verifier, challenge = _pkce_pair()
-            params = {
-                "client_id": CLIENT_ID,
-                "redirect_uri": REDIRECT_URI,
-                "response_type": "code",
-                "scope": SCOPES,
-                "code_challenge": challenge,
-                "code_challenge_method": "S256",
-                "ui_locales": UI_LOCALES,
-                "prompt": "login",
-                "acr_values": ACR_VALUES,
-            }
-            self._authorize_url = f"{AUTHORIZE_URL}?{urlencode(params)}"
+        self._verifier, challenge = _pkce_pair()
+        params = {
+            "client_id": CLIENT_ID,
+            "redirect_uri": REDIRECT_URI,
+            "response_type": "code",
+            "scope": SCOPES,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "ui_locales": UI_LOCALES,
+            "prompt": "login",
+            "acr_values": ACR_VALUES,
+        }
+        self._authorize_url = f"{AUTHORIZE_URL}?{urlencode(params)}"
+        return secrets.token_urlsafe(32)
 
-        if user_input is None:
-            return self.async_show_form(
-                step_id="user",
-                data_schema=vol.Schema(
-                    {vol.Required("redirect_url"): str}
-                ),
-                description_placeholders={"authorize_url": self._authorize_url or ""},
-            )
+    @callback
+    def async_remove(self) -> None:
+        """The flow is over (finished or closed)."""
+        self._close_signin()
 
-        raw = user_input["redirect_url"].strip()
-        code = self._extract_code(raw)
-        if code == "__oauth_error__":
-            return self._show_user_error("oauth_error")
-        if not code:
-            return self._show_user_error("missing_code")
+    def _close_signin(self) -> None:
+        if self._signin_session is not None:
+            self._signin_session.detach()
+        self._signin = self._signin_session = None
 
+    async def _async_signed_in(
+        self, code: str
+    ) -> tuple[config_entries.ConfigFlowResult | None, str | None]:
+        """Finish with an OAuth code: returns the flow's next step, or an error to show on the sign-in form."""
         try:
             self._tokens = await self._exchange_code(code)
         except VolvoAuthError as e:
             _LOGGER.warning("Volvo token exchange failed: %s", e)
-            return self._show_user_error("auth_failed")
+            return None, "auth_failed"
+        except (aiohttp.ClientError, TimeoutError) as e:
+            _LOGGER.warning("Could not reach Volvo to sign in: %s", type(e).__name__)
+            return None, "cannot_connect"
 
         # Verify by fetching the car list
-        session = async_get_clientsession(self.hass)
         client = VolvoClient(
-            session,
+            async_get_clientsession(self.hass),
             vin="UNKNOWN",  # any value; list_cars doesn't need it
             dpop_key_pem=self._dpop_pem,
             refresh_token=self._tokens["refresh_token"],
         )
         # Seed in-memory access token to skip refresh
         client._access_token = self._tokens["access_token"]
-        client._access_token_expires_at = (
-            time.time() + int(self._tokens.get("expires_in", 1800))
-        )
+        client._access_token_expires_at = time.time() + int(self._tokens.get("expires_in", 1800))
         try:
             self._cars = await client.list_cars()
         except VolvoApiError as e:
             _LOGGER.warning("list_cars failed after login: %s", e)
-            return self._show_user_error("list_cars_failed")
+            return None, "list_cars_failed"
 
+        if self._reauth_entry is not None:
+            return await self._async_relogin()
         if not self._cars:
-            return self._show_user_error("no_cars")
-
+            return None, "no_cars"
         if len(self._cars) == 1:
-            return await self._finish_with_vin(self._cars[0].get("vin"))
-
-        return await self.async_step_pick_vin()
-
-    def _show_user_error(self, code: str):
-        return self.async_show_form(
-            step_id="user",
-            data_schema=vol.Schema({vol.Required("redirect_url"): str}),
-            description_placeholders={"authorize_url": self._authorize_url or ""},
-            errors={"base": code},
-        )
+            return await self._finish_with_vin(self._cars[0].get("vin")), None
+        return await self.async_step_pick_vin(), None
 
     @staticmethod
     def _extract_code(raw: str) -> str | None:
@@ -245,7 +341,7 @@ class VolvoC3ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return raw
         return None
 
-    # Step 2 (optional): pick VIN when account has more than one car
+    # Step 3 (optional): pick VIN when account has more than one car
     async def async_step_pick_vin(self, user_input=None):
         # Build a {vin: friendly_label} mapping so users see car info, not raw VINs.
         choices: dict[str, str] = {}
@@ -301,9 +397,8 @@ class VolvoC3ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     # ----- reauth -----
     # Triggered when the coordinator raises ConfigEntryAuthFailed (refresh
-    # token dead/revoked) — see coordinator.py's _is_auth_failure(). Reuses
-    # the same authorize-URL/paste-the-callback flow as initial setup, then
-    # updates the existing entry in place rather than creating a new one.
+    # token dead/revoked) — see coordinator.py's _is_auth_failure(). Signs in
+    # the same way as initial setup, then updates the existing entry in place rather than creating a new one.
 
     async def async_step_reauth(
         self, entry_data: dict[str, Any]
@@ -316,7 +411,7 @@ class VolvoC3ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        return await self._async_relogin(user_input, "reauth_confirm", "reauth_successful")
+        return self.async_show_menu(step_id="reauth_confirm", menu_options=_SIGN_IN_MENU)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -326,89 +421,30 @@ class VolvoC3ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         The new account must have the same car (VIN), for example a guest login for the same vehicle.
         """
         self._reauth_entry = self._get_reconfigure_entry()
-        return await self._async_relogin(user_input, "reconfigure", "reconfigure_successful")
+        self._success_reason = "reconfigure_successful"
+        return self.async_show_menu(step_id="reconfigure", menu_options=_SIGN_IN_MENU)
 
     async def _async_relogin(
-        self, user_input: dict[str, Any] | None, step_id: str, success_reason: str
-    ) -> config_entries.ConfigFlowResult:
-        if self._dpop_pem is None:
-            # Fresh DPoP keypair + PKCE pair, same as async_step_user — the
-            # old DPoP key is presumed dead along with the refresh token.
-            self._dpop_pem = generate_dpop_key_pem()
-            self._verifier, challenge = _pkce_pair()
-            params = {
-                "client_id": CLIENT_ID,
-                "redirect_uri": REDIRECT_URI,
-                "response_type": "code",
-                "scope": SCOPES,
-                "code_challenge": challenge,
-                "code_challenge_method": "S256",
-                "ui_locales": UI_LOCALES,
-                "prompt": "login",
-                "acr_values": ACR_VALUES,
-            }
-            self._authorize_url = f"{AUTHORIZE_URL}?{urlencode(params)}"
+        self,
+    ) -> tuple[config_entries.ConfigFlowResult | None, str | None]:
+        """Put the new sign-in on the existing entry.
 
-        if user_input is None:
-            return self._show_reauth_form(step_id=step_id)
-
-        raw = user_input["redirect_url"].strip()
-        code = self._extract_code(raw)
-        if code == "__oauth_error__":
-            return self._show_reauth_form(step_id=step_id, error="oauth_error")
-        if not code:
-            return self._show_reauth_form(step_id=step_id, error="missing_code")
-
-        try:
-            tokens = await self._exchange_code(code)
-        except VolvoAuthError as e:
-            _LOGGER.warning("Volvo reauth token exchange failed: %s", e)
-            return self._show_reauth_form(step_id=step_id, error="auth_failed")
-
-        # Verify this login is for the same car as the entry being
-        # reauthenticated — otherwise someone could silently swap the
-        # entry onto a different vehicle by pasting a different account's
-        # callback URL.
-        session = async_get_clientsession(self.hass)
-        client = VolvoClient(
-            session,
-            vin="UNKNOWN",
-            dpop_key_pem=self._dpop_pem,
-            refresh_token=tokens["refresh_token"],
-        )
-        client._access_token = tokens["access_token"]
-        client._access_token_expires_at = (
-            time.time() + int(tokens.get("expires_in", 1800))
-        )
-        try:
-            cars = await client.list_cars()
-        except VolvoApiError as e:
-            _LOGGER.warning("list_cars failed during reauth: %s", e)
-            return self._show_reauth_form(step_id=step_id, error="list_cars_failed")
-
-        assert self._reauth_entry is not None
+        It must be for the same car, so an entry can't be moved to another vehicle by mistake.
+        """
+        assert self._reauth_entry is not None and self._tokens is not None
         expected_vin = self._reauth_entry.data.get(CONF_VIN)
-        if expected_vin and not any(c.get("vin") == expected_vin for c in cars):
-            return self._show_reauth_form(step_id=step_id, error="vin_mismatch")
-
+        if expected_vin and not any(c.get("vin") == expected_vin for c in self._cars):
+            return None, "vin_mismatch"
         self.hass.config_entries.async_update_entry(
             self._reauth_entry,
             data={
                 **self._reauth_entry.data,
                 CONF_DPOP_PRIVATE_KEY_PEM: self._dpop_pem,
-                CONF_REFRESH_TOKEN: tokens["refresh_token"],
+                CONF_REFRESH_TOKEN: self._tokens["refresh_token"],
             },
         )
         await self.hass.config_entries.async_reload(self._reauth_entry.entry_id)
-        return self.async_abort(reason=success_reason)
-
-    def _show_reauth_form(self, *, step_id: str = "reauth_confirm", error: str | None = None):
-        return self.async_show_form(
-            step_id=step_id,
-            data_schema=vol.Schema({vol.Required("redirect_url"): str}),
-            description_placeholders={"authorize_url": self._authorize_url or ""},
-            errors={"base": error} if error else {},
-        )
+        return self.async_abort(reason=self._success_reason), None
 
     # ----- internals -----
 

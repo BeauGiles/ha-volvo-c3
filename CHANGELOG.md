@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- Sign in with your Volvo ID email, password and the one-time code Volvo emails you, right in Home Assistant, with no address to copy out of a web browser. The password is sent only to Volvo and isn't saved. Signing in with a web browser is still there as the second choice, for setup, reauthentication and **Reconfigure**. Existing sign-ins keep working. Thanks to [volvo2mqtt](https://github.com/Dielee/volvo2mqtt), which worked out Volvo's new sign-in pages.
+
 ## 0.6.1 (6 December)
 
 Everything since 0.6.0, gathered from the 0.6.1 betas. Updating needs nothing: no entity IDs change.

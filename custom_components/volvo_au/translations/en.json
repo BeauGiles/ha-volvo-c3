@@ -3,6 +3,29 @@
     "step": {
       "user": {
         "title": "Sign in to Volvo C3",
+        "description": "Signing in here is easiest. If it doesn't work, use a web browser and paste the address it ends on.",
+        "menu_options": {
+          "credentials": "Sign in here with email and password",
+          "browser": "Sign in with a web browser"
+        }
+      },
+      "credentials": {
+        "title": "Sign in with your Volvo ID",
+        "description": "Volvo will then email you a one-time code. Your password is sent only to Volvo, and isn't saved.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "otp": {
+        "title": "Enter the code",
+        "description": "Volvo has sent you a one-time code, usually by email.",
+        "data": {
+          "otp": "One-time code"
+        }
+      },
+      "browser": {
+        "title": "Sign in to Volvo C3",
         "description": "**[👉 Open Volvo sign-in in a new tab]({authorize_url})**\n\nSign in with your Volvo ID (email + password) and complete 2FA.\n\nWhen the browser tries to open `volvooncall://auth/callback?code=…` it will fail to launch — that's expected. Copy the URL from your browser's address bar (or just the `code=…` part, or just the code itself) and paste it below.",
         "data": {
           "redirect_url": "Callback URL or code"
@@ -19,22 +42,18 @@
       },
       "reauth_confirm": {
         "title": "Reconnect to Volvo C3",
-        "description": "Your Volvo login has expired or was revoked.\n\n**[👉 Open Volvo sign-in in a new tab]({authorize_url})**\n\nSign in with your Volvo ID (email + password) and complete 2FA.\n\nWhen the browser tries to open `volvooncall://auth/callback?code=…` it will fail to launch — that's expected. Copy the URL from your browser's address bar (or just the `code=…` part, or just the code itself) and paste it below.",
-        "data": {
-          "redirect_url": "Callback URL or code"
-        },
-        "data_description": {
-          "redirect_url": "Paste the full `volvooncall://…` URL, or just the code after `code=`."
+        "description": "Your Volvo login has expired or was revoked. Signing in here is easiest. If it doesn't work, use a web browser and paste the address it ends on.",
+        "menu_options": {
+          "credentials": "Sign in here with email and password",
+          "browser": "Sign in with a web browser"
         }
       },
       "reconfigure": {
         "title": "Change the Volvo account",
-        "description": "Sign in with the Volvo ID that has access to this car. The car, its entities and their history are kept.\n\n**[👉 Open Volvo sign-in in a new tab]({authorize_url})**\n\nSign in with your Volvo ID (email + password) and complete 2FA.\n\nWhen the browser tries to open `volvooncall://auth/callback?code=…` it will fail to launch — that's expected. Copy the URL from your browser's address bar (or just the `code=…` part, or just the code itself) and paste it below.",
-        "data": {
-          "redirect_url": "Callback URL or code"
-        },
-        "data_description": {
-          "redirect_url": "Paste the full `volvooncall://…` URL, or just the code after `code=`."
+        "description": "Sign in with the Volvo ID that has access to this car. The car, its entities and their history are kept. Signing in here is easiest. If it doesn't work, use a web browser and paste the address it ends on.",
+        "menu_options": {
+          "credentials": "Sign in here with email and password",
+          "browser": "Sign in with a web browser"
         }
       }
     },
@@ -45,7 +64,13 @@
       "auth_failed": "Token exchange failed. The login may have expired — please try again.",
       "list_cars_failed": "Login succeeded but the Volvo API rejected our token.",
       "no_cars": "No vehicles found on this Volvo account.",
-      "vin_mismatch": "That Volvo account doesn't have the same car (VIN) as this integration entry. Sign in with the account that owns this vehicle."
+      "vin_mismatch": "That Volvo account doesn't have the same car (VIN) as this integration entry. Sign in with the account that owns this vehicle.",
+      "invalid_auth": "Volvo didn't accept that email and password.",
+      "invalid_otp": "Volvo didn't accept that code. Check it and try again.",
+      "signin_expired": "The sign-in expired. Please start again.",
+      "signin_blocked": "Volvo refused the sign-in from Home Assistant. Close this and start again, choosing **Sign in with a web browser**.",
+      "signin_unexpected": "Volvo's sign-in didn't go as expected. Close this and start again, choosing **Sign in with a web browser**.",
+      "cannot_connect": "Couldn't reach Volvo. Please try again."
     },
     "abort": {
       "already_configured": "This VIN is already configured.",
