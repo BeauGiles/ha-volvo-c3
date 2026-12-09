@@ -74,7 +74,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Air purification last cycle¹⁰ | ✅ | ✅ |
 | Cabin air filter rating (excellent, good, moderate or poor) and a replacement alert at moderate or poor⁹ | 🧪 | ➖ |
 | Software version | ✅ | ✅ |
-| Software installed (when the current software was installed) | ✅ | ➖ |
+| Software installed (when the current software was installed) | ✅ | ✅ |
 | Driving journal: last trip, trips and distance this month (opt in) | ✅ | ➖ |
 | VIN, vehicle info, registration plate | ✅ | ✅ |
 | Car images (every picture of the car as built, as the app shows it, for Lovelace cards) | ✅ | ✅ |
