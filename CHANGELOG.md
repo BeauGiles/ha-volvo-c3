@@ -6,6 +6,8 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.4b1 (9 December)
+
 Mostly built from what the Volvo Cars app 7.7.0 (9 December) added, plus three new actions and the climate timer settings. Updating needs nothing: no entity IDs change. The new actions and timer settings are experimental: the XC40 can try the charging schedule actions, but none of the climate settings, so reports from owners of cars that have them are welcome.
 
 ### Added
