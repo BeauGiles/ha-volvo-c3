@@ -31,7 +31,7 @@ from .const import (
     POLL_IDLE,
 )
 from .coordinator import VolvoCoordinator
-from . import timer_actions
+from . import car_actions, timer_actions
 from .polltiers import migrated_interval_options
 from .volvo_api import VolvoClient
 
@@ -149,6 +149,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     timer_actions.async_register(hass)
+    car_actions.async_register(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await coordinator.async_start_streams()
     entry.async_on_unload(coordinator.async_stop_streams)
@@ -171,6 +172,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN].pop(entry.entry_id, None)
         if not hass.data[DOMAIN]:
             timer_actions.async_unregister(hass)
+            car_actions.async_unregister(hass)
     return unloaded
 
 

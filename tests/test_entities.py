@@ -1291,7 +1291,7 @@ def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo)
     )
     read = []
     for name in ("battery", "odometer", "fuel", "exterior", "health", "availability", "parking_climatization",
-                 "pre_cleaning", "last_parked_location", "target_soc", "amp_limit", "global_charge_timer",
+                 "pre_cleaning", "last_parked_location", "target_soc", "amp_limit", "global_charge_timer", "climate_timer_settings",
                  "climate_timers", "engine_remote_start", "charge_locations", "at_charge_location", "charge_now_state",
                  "data_sharing", "software_installed", "software_info", "ota_schedule", "weather_report", "air_quality", "last_trip",
                  "trips_month", "car_images"):

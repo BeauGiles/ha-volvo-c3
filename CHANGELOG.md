@@ -6,13 +6,16 @@ Dates are 2026.
 
 ## Unreleased
 
-Mostly built from what the Volvo Cars app 7.7.0 (9 December) added. Updating needs nothing: no entity IDs change.
+Mostly built from what the Volvo Cars app 7.7.0 (9 December) added, plus three new actions and the climate timer settings. Updating needs nothing: no entity IDs change. The new actions and timer settings are experimental: the XC40 can try the charging schedule actions, but none of the climate settings, so reports from owners of cars that have them are welcome.
 
 ### Added
 
 - **Cabin air filter** sensor (excellent, good, moderate or poor) and a **Cabin air filter replacement** problem sensor that turns on at moderate or poor, when the app says to replace the filter. They are hidden on cars that don't rate their filter, such as the XC40 tested here, and appear after a restart if the car starts to.
 - **Vehicle info** now shows the car's charging inlet (`charging_inlet_type`, for example `ccs_type_2` on an Australian XC40) and whether it charges on AC and on DC (`charging_supports_ac_charging`, `charging_supports_dc_charging`). Read from the car record every 6 hours.
 - **Software installed** diagnostic sensor: when the car's current software was installed. It was already the `installed_at` attribute of **Software update**; it is now a sensor of its own. Unknown on a car that hasn't had an over-the-air update yet.
+- **`start_climate` action** with temperature and seat and steering wheel heating, for cars that take them when the climate is started remotely (#163). Anything left out uses the car's climate settings in Home Assistant, and a setting the car's record says it doesn't take is refused with a message rather than dropped.
+- **`set_charge_timer` and `clear_charge_timer` actions**: set the charging schedule's start, stop and on or off in one call, or switch it off (#164). They send the same message as the **Charging schedule** switch and times.
+- **Climate timer settings**: **Timer target temperature**, timer seat and steering wheel heating and **Timer battery preconditioning**, read from and saved to the car (#156). Only with the climate timers option on, and only on cars whose record says they have timer settings. The XC40 says no, so they don't appear on it.
 
 ### Changed
 

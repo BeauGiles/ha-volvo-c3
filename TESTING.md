@@ -13,6 +13,7 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Sign in with email and password | Use **Reconfigure**, choose **Sign in here with email and password**, and enter the emailed code. It should end with "Account updated". Also try a wrong code first: it should ask again. |
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | Climate action: Heating | Run the climate on a cold morning (or let a timer run). Climate action should show Heating, then Off once it stops. |
+| Set and clear charging schedule actions | Call `set_charge_timer` with a new start time, then `clear_charge_timer`. The Charging schedule switch and times, and the app, should follow each. |
 | Time to charge for trip, time to minimum SoC | Plan a trip in the car that needs a charge stop (for example with Google Maps sending you to a DC fast charger), or set a minimum SoC on a charge location. Note when each sensor gets a value. The Volvo app added "how long to charge before you can continue" for the EX90 and ES90 (6.9.0), so newer cars may be the only ones that send it. If it stays at 0 for the whole trip, treat it as not supported on that car, not as a bug. |
 
 ## Needs other owners
@@ -25,12 +26,11 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Fuel sensors | Petrol or plug-in hybrid | Compare fuel amount, level and range with the car's display. Is the tank size right? |
 | Target SoC mode | Cars with presets in the app, such as the EX30 and EX90 | Switch between Daily, Long trip and Custom. Does the app follow, and does Target SoC change to match? |
 | Seat and steering wheel heating | Cars that can set them in the app (not the XC40) | Set each one, start the climate, and check the car uses the setting. |
+| Start climate action with settings | Cars that take a temperature or seat heating when the climate is started remotely (not the XC40) | Call `start_climate` with a temperature and a seat level. Does the car use them, and does the app show them? |
+| Climate timer settings | Cars that set a temperature or seat heating on a climate timer in the app (the EX30 and EX90) | Turn on the climate timers option. Do the Timer target temperature, timer heating and Timer battery preconditioning entities show what the app shows? Change one: does the app follow, and does the next timer use it? |
 | Battery thermal event | Any | Tell us if this sensor ever turns on, and what the car showed. |
-| Timer temperature and seat heating | Cars that set a temperature or seat heating on a climate timer in the app (the EX30 and EX90) | Not built yet ([#156](https://github.com/BeauGiles/ha-volvo-c3/issues/156)). Attach the diagnostics download so we can see the car's timer settings flag, or tell us if you can test a branch. |
 | Manual battery preconditioning | Cars that show a Start preconditioning button in the app (the EX60 after its latest update, likely the EX90) | Not built yet ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153)). Download the diagnostics and tell us what `supportsRemoteManualFastChargingBatteryPreconditioning` says in the car record, and whether the app shows the button. |
 | 12V battery level | An EX30 or EX90 | Not built yet ([#157](https://github.com/BeauGiles/ha-volvo-c3/issues/157)). Attach the diagnostics download and say what the app or another tool shows for the 12V battery at the same time. |
-| Climate action with options | Cars that accept remote climate start with temperature or seat options (not the XC40) | Not built yet ([#163](https://github.com/BeauGiles/ha-volvo-c3/issues/163)). Tell us if you can test a branch, and which options the app lets you set when starting the climate. |
-| Charge timer actions | Cars with a charging schedule in the app | Not built yet ([#164](https://github.com/BeauGiles/ha-volvo-c3/issues/164)). Tell us if you can test a branch. Setting and clearing the schedule from an automation should match what the app shows. |
 | Charge location actions | Cars with charge locations saved in the app (the XC40 has none) | Not built yet ([#165](https://github.com/BeauGiles/ha-volvo-c3/issues/165)). Tell us if you can test a branch. Creating, changing and deleting a location should match what the app shows. |
 
 ## Confirmed

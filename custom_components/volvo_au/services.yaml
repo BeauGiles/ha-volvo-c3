@@ -126,3 +126,88 @@ change_climate_timer:
     activated:
       selector:
         boolean:
+
+set_charge_timer:
+  target:
+    entity:
+      integration: volvo_au
+  fields:
+    start_time:
+      required: false
+      selector:
+        time:
+    stop_time:
+      required: false
+      selector:
+        time:
+    enabled:
+      required: false
+      selector:
+        boolean:
+clear_charge_timer:
+  target:
+    entity:
+      integration: volvo_au
+start_climate:
+  target:
+    entity:
+      integration: volvo_au
+  fields:
+    temperature:
+      required: false
+      selector:
+        number:
+          min: 15
+          max: 30
+          step: 0.5
+          unit_of_measurement: "°C"
+    front_left_seat:
+      required: false
+      selector:
+        select:
+          translation_key: heating_level
+          options:
+            - "off"
+            - level1
+            - level2
+            - level3
+    front_right_seat:
+      required: false
+      selector:
+        select:
+          translation_key: heating_level
+          options:
+            - "off"
+            - level1
+            - level2
+            - level3
+    rear_left_seat:
+      required: false
+      selector:
+        select:
+          translation_key: heating_level
+          options:
+            - "off"
+            - level1
+            - level2
+            - level3
+    rear_right_seat:
+      required: false
+      selector:
+        select:
+          translation_key: heating_level
+          options:
+            - "off"
+            - level1
+            - level2
+            - level3
+    steering_wheel:
+      required: false
+      selector:
+        select:
+          translation_key: heating_level
+          options:
+            - "off"
+            - level1
+            - level2
+            - level3

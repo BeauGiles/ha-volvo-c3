@@ -22,6 +22,7 @@ from .coordinator import VolvoCoordinator
 from .button import raise_if_command_failed
 from .entity import VolvoEntity, async_gate_unsupported
 from .online import ensure_car_online
+from .select import VolvoTimerSetting, async_write_timer_settings, current_timer_settings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +39,8 @@ async def async_setup_entry(
     # Experimental: only for cars whose own record says they take a parking climate temperature (not the XC40/EX40).
     if climate.supported(coordinator.car_info, climate.TEMPERATURE_FLAG):
         entities.append(VolvoClimateTemperature(coordinator))
+    if getattr(coordinator, "timer_settings", False):
+        entities.append(VolvoTimerTemperature(coordinator))
     async_add_entities(async_gate_unsupported(hass, coordinator, "number", entities))
 
 
@@ -193,6 +196,31 @@ class VolvoClimateTemperature(VolvoEntity, NumberEntity, RestoreEntity):
         self._value = float(value)
         self.coordinator.climate_temperature = self._value
         self.async_write_ha_state()
+
+
+class VolvoTimerTemperature(VolvoTimerSetting, NumberEntity):
+    """Cabin temperature the climate timers aim for (EXPERIMENTAL, see timer_settings.py)."""
+
+    _attr_translation_key = "timer_target_temperature"
+    _attr_icon = "mdi:thermometer-auto"
+    _attr_native_unit_of_measurement = "\u00b0C"
+    _attr_native_step = 0.5
+    _attr_mode = NumberMode.BOX
+    _setting = "temperature"
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_timer_target_temperature"
+        self._attr_native_min_value, self._attr_native_max_value = climate.temperature_limits(coordinator.car_info)
+
+    @property
+    def native_value(self) -> float | None:
+        # 0 with is_compartment_temperature_requested false means the car picks: show unknown.
+        current = current_timer_settings(self.coordinator) or {}
+        return current.get("temperature") if current.get("temperature_requested") else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        await async_write_timer_settings(self.coordinator, "Climate timer temperature", temperature=float(value))
 
 
 class VolvoEngineRunTime(VolvoEntity, NumberEntity, RestoreEntity):
