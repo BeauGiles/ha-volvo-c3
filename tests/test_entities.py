@@ -290,7 +290,8 @@ def test_battery_fields_the_car_never_sends_are_hidden(volvo):
 
 def test_sections_without_data(volvo):
     full = {
-        "pre_cleaning": {"preCleaning": {"runningStatus": "RUNNING_STATUS_OFF"}},
+        "pre_cleaning": {"preCleaning": {"runningStatus": "RUNNING_STATUS_OFF",
+                                         "airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_GOOD"}},
         "global_charge_timer": {"x": {"enabled": False}},  # False is a real value
         "amp_limit": {"ampLimit": {"ampLimit": 32}},
         "target_soc": {"targetSoc": {"batteryChargeTargetLevel": 90}},
@@ -303,6 +304,60 @@ def test_sections_without_data(volvo):
     assert volvo.powertrain.sections_without_data(no_locations) == {"charge_locations"}
     empty = {**full, "pre_cleaning": {}, "target_soc": {"targetSoc": {}}, "amp_limit": None}
     assert volvo.powertrain.sections_without_data(empty) == {"pre_cleaning", "target_soc", "amp_limit"}
+
+
+def test_cabin_air_filter_entities_are_hidden_while_the_car_does_not_rate_it(volvo):
+    # An XC40 sends AIR_FILTER_HEALTH_STATUS_UNSPECIFIED (28 Nov 2026).
+    xc40 = {"pre_cleaning": {"preCleaning": {"runningStatus": "RUNNING_STATUS_OFF",
+                                             "airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_UNSPECIFIED"}}}
+    assert "pre_cleaning.airFilterHealthStatus" in volvo.powertrain.sections_without_data(xc40)
+    sensor = next(d for d in volvo.sensor.SENSORS if d.key == "cabin_air_filter")
+    binary = next(d for d in volvo.binary_sensor.DESCRIPTIONS if d.key == "cabin_air_filter_replace")
+    assert sensor.requires_data == binary.requires_data == "pre_cleaning.airFilterHealthStatus"
+    rated = {"pre_cleaning": {"preCleaning": {"airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_POOR"}}}
+    assert sensor.value_fn(rated) == "poor" and binary.value_fn(rated) is True
+
+
+def test_average_consumption_is_unknown_while_volvo_flags_it(volvo):
+    desc = next(d for d in volvo.sensor.SENSORS if d.key == "avg_consumption")
+    snap = {"battery": {"battery": {"averageEnergyConsumptionKwhPer100Km": 21.5}}}
+    assert desc.value_fn(snap) == 21.5 and desc.attrs_fn(snap, {}) == {}
+    snap["software_installed"] = {"avg_consumption_bug": False}
+    assert desc.value_fn(snap) == 21.5
+    snap["software_installed"] = {"avg_consumption_bug": True}
+    assert desc.value_fn(snap) is None
+    assert desc.attrs_fn(snap, {}) == {"volvo_reports_wrong_value": True}
+
+
+def test_software_installed_sensor(volvo):
+    desc = next(d for d in volvo.sensor.SENSORS if d.key == "software_installed")
+    # XC40, 28 Nov 2026: 47 s after its 5.2.16 install finished.
+    stamp = desc.value_fn({"software_installed": {"installed_at": 1791102281}})
+    assert stamp is not None and stamp.isoformat() == "2026-10-04T08:24:41+00:00"
+    assert desc.value_fn({"software_installed": {"installed_at": None}}) is None
+    assert desc.value_fn({}) is None
+
+
+def test_vehicle_info_is_on_by_default_and_turned_on_where_the_integration_had_it_off(monkeypatch):
+    registry = FakeRegistry({
+        "sensor.xc40_vehicle_info": SimpleNamespace(unique_id="volvo_au_MYVIN_vehicle_info",
+                                                   disabled_by=RegistryEntryDisabler.INTEGRATION),
+        "sensor.other_vehicle_info": SimpleNamespace(unique_id="volvo_au_OTHERVIN_vehicle_info",
+                                                    disabled_by=RegistryEntryDisabler.USER),
+    })
+    volvo = load_volvo(monkeypatch, registry)
+    assert getattr(volvo.sensor.VolvoVehicleInfo, "_attr_entity_registry_enabled_default", True) is True
+    volvo.sensor._enable_vehicle_info(None, "MYVIN")
+    volvo.sensor._enable_vehicle_info(None, "OTHERVIN")  # turned off by the user: left alone
+    volvo.sensor._enable_vehicle_info(None, "NOVIN")  # not registered yet: nothing to do
+    assert registry.updates == [("sensor.xc40_vehicle_info", None)]
+
+
+def test_vehicle_info_shows_the_charging_inlet(volvo):
+    inlet = {"inlet_type": "ccs_type_2", "supports_ac_charging": True, "supports_dc_charging": True}
+    assert volvo.sensor._charging_inlet({"software_installed": {"charging_inlet": inlet}}) == inlet
+    assert volvo.sensor._charging_inlet({"software_installed": {"_error": "x"}}) == {}
+    assert volvo.sensor._charging_inlet({}) == {}
 
 
 def test_a_failed_read_is_not_treated_as_no_data(volvo):

@@ -308,6 +308,8 @@ WATCHED_FIELDS = (
     ("battery", "battery", "coldBatteryStatus"),
     ("battery", "battery", "dischargeInfo"),
     ("odometer", "odometer", "averageSpeedKmPerHourAutomatic"),
+    # Cabin air filter rating (iOS app 7.7.0). An XC40 sends UNSPECIFIED, so its entities stay hidden there.
+    ("pre_cleaning", "preCleaning", "airFilterHealthStatus"),
 )
 
 

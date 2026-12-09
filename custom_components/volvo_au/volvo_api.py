@@ -1323,12 +1323,18 @@ class VolvoClient:
         return chronos.data_sharing_from_reply(frame)
 
     async def get_software_installed(self) -> dict[str, Any]:
-        """From the gRPC car record, re-read every 6 hours and right after an install: {"installed_at": epoch seconds
-        or None (field 92; the REST record lacks it), "version": the installed software version or None (field 9)}."""
+        """From the gRPC car record, re-read every 6 hours and right after an install. The REST record lacks these.
+
+        {"installed_at": epoch seconds or None (field 92, car_software_updated_at), "version": the installed software
+        version or None (field 9), "avg_consumption_bug": True when Volvo flags the average electric consumption as
+        wrong, or None, "charging_inlet": {inlet_type, supports_ac_charging, supports_dc_charging} or {}}.
+        """
         frame = await self._grpc_first_frame("/car_information.CarInformation/GetMyCars", b"")
         return {
             "installed_at": chronos.installed_at_from_my_cars(frame, self.vin),
             "version": chronos.installed_version_from_my_cars(frame, self.vin),
+            "avg_consumption_bug": chronos.avg_consumption_bug_from_my_cars(frame, self.vin),
+            "charging_inlet": chronos.charging_inlet_from_my_cars(frame, self.vin),
         }
 
     def software_install_completed(self) -> None:

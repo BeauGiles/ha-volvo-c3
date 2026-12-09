@@ -166,6 +166,31 @@ def air_purification_attributes(info: dict[str, Any] | None) -> dict[str, Any]:
     return attrs
 
 
+# The cabin air filter ratings the iOS app 7.7.0 shows. It says to replace the filter at moderate or poor.
+AIR_FILTER_OPTIONS = ("excellent", "good", "moderate", "poor")
+AIR_FILTER_REPLACE = frozenset({"moderate", "poor"})
+
+
+def air_filter_health(info: dict[str, Any] | None) -> str | None:
+    """The cabin air filter rating from PreCleaningService (``airFilterHealthStatus``), or None.
+
+    The app's labels are known but not the server's enum names, so the value is taken as
+    ``AIR_FILTER_HEALTH_STATUS_<RATING>``; anything outside AIR_FILTER_OPTIONS is None. An XC40 sends
+    ``UNSPECIFIED`` (28 Nov 2026).
+    """
+    raw = (info or {}).get("airFilterHealthStatus") if isinstance(info, dict) else None
+    if not isinstance(raw, str):
+        return None
+    rating = raw.removeprefix("AIR_FILTER_HEALTH_STATUS_").lower()
+    return rating if rating in AIR_FILTER_OPTIONS else None
+
+
+def air_filter_needs_replacing(info: dict[str, Any] | None) -> bool | None:
+    """True when the cabin air filter rating is moderate or poor; None when the car doesn't rate it."""
+    rating = air_filter_health(info)
+    return None if rating is None else rating in AIR_FILTER_REPLACE
+
+
 # ----- raw protobuf (for replies outside the JSON gateway) -----
 
 
@@ -239,33 +264,43 @@ def describe(data: bytes, depth: int = 0) -> Any:
     return "hex:" + data.hex()
 
 
-def installed_at_from_my_cars(reply: bytes | None, vin: str) -> int | None:
-    """Car record field 92 (taken to be the software install time, epoch seconds) for ``vin`` in a raw GetMyCars reply.
+def _my_car_fields(reply: bytes | None, vin: str) -> list[tuple[int, int, Any]] | None:
+    """The fields of ``vin``'s car message in a raw GetMyCars reply, or None.
 
-    GetMyCarsResponse: 1 = repeated MyCar; MyCar: 1 = car; car: 1 = vin, 92 = {1: seconds}. Neither app names
-    field 92. An XC40 sends it about 47 s after its last OTA install finished; a car with no OTA yet doesn't.
+    GetMyCarsResponse: 1 = repeated MyCar; MyCar: 1 = car; car: 1 = vin. Raises ValueError on a malformed reply.
     """
     if not reply:
         return None
+    for num, wire, my_car in fields(reply):
+        if num != 1 or wire != 2:
+            continue
+        car = next((v for n, w, v in fields(my_car) if n == 1 and w == 2), None)
+        if car is None:
+            continue
+        car_fields = fields(car)
+        car_vin = next((v for n, w, v in car_fields if n == 1 and w == 2), b"")
+        if car_vin.decode("utf-8", "replace") == vin:
+            return car_fields
+    return None
+
+
+def installed_at_from_my_cars(reply: bytes | None, vin: str) -> int | None:
+    """Car record field 92 (``car_software_updated_at``, a Timestamp) for ``vin`` in a raw GetMyCars reply.
+
+    Unnamed until the iOS app 7.7.0 named it. An XC40 sends it about 47 s after its last OTA install finished;
+    a car with no OTA yet doesn't. Epoch seconds, or None.
+    """
     try:
-        for num, wire, my_car in fields(reply):
-            if num != 1 or wire != 2:
-                continue
-            car = next((v for n, w, v in fields(my_car) if n == 1 and w == 2), None)
-            if car is None:
-                continue
-            car_fields = fields(car)
-            car_vin = next((v for n, w, v in car_fields if n == 1 and w == 2), b"")
-            if car_vin.decode("utf-8", "replace") != vin:
-                continue
-            stamp = next((v for n, w, v in car_fields if n == 92 and w == 2), None)
-            if stamp is None:
-                return None
-            seconds = next((v for n, w, v in fields(stamp) if n == 1 and w == 0), 0)
-            return seconds if seconds > 0 else None
+        car_fields = _my_car_fields(reply, vin)
+        if car_fields is None:
+            return None
+        stamp = next((v for n, w, v in car_fields if n == 92 and w == 2), None)
+        if stamp is None:
+            return None
+        seconds = next((v for n, w, v in fields(stamp) if n == 1 and w == 0), 0)
+        return seconds if seconds > 0 else None
     except ValueError:
         return None
-    return None
 
 
 def installed_version_from_my_cars(reply: bytes | None, vin: str) -> str | None:
@@ -274,24 +309,75 @@ def installed_version_from_my_cars(reply: bytes | None, vin: str) -> str | None:
     The same value the app's Garage screen shows (5.2.16 on the XC40, 29 Nov 2026). OTA discovery's version is the
     *offered* update instead, so this comes first (as kildahldev e96711e does for Polestar, upstream #43).
     """
-    if not reply:
-        return None
     try:
-        for num, wire, my_car in fields(reply):
-            if num != 1 or wire != 2:
-                continue
-            car = next((v for n, w, v in fields(my_car) if n == 1 and w == 2), None)
-            if car is None:
-                continue
-            car_fields = fields(car)
-            car_vin = next((v for n, w, v in car_fields if n == 1 and w == 2), b"")
-            if car_vin.decode("utf-8", "replace") != vin:
-                continue
-            version = next((v for n, w, v in car_fields if n == 9 and w == 2), b"")
-            return version.decode("utf-8", "replace") or None
+        car_fields = _my_car_fields(reply, vin)
+        if car_fields is None:
+            return None
+        version = next((v for n, w, v in car_fields if n == 9 and w == 2), b"")
+        return version.decode("utf-8", "replace") or None
     except ValueError:
         return None
-    return None
+
+
+# ElectricInletType, in the order the iOS app 7.7.0 lists it. An AU XC40 sends 3 (CCS Type 2).
+ELECTRIC_INLET_TYPES = {
+    1: "none",
+    2: "ccs_type_1",
+    3: "ccs_type_2",
+    4: "gb_t_ac_and_dc",
+    5: "chademo_and_type_1",
+    6: "nacs",
+    7: "type_1",
+    8: "type_2",
+    9: "gb_t_ac",
+}
+
+
+def charging_inlet_from_my_cars(reply: bytes | None, vin: str) -> dict[str, Any]:
+    """The car's charging inlet from a raw GetMyCars reply: {inlet_type, supports_ac_charging, supports_dc_charging}.
+
+    Car field 35 = charging; charging 43 = electric_inlet_type, 44 = supports_ac_charging, 45 = supports_dc_charging
+    (named by the iOS app 7.7.0). Empty when the server doesn't send field 43, since then it doesn't know about
+    44 and 45 either; otherwise a missing 44 or 45 is false (proto3 leaves out false). An unknown inlet value
+    comes back as ``unknown_<n>``.
+    """
+    try:
+        car_fields = _my_car_fields(reply, vin)
+        if car_fields is None:
+            return {}
+        charging = next((v for n, w, v in car_fields if n == 35 and w == 2), None)
+        if charging is None:
+            return {}
+        values = {n: v for n, w, v in fields(charging) if w == 0 and n in (43, 44, 45)}
+    except ValueError:
+        return {}
+    inlet = values.get(43)
+    if not inlet:
+        return {}
+    return {
+        "inlet_type": ELECTRIC_INLET_TYPES.get(inlet, f"unknown_{inlet}"),
+        "supports_ac_charging": bool(values.get(44, 0)),
+        "supports_dc_charging": bool(values.get(45, 0)),
+    }
+
+
+def avg_consumption_bug_from_my_cars(reply: bytes | None, vin: str) -> bool | None:
+    """Whether Volvo flags this car's average electric consumption as wrong, from a raw GetMyCars reply.
+
+    Car field 74 = restricted (per-software quirks); restricted 12 = has_reports_avg_electric_consumption_bug
+    (named by the iOS app 7.7.0, which then shows "Average electric consumption unavailable"). None when the
+    reply has no restricted message; a restricted message without field 12 means false.
+    """
+    try:
+        car_fields = _my_car_fields(reply, vin)
+        if car_fields is None:
+            return None
+        restricted = next((v for n, w, v in car_fields if n == 74 and w == 2), None)
+        if restricted is None:
+            return None
+        return any(n == 12 and w == 0 and v for n, w, v in fields(restricted))
+    except ValueError:
+        return None
 
 
 def data_sharing_from_reply(reply: bytes | None) -> dict[str, bool] | None:
