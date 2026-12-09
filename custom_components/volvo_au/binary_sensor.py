@@ -341,6 +341,15 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
         value_fn=lambda s: _warning(s, "washerFluidLevelWarning"),
     ),
     VolvoBinaryDescription(
+        key="cabin_air_filter_replace",
+        translation_key="cabin_air_filter_replace",
+        requires_data="pre_cleaning.airFilterHealthStatus",
+        icon_on="mdi:air-filter",
+        icon_off="mdi:air-filter",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=lambda s: chronos.air_filter_needs_replacing(((s.get("pre_cleaning") or {}).get("preCleaning"))),
+    ),
+    VolvoBinaryDescription(
         key="tyre_warning",
         requires_capability="reportsTyrePressure",
         translation_key="tyre_warning",

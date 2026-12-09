@@ -121,3 +121,43 @@ def test_installed_version_is_read_from_the_grpc_car_record():
     assert chronos.installed_version_from_my_cars(reply, "MYVIN") == "5.2.16"
     assert chronos.installed_version_from_my_cars(_my_cars("MYVIN", _f(5, "536")), "MYVIN") is None
     assert chronos.installed_version_from_my_cars(None, "MYVIN") is None
+
+
+def test_charging_inlet_is_read_from_the_grpc_car_record():
+    # XC40, 29 Nov 2026: charging (field 35) sends 43 = 3, 44 = 1, 45 = 1: CCS Type 2, AC and DC.
+    charging = _f(35, _f(1, 1) + _f(43, 3) + _f(44, 1) + _f(45, 1))
+    reply = _my_cars("OTHERVIN", _f(35, _f(43, 6))) + _my_cars("MYVIN", _f(5, "536"), charging)
+    assert chronos.charging_inlet_from_my_cars(reply, "MYVIN") == {
+        "inlet_type": "ccs_type_2", "supports_ac_charging": True, "supports_dc_charging": True,
+    }
+    # Proto3 leaves out false: an AC-only car sends no field 45.
+    ac_only = _my_cars("MYVIN", _f(35, _f(43, 8) + _f(44, 1)))
+    assert chronos.charging_inlet_from_my_cars(ac_only, "MYVIN")["supports_dc_charging"] is False
+    assert chronos.charging_inlet_from_my_cars(_my_cars("MYVIN", _f(35, _f(43, 42))), "MYVIN")["inlet_type"] == "unknown_42"
+
+
+def test_no_charging_inlet_from_an_older_server_or_a_bad_reply():
+    assert chronos.charging_inlet_from_my_cars(_my_cars("MYVIN", _f(35, _f(1, 1))), "MYVIN") == {}
+    assert chronos.charging_inlet_from_my_cars(_my_cars("MYVIN", _f(5, "536")), "MYVIN") == {}
+    assert chronos.charging_inlet_from_my_cars(None, "MYVIN") == {}
+    assert chronos.charging_inlet_from_my_cars(b"\xff", "MYVIN") == {}
+
+
+def test_average_consumption_bug_flag():
+    # Restricted (field 74) holds the per-software quirks; 12 = has_reports_avg_electric_consumption_bug.
+    flagged = _my_cars("MYVIN", _f(74, _f(6, "5.2.16") + _f(12, 1)))
+    assert chronos.avg_consumption_bug_from_my_cars(flagged, "MYVIN") is True
+    # The XC40 on 29 Nov 2026: restricted with only the software version.
+    assert chronos.avg_consumption_bug_from_my_cars(_my_cars("MYVIN", _f(74, _f(6, "5.2.16"))), "MYVIN") is False
+    assert chronos.avg_consumption_bug_from_my_cars(_my_cars("MYVIN", _f(9, "5.2.16")), "MYVIN") is None
+    assert chronos.avg_consumption_bug_from_my_cars(None, "MYVIN") is None
+
+
+def test_cabin_air_filter_rating():
+    assert chronos.air_filter_health({"airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_MODERATE"}) == "moderate"
+    assert chronos.air_filter_needs_replacing({"airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_POOR"}) is True
+    assert chronos.air_filter_needs_replacing({"airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_GOOD"}) is False
+    # What an XC40 sends (28 Nov 2026), and values the app doesn't show.
+    assert chronos.air_filter_health({"airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_UNSPECIFIED"}) is None
+    assert chronos.air_filter_health({"airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_SOMETHING_NEW"}) is None
+    assert chronos.air_filter_needs_replacing(None) is None

@@ -72,7 +72,9 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Engine remote start status, why a start was refused | 🧪 ◐ | ➖ |
 | Cabin PM2.5 | ✅ | ✅ |
 | Air purification last cycle¹⁰ | ✅ | ✅ |
+| Cabin air filter rating (excellent, good, moderate or poor) and a replacement alert at moderate or poor⁹ | 🧪 | ➖ |
 | Software version | ✅ | ✅ |
+| Software installed (when the current software was installed) | ✅ | ➖ |
 | Driving journal: last trip, trips and distance this month (opt in) | ✅ | ➖ |
 | VIN, vehicle info, registration plate | ✅ | ✅ |
 | Car images (every picture of the car as built, as the app shows it, for Lovelace cards) | ✅ | ✅ |
@@ -139,8 +141,8 @@ Every command shows an error in Home Assistant when Volvo refuses it or does not
 
 | Platform | Examples |
 | --- | --- |
-| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type, action and time remaining, engine remote start status and refusal reason (cars with an engine), odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Connection, Vehicle info, VIN, Car images, Last charging error, Last command, Air purification last cycle |
-| Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery status, Brake fluid, Washer fluid, Light status, Battery thermal event, At charge location (once a charge location is saved in the app), doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
+| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type, action and time remaining, engine remote start status and refusal reason (cars with an engine), odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Software installed, Connection, Vehicle info, VIN, Car images, Last charging error, Last command, Air purification last cycle, Cabin air filter |
+| Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery status, Brake fluid, Washer fluid, Cabin air filter replacement, Light status, Battery thermal event, At charge location (once a charge location is saved in the app), doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
 | Device tracker | Location |
 | Update | Software update (install now; `schedule_ota` and `cancel_ota` services) |
 | Lock | Lock, Boot lock |

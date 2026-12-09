@@ -195,6 +195,9 @@
       },
       "window_rr": {
         "name": "Rear right window"
+      },
+      "cabin_air_filter_replace": {
+        "name": "Cabin air filter replacement"
       }
     },
     "button": {
@@ -840,6 +843,18 @@
             }
           }
         }
+      },
+      "cabin_air_filter": {
+        "name": "Cabin air filter",
+        "state": {
+          "excellent": "Excellent",
+          "good": "Good",
+          "moderate": "Moderate",
+          "poor": "Poor"
+        }
+      },
+      "software_installed": {
+        "name": "Software installed"
       }
     },
     "switch": {

@@ -233,6 +233,17 @@ class VolvoSensorDescription(SensorEntityDescription):
     requires_charging: bool = False
 
 
+def _charging_inlet(snap: dict[str, Any]) -> dict[str, Any]:
+    """{inlet_type, supports_ac_charging, supports_dc_charging} from the gRPC car record, or {} (see chronos)."""
+    inlet = (snap.get("software_installed") or {}).get("charging_inlet")
+    return inlet if isinstance(inlet, dict) else {}
+
+
+def _avg_consumption_bug(snap: dict[str, Any]) -> bool:
+    """True when the car record flags this car's average electric consumption as wrong (see chronos)."""
+    return (snap.get("software_installed") or {}).get("avg_consumption_bug") is True
+
+
 def _tyre(wheel: str, label: str) -> VolvoSensorDescription:
     return VolvoSensorDescription(
         key=f"tyre_{wheel}_pressure",
@@ -441,7 +452,11 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         icon="mdi:lightning-bolt",
         native_unit_of_measurement="kWh/100km",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda s: _path(s, "battery", "battery", "averageEnergyConsumptionKwhPer100Km"),
+        # Unknown while Volvo flags this car's average as wrong (iOS app 7.7.0 shows it as unavailable then).
+        value_fn=lambda s: None
+        if _avg_consumption_bug(s)
+        else _path(s, "battery", "battery", "averageEnergyConsumptionKwhPer100Km"),
+        attrs_fn=lambda s, car: {"volvo_reports_wrong_value": True} if _avg_consumption_bug(s) else {},
     ),
     # Engine remote start (cars with an engine that report supportsEngineRemoteStart)
     VolvoSensorDescription(
@@ -703,6 +718,25 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         ),
         attrs_fn=lambda s, car: chronos.air_purification_attributes(_path(s, "pre_cleaning", "preCleaning")),
     ),
+    VolvoSensorDescription(
+        # The car record's car_software_updated_at (field 92): unknown on a car that has had no OTA install yet.
+        key="software_installed",
+        translation_key="software_installed",
+        icon="mdi:update",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda s: _epoch_to_dt((s.get("software_installed") or {}).get("installed_at")),
+    ),
+    VolvoSensorDescription(
+        key="cabin_air_filter",
+        requires_data="pre_cleaning.airFilterHealthStatus",
+        translation_key="cabin_air_filter",
+        icon="mdi:air-filter",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        device_class=SensorDeviceClass.ENUM,
+        options=list(chronos.AIR_FILTER_OPTIONS),
+        value_fn=lambda s: chronos.air_filter_health(_path(s, "pre_cleaning", "preCleaning")),
+    ),
     _tyre("front_left", "front-left"),
     _tyre("front_right", "front-right"),
     _tyre("rear_left", "rear-left"),
@@ -750,7 +784,20 @@ async def async_setup_entry(
         )
     async_add_entities([VolvoLocationAddress(coordinator), VolvoSoftwareVersion(coordinator), VolvoVin(coordinator), VolvoVehicleInfo(coordinator), VolvoConnection(coordinator), VolvoChargingError(coordinator), VolvoLastCommand(coordinator), VolvoCarImages(coordinator)])
     _remove_air_quality_sensors(hass, entry, coordinator.client.vin)
+    _enable_vehicle_info(hass, coordinator.client.vin)
 
+
+
+def _enable_vehicle_info(hass: HomeAssistant, vin: str) -> None:
+    """Vehicle info was off by default before 0.6.4: turn it on where the integration had turned it off.
+
+    One the user turned off themselves (disabled_by USER) stays off.
+    """
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_{vin}_vehicle_info")
+    entry = registry.async_get(entity_id) if entity_id else None
+    if entry is not None and entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+        registry.async_update_entity(entity_id, disabled_by=None)
 
 
 def _remove_air_quality_sensors(hass: HomeAssistant, entry: ConfigEntry, vin: str) -> None:
@@ -1109,7 +1156,7 @@ class VolvoFuelLevel(VolvoEntity, SensorEntity):
 
 
 class VolvoVehicleInfo(VolvoEntity, SensorEntity):
-    """The car's raw record from /car-information/car, as attributes. Disabled by default.
+    """The car's raw record from /car-information/car, as attributes. On by default since 0.6.4.
 
     For checking what a car reports (powertrain, capabilities, what a performance upgrade changes)
     without signing in again outside Home Assistant. The VIN is left out.
@@ -1118,7 +1165,6 @@ class VolvoVehicleInfo(VolvoEntity, SensorEntity):
     _attr_translation_key = "vehicle_info"
     _attr_icon = "mdi:text-box-search-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_entity_registry_enabled_default = False
     _unrecorded_attributes = frozenset({MATCH_ALL})  # one attribute per field: keep them out of the database
 
     def __init__(self, coordinator: VolvoCoordinator) -> None:
@@ -1142,6 +1188,8 @@ class VolvoVehicleInfo(VolvoEntity, SensorEntity):
             "data_sharing_enabled": sharing.get("enabled"),
             "data_sharing_car_in_sync": sharing.get("car_in_sync"),
             "data_sharing_read_only": sharing.get("read_only"),
+            # From the gRPC car record (iOS app 7.7.0 fields): inlet type and AC/DC support.
+            **{f"charging_{k}": v for k, v in _charging_inlet(self.coordinator.data or {}).items()},
             **flatten_attributes(car),
         }
 
