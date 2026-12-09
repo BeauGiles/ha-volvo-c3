@@ -274,6 +274,9 @@
       },
       "target_soc": {
         "name": "Target SoC"
+      },
+      "timer_target_temperature": {
+        "name": "Timer target temperature"
       }
     },
     "select": {
@@ -328,6 +331,59 @@
           "daily": "Daily",
           "long_trip": "Long trip",
           "custom": "Custom"
+        }
+      },
+      "timer_front_left_seat": {
+        "name": "Timer front left seat heating",
+        "state": {
+          "off": "Off",
+          "level1": "Level 1",
+          "level2": "Level 2",
+          "level3": "Level 3"
+        }
+      },
+      "timer_front_right_seat": {
+        "name": "Timer front right seat heating",
+        "state": {
+          "off": "Off",
+          "level1": "Level 1",
+          "level2": "Level 2",
+          "level3": "Level 3"
+        }
+      },
+      "timer_rear_left_seat": {
+        "name": "Timer rear left seat heating",
+        "state": {
+          "off": "Off",
+          "level1": "Level 1",
+          "level2": "Level 2",
+          "level3": "Level 3"
+        }
+      },
+      "timer_rear_right_seat": {
+        "name": "Timer rear right seat heating",
+        "state": {
+          "off": "Off",
+          "level1": "Level 1",
+          "level2": "Level 2",
+          "level3": "Level 3"
+        }
+      },
+      "timer_steering_wheel": {
+        "name": "Timer steering wheel heating",
+        "state": {
+          "off": "Off",
+          "level1": "Level 1",
+          "level2": "Level 2",
+          "level3": "Level 3"
+        }
+      },
+      "timer_battery_preconditioning": {
+        "name": "Timer battery preconditioning",
+        "state": {
+          "off": "Off",
+          "when_plugged": "When plugged in",
+          "on": "On"
         }
       }
     },
@@ -988,6 +1044,68 @@
           "name": "Switched on",
           "description": "Whether the timer is on."
         }
+      }
+    },
+    "set_charge_timer": {
+      "name": "Set charging schedule",
+      "description": "Sets the daily charging window in one call: start, stop and whether it's on. Anything left out keeps its current value. Target the car, or any of its entities. Experimental.",
+      "fields": {
+        "start_time": {
+          "name": "Start",
+          "description": "When charging may start."
+        },
+        "stop_time": {
+          "name": "Stop",
+          "description": "When charging stops."
+        },
+        "enabled": {
+          "name": "Switched on",
+          "description": "Whether the schedule is on."
+        }
+      }
+    },
+    "clear_charge_timer": {
+      "name": "Clear charging schedule",
+      "description": "Switches the charging schedule off, so the car charges whenever it's plugged in. The car keeps the times. Target the car, or any of its entities. Experimental."
+    },
+    "start_climate": {
+      "name": "Start climate",
+      "description": "Starts the parking climate. Temperature and heating levels are for cars that take them when the climate is started remotely; anything left out uses the car's climate settings in Home Assistant. Sent even while the climate runs, to change its settings. Experimental.",
+      "fields": {
+        "temperature": {
+          "name": "Temperature",
+          "description": "Cabin temperature to aim for."
+        },
+        "front_left_seat": {
+          "name": "Front left seat heating",
+          "description": "Heating level for the front left seat."
+        },
+        "front_right_seat": {
+          "name": "Front right seat heating",
+          "description": "Heating level for the front right seat."
+        },
+        "rear_left_seat": {
+          "name": "Rear left seat heating",
+          "description": "Heating level for the rear left seat."
+        },
+        "rear_right_seat": {
+          "name": "Rear right seat heating",
+          "description": "Heating level for the rear right seat."
+        },
+        "steering_wheel": {
+          "name": "Steering wheel heating",
+          "description": "Heating level for the steering wheel."
+        }
+      }
+    }
+  },
+  "selector": {
+    "heating_level": {
+      "options": {
+        "off": "Off",
+        "level1": "Level 1",
+        "level2": "Level 2",
+        "level3": "Level 3"
       }
     }
   }

@@ -29,6 +29,7 @@ SLOW_TTLS: dict[str, float] = {
     "amp_limit": 1800.0,
     "global_charge_timer": 1800.0,
     "climate_timers": 1800.0,
+    "climate_timer_settings": 1800.0,
     "engine_remote_start": 300.0,
     # Saved in the app, rarely changed; "at a location" is asked every poll once there is one.
     "charge_locations": 900.0,
@@ -42,7 +43,7 @@ SLOW_TTLS: dict[str, float] = {
     "car_images": 86400.0,
 }
 
-SETTINGS = ("target_soc", "amp_limit", "global_charge_timer", "climate_timers")
+SETTINGS = ("target_soc", "amp_limit", "global_charge_timer", "climate_timers", "climate_timer_settings")
 
 _SETTINGS_ACTIVE = {name: 300.0 for name in SETTINGS}
 
@@ -156,6 +157,7 @@ COMMAND_SECTIONS: dict[str, tuple[str, ...]] = {
     "precleaning_stop": ("pre_cleaning",),
     "set_climate_timer": ("climate_timers",),
     "delete_climate_timer": ("climate_timers",),
+    "set_climate_timer_settings": ("climate_timer_settings",),
 }
 
 # For POST_TRIP_SECONDS after a trip the car counts as active, whether or not it is locked;

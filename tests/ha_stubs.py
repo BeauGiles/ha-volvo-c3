@@ -180,6 +180,6 @@ def load_volvo(monkeypatch: Any, registry: Any = None) -> types.SimpleNamespace:
         return module
 
     for name in ("const", "chronos", "climate_timers", "engine_start", "livestream", "polltiers", "powertrain", "climate", "journal", "schedule", "online",
-                 "coordinator", "entity", "button", "calendar", "sensor", "binary_sensor", "switch", "number", "select", "time", "lock", "timer_actions"):
+                 "coordinator", "entity", "button", "calendar", "sensor", "binary_sensor", "switch", "number", "select", "time", "lock", "timer_actions", "car_actions"):
         load(name)
     return types.SimpleNamespace(**modules, load=load)

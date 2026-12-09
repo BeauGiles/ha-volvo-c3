@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-from . import air_quality, chronos, climate, discovery, images, journal, ota
+from . import air_quality, chronos, climate, discovery, images, journal, ota, timer_settings
 from .commands import LAST_COMMAND_RESULTS, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
 from .polltiers import RateLimit, SlowTiers, call_name
 from .powertrain import CHARGING_SECTIONS
@@ -386,6 +386,7 @@ def _is_chronos_command(path: str) -> bool:
         or ".TargetSocService/Set" in path
         or ".ParkingClimateTimerService/SetTimers" in path
         or ".ParkingClimateTimerService/DeleteTimer" in path
+        or ".ParkingClimateTimerService/SetTimerSettings" in path
     )
 
 
@@ -542,6 +543,7 @@ class VolvoClient:
         self.has_fuel = True  # the coordinator turns this off for electric cars (no fuel data to read)
         self.has_charging = True  # the coordinator turns this off for a car without a charging plug
         self.supports_climate_timers = True  # the coordinator turns this off for cars without weekday timers
+        self.supports_timer_settings = False  # on only for cars whose record says they have climate timer settings
         self.supports_engine_remote_start = True  # the coordinator turns this off for electric cars
         self.engine_runtime_minutes: int | None = None  # set by the run time number; None lets the car choose
         self._last_trip: dict[str, Any] | None = None
@@ -1696,6 +1698,25 @@ class VolvoClient:
         finally:
             self._tiers.invalidate("climate_timers")
 
+    async def get_climate_timer_settings(self) -> dict[str, Any] | None:
+        """The settings every climate timer uses (see timer_settings.py). Only for cars whose record has them."""
+        if not (self.supports_climate_timers and self.supports_timer_settings):
+            return None
+        return await self._ndjson_first_frame(
+            "/chronos.services.v1.ParkingClimateTimerService/GetTimerSettings", self._chronos_body()
+        )
+
+    @_command("Set climate timer settings", invocation=False)
+    async def set_climate_timer_settings(self, settings: dict[str, Any]) -> dict[str, Any]:
+        """SetTimerSettings {1 request, 2 TimerSettings}, every field sent (see timer_settings.encode)."""
+        outer = self._pb_len_delim(1, self._chronos_request_pb()) + self._pb_len_delim(2, timer_settings.encode(settings))
+        try:
+            return await self._grpc_post(
+                "/chronos.services.v1.ParkingClimateTimerService/SetTimerSettings", self._grpc_frame(outer)
+            )
+        finally:
+            self._tiers.invalidate("climate_timer_settings")
+
     # ----- driving journal (trips) -----
 
     def expect_new_trip(self) -> None:
@@ -1780,6 +1801,7 @@ class VolvoClient:
             "amp_limit": self.get_amp_limit,
             "global_charge_timer": self.get_global_charge_timer,
             "climate_timers": self.get_climate_timers,
+            "climate_timer_settings": self.get_climate_timer_settings,
             "engine_remote_start": self.get_engine_remote_start,
             "charge_locations": self.get_charge_locations,
             "at_charge_location": self.get_at_charge_location,

@@ -1,0 +1,186 @@
+"""The set_charge_timer, clear_charge_timer and start_climate actions (EXPERIMENTAL).
+
+Ported from Polestar C3's actions of the same names. They send the same messages as the Charging schedule switch and
+times, and the Climate switch: SetGlobalChargeTimer and ClimatizationStart. Like set_climate_timer they are
+integration actions targeting the car, or any of its entities, so the car as a target sends one command, not one per
+entity.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+
+from . import climate
+from .const import DOMAIN
+from .powertrain import capability
+from .schedule import current_schedule
+from .timer_actions import _target_car
+
+SET_CHARGE_TIMER = "set_charge_timer"
+CLEAR_CHARGE_TIMER = "clear_charge_timer"
+START_CLIMATE = "start_climate"
+ACTIONS = (SET_CHARGE_TIMER, CLEAR_CHARGE_TIMER, START_CLIMATE)
+
+_HEATING = ("off", "level1", "level2", "level3")
+
+
+def _schemas() -> dict[str, vol.Schema]:
+    target = {
+        vol.Optional("entity_id"): cv.entity_ids,
+        vol.Optional("device_id"): vol.All(cv.ensure_list, [cv.string]),
+    }
+    return {
+        SET_CHARGE_TIMER: vol.Schema(
+            {
+                **target,
+                vol.Optional("start_time"): cv.time,
+                vol.Optional("stop_time"): cv.time,
+                vol.Optional("enabled"): cv.boolean,
+            }
+        ),
+        CLEAR_CHARGE_TIMER: vol.Schema(target),
+        START_CLIMATE: vol.Schema(
+            {
+                **target,
+                vol.Optional("temperature"): vol.Coerce(float),
+                **{vol.Optional(name): vol.In(_HEATING) for name in climate.SEATS},
+            }
+        ),
+    }
+
+
+def async_register(hass: HomeAssistant) -> None:
+    """Register the actions once, for every car."""
+    if hass.services.has_service(DOMAIN, START_CLIMATE):
+        return
+    handlers = {
+        SET_CHARGE_TIMER: async_set_charge_timer,
+        CLEAR_CHARGE_TIMER: async_clear_charge_timer,
+        START_CLIMATE: async_start_climate,
+    }
+    for name, schema in _schemas().items():
+
+        async def handle(call: ServiceCall, fn: Any = handlers[name]) -> None:
+            await fn(hass, dict(call.data))
+
+        hass.services.async_register(DOMAIN, name, handle, schema=schema)
+
+
+def async_unregister(hass: HomeAssistant) -> None:
+    for name in ACTIONS:
+        if hass.services.has_service(DOMAIN, name):
+            hass.services.async_remove(DOMAIN, name)
+
+
+# ----- charging schedule -----
+
+
+def _require_charge_timer(coordinator: Any) -> None:
+    if not getattr(coordinator.client, "has_charging", True):
+        raise ServiceValidationError("This car has no charging, so it has no charging schedule")
+    if capability(coordinator.car_info, "supportsGlobalChargeTimer") is False:
+        raise ServiceValidationError("This car says it has no charging schedule")
+
+
+async def _send_charge_timer(coordinator: Any, schedule: dict[str, Any], what: str) -> None:
+    from .button import raise_if_command_failed
+
+    res = await coordinator.client.set_global_charge_timer(
+        start_hour=schedule["start_h"],
+        start_minute=schedule["start_m"],
+        end_hour=schedule["end_h"],
+        end_minute=schedule["end_m"],
+        enabled=schedule["enabled"],
+    )
+    coordinator.note_command("set_global_charge_timer", res)
+    raise_if_command_failed(res, what)
+
+
+async def async_set_charge_timer(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Set the daily charging window: start, stop and on or off in one call, keeping whatever is not given."""
+    coordinator = _target_car(hass, data)
+    _require_charge_timer(coordinator)
+    if all(data.get(field) is None for field in ("start_time", "stop_time", "enabled")):
+        raise ServiceValidationError("Give at least one of start_time, stop_time or enabled")
+    current = current_schedule(coordinator.data or {})
+    if current is None and (data.get("start_time") is None or data.get("stop_time") is None):
+        raise ServiceValidationError(
+            "The charging schedule hasn't been read from the car yet: give both start_time and stop_time"
+        )
+    schedule = dict(current or {"enabled": True})
+    if (start := data.get("start_time")) is not None:
+        schedule["start_h"], schedule["start_m"] = start.hour, start.minute
+    if (stop := data.get("stop_time")) is not None:
+        schedule["end_h"], schedule["end_m"] = stop.hour, stop.minute
+    if data.get("enabled") is not None:
+        schedule["enabled"] = bool(data["enabled"])
+    await _send_charge_timer(coordinator, schedule, "Set charging schedule")
+
+
+async def async_clear_charge_timer(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Switch the charging schedule off. The car keeps the times, as the app does."""
+    coordinator = _target_car(hass, data)
+    _require_charge_timer(coordinator)
+    current = current_schedule(coordinator.data or {})
+    if current is None:
+        raise ServiceValidationError("The charging schedule hasn't been read from the car yet: try again shortly")
+    await _send_charge_timer(coordinator, {**current, "enabled": False}, "Clear charging schedule")
+
+
+# ----- start climate -----
+
+
+def climate_request(coordinator: Any, data: dict[str, Any]) -> tuple[float | None, dict[str, str]]:
+    """The temperature and heating levels to send: what the action gives, else the car's saved climate settings.
+
+    Settings the car's record says it doesn't support are refused, not quietly dropped.
+    """
+    car = coordinator.car_info
+    temperature = data.get("temperature")
+    if temperature is not None:
+        if not climate.supported(car, climate.TEMPERATURE_FLAG):
+            raise ServiceValidationError("This car doesn't take a temperature when the climate is started remotely")
+        low, high = climate.temperature_limits(car)
+        if not low <= temperature <= high:
+            raise ServiceValidationError(f"Temperature must be between {low:g} and {high:g} °C")
+    else:
+        temperature = getattr(coordinator, "climate_temperature", None)
+    seats = dict(getattr(coordinator, "climate_seats", None) or {})
+    for name, (flag, levels_key, _field) in climate.SEATS.items():
+        level = data.get(name)
+        if level is None:
+            continue
+        label = name.replace("_", " ")
+        if not climate.supported(car, flag):
+            raise ServiceValidationError(f"This car doesn't take a {label} setting when the climate is started remotely")
+        if level not in climate.seat_options(car, levels_key):
+            raise ServiceValidationError(f"This car has no {level} for the {label}")
+        seats[name] = level
+    return temperature, seats
+
+
+async def async_start_climate(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Start the parking climate, with a temperature and heating levels for cars that take them.
+
+    Unlike the Climate switch it is sent while the climate already runs, so it can change the settings of a running
+    climate (the car restarts its run time, as with the Polestar app).
+    """
+    from .button import raise_if_command_failed
+    from .online import ensure_car_online
+
+    coordinator = _target_car(hass, data)
+    if capability(coordinator.car_info, "supportsParkingClimatization") is False:
+        raise ServiceValidationError("This car says it has no remote climate")
+    temperature, seats = climate_request(coordinator, data)
+    ensure_car_online(coordinator)
+    res = await coordinator.client.climatization_start(temperature, seats or None)
+    if res.get("ok") and not res.get("skipped"):
+        coordinator.note_climate_start()
+    coordinator.note_command("climatization_start", res)
+    raise_if_command_failed(res, "Start climate")

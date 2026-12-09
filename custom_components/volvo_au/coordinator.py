@@ -34,7 +34,7 @@ from .const import (
     POLL_ACTIVE,
     POLL_IDLE,
 )
-from . import ota
+from . import ota, timer_settings
 from .livestream import (
     BACKOFF_MAX,
     BACKOFF_START,
@@ -235,6 +235,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Opt in (options). Read only for cars that allow them (the XC40 says 8; None = not stated, so try).
         self.climate_timers = self._climate_timers_wanted and max_timers(car_info) > 0
         client.supports_climate_timers = self.climate_timers
+        # Climate timer settings (temperature, heating, preconditioning): only for cars whose record says they have
+        # them, and only with the timers themselves turned on. The XC40 says false.
+        self.timer_settings = self.climate_timers and capability(car_info, timer_settings.FLAG) is True
+        client.supports_timer_settings = self.timer_settings
         client.supports_engine_remote_start = (
             has_combustion_engine(car_info) is not False and supports_engine_remote_start(car_info) is not False
         )
