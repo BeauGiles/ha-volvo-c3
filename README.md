@@ -312,7 +312,7 @@ The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_
 
 ## Credits
 
-This started as a fork of [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) (MIT), which worked out the Volvo ID sign-in and the C3 services for Australian Volvo EVs, and has since been reworked. Thanks to its author, and to:
+This started as a fork of [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) (MIT), which worked out the Volvo ID sign-in and the C3 services for Australian Volvo EVs, and has since been reworked. [Compared to upstream](docs/compared-to-upstream.md) lists what's different. Thanks to its author, and to:
 
 - [volvo2mqtt](https://github.com/Dielee/volvo2mqtt) (MIT) by Linus Dietz and contributors. The email and password sign-in is adapted from its sign-in code, written by Barry Jarman.
 - [John White](https://github.com/johnpwhite), for the window, boot and charging commands, the Online sensor and clear errors when a command fails.
