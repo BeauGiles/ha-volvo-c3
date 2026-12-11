@@ -34,6 +34,10 @@ These behave differently in upstream 0.2.0:
 - The **Target SoC** and charge current sliders follow your car's own limits instead of fixed ones.
 - **Software version** shows the installed version, not one that is waiting to be installed.
 
+## From an upstream pull request
+
+Some of the differences above started as John White's [pull request to upstream](https://github.com/seiken27/ha-volvo-au/pull/7), still open on 11 December 2026: opening and closing the windows and boot, start and stop charging, lock with reduced alarm, engine remote start, the Online and Connection sensors, and errors when a command fails.
+
 ## Removed
 
 | Upstream entity | In Volvo C3 |
