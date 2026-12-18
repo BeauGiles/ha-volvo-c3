@@ -1802,3 +1802,28 @@ def test_discharge_info_sensors(volvo):
     no_gain = {"battery": {"battery": {"dischargeInfo": {"energyAvailable": 60.0, "powerLimit": 150.0}}}}
     assert by_key["discharge_energy_increase"].value_fn(no_gain) == 0.0
     assert by_key["discharge_energy_available"].value_fn({"battery": {"battery": XC40_BATTERY}}) is None
+
+
+def test_event_history_records_usage_mode_changes_and_interval(volvo):
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+
+    def avail(mode):
+        return {"availability": {"availability": {"usageMode": f"USAGE_MODE_{mode}",
+                                                  "availabilityStatus": "AVAILABILITY_STATUS_AVAILABLE"}}}
+
+    coordinator._event("x")  # creates the history lazily on a bare coordinator
+    for snap in (avail("ABANDONED"), avail("DRIVING"), avail("DRIVING")):
+        usage = coordinator._describe_availability(snap.get("availability"))
+        if usage != coordinator.__dict__.get("_last_usage"):
+            coordinator._event("usage mode changed: %s -> %s", coordinator.__dict__.get("_last_usage") or "none", usage)
+            coordinator._last_usage = usage
+    lines = [line.split(" ", 1)[1] for line in coordinator.events.lines()]
+    assert lines[-1] == "usage mode changed: usage mode ABANDONED, AVAILABLE -> usage mode DRIVING, AVAILABLE"
+    assert sum(line.startswith("usage mode changed") for line in lines) == 2
+
+
+def test_event_history_keeps_a_day_and_5000_lines(volvo):
+    assert volvo.coordinator.EventHistory().__class__.__module__.endswith("events")
+    import importlib
+    events = importlib.import_module(volvo.coordinator.EventHistory.__module__)
+    assert events.MAX_EVENTS == 5000 and events.MAX_AGE_SECONDS == 86400

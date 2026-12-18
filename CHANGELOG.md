@@ -6,6 +6,11 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- The diagnostics download now has an **event history**: the last 24 hours of what the integration did, at most 5,000 lines. It covers each stream connecting, closing, going quiet or failing, pushed changes, a door, lock or window waking the other streams, the car's usage mode as it changes, the end of a trip, polls skipped after "too many requests", and poll interval changes. A download right after something goes wrong shows what led up to it, with no need to turn on debug logging first. It holds no VIN, position or other identifiers, and starts empty after a restart or reload. The same lines go to the debug log when debug logging is on.
+- Diagnostics also list the **hidden sections**: the ones the car had no data for on the first poll, whose entities are hidden.
+
 ## 0.6.4b1 (9 December)
 
 Mostly built from what the Volvo Cars app 7.7.0 (9 December) added, plus three new actions and the climate timer settings. Updating needs nothing: no entity IDs change. The new actions and timer settings are experimental: the XC40 can try the charging schedule actions, but none of the climate settings, so reports from owners of cars that have them are welcome.

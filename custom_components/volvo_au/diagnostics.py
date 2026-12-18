@@ -97,6 +97,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 "seconds_since_poll_read": seconds_since(coordinator.__dict__.get("_polled_at"), time.time()),
                 # Sections and fields the car answered with nothing, so their entities are hidden.
                 "sections_without_data": sorted(sections_without_data(coordinator.data)),
+                # Sections hidden since the first poll because the car had no data for them (their entities are hidden).
+                "hidden_sections": sorted(getattr(coordinator, "no_data_sections", ()) or ()),
                 "last_update_success": coordinator.last_update_success,
                 "live_updates": coordinator._live_updates,
                 "streams": streams,
@@ -110,6 +112,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                     "paused_for_s": round(coordinator.client.rate_limit.remaining()),
                 },
             },
+            # What happened over the last 24 hours (at most 5,000 lines, oldest first): stream connections, usage mode,
+            # lookout changes, stream wakes and poll interval changes. Empty after a restart or reload.
+            "event_history": history.lines() if (history := getattr(coordinator, "events", None)) is not None else [],
             "api_calls": _api_call_diagnostics(coordinator.client),
             "c3_discovery": getattr(coordinator.client, "c3_discovery", None),
             "extra_reads": extra,
