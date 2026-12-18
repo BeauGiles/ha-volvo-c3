@@ -234,28 +234,90 @@ If you close the dialog and start again, use the new link. An address from an ea
 
 Open **Settings → Devices & Services → Volvo C3 → Configure**.
 
-- **Idle poll interval** (default 600 seconds, between 60 and 86400) and **active poll interval** (default 120 seconds, between 30 and 3600, never slower than idle). Before 0.5.14 the defaults were 300 and 60; a value you saved yourself is kept. The active interval is used while charging (unless a proven battery stream already pushes the charge level), with a door or window open, with climate on or while the car is in use (usage mode Convenience, Active, Driving, Engine on or Engine off). Being unlocked, plugged in or Inactive (which both cars report while charging) does not count. Data that changes slowly is read less often: weather every 15 minutes (5 while the car is in use), health every 15 minutes (every 5 while in use), fuel and the parked location every 15 minutes (every poll while in use and for 5 minutes after a trip), charge and timer settings every 30 minutes while parked and unplugged (the **Settings check interval** option, 5 to 60 minutes; every 5 while in use or plugged in; a change made from Home Assistant shows at once), the charge now override every poll while plugged in (hourly otherwise), software updates and outside air quality and pollen hourly, and the car record (capabilities) daily. The **Refresh** button reads all of it at once. A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval (at most 30 minutes). If Volvo answers "too many requests", polling pauses for 5 minutes, doubling each time it happens again, up to an hour. For 5 minutes after a trip the car counts as active, locked or not, and the parked location is re-read 1 and 3 minutes after parking so the new spot shows within a few minutes (as on Polestar C3). After a command it re-reads only what that command changes, at 3, 5, 10, 15, 30 and 60 seconds, and stops as soon as the car reports the change.
-- **Live updates** (on by default): keep a connection open to Volvo so changes arrive as they happen. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Diagnostics show, per service, whether a connection is open, how many readings arrived and when the last one did, so you can see whether Volvo pushes updates for your car. The parked location is polled, not streamed: every poll while in use, and 1 and 3 minutes after a trip ends. Volvo closes each connection after about 2 minutes; while the car is parked and idle the integration waits 5 minutes before reconnecting (at once when something happens), since each reconnect is a request. The doors and locks stream is the lookout: it reconnects after 30 seconds even while parked, so a door, unlock, lock or the alarm shows within about 30 seconds and wakes the rest (as on Polestar C3). While the car is in use, streams reconnect at once, except odometer, climate and air purification, which only change at the start or end of a trip: they wait while the car is driven and reconnect as soon as the trip ends. A connection that times out after a quiet spell reconnects at once, and one that stays open but delivers nothing for three idle intervals (30 minutes by default) is restarted after the next poll. Once Volvo has actually pushed an update on a stream (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net, as on Polestar C3. Diagnostics also count the requests made per API method since setup, with a daily rate after the first hour.
-- **Driving journal** (off by default): adds Last trip, Trips this month and Distance this month, and the `get_trips` and `get_trips_summary` services. Off by default because trips include where you drove. The journal must also be turned on in the Volvo app.
-- **Climate timers** (off by default): the car's parking climate timers, as set in the Volvo app or the car. Adds a **Climate timer** switch and a **Parking climate timer** calendar per slot (as many as the car allows, up to eight; the XC40 allows eight; three if the car doesn't say; none on a car without timers), a **Next climate timer** sensor and the `set_climate_timer`, `change_climate_timer` and `delete_climate_timer` actions. A switch turns its timer on or off without changing it, as in the app; its attributes give the time, days, repeat and whether the car has the change yet (`sync_status`). Each switch and calendar is named after its timer, as the app lists them (**Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**), and the name follows the timer when it changes; entity IDs stay `climate_timer_1` and so on. Empty slots (**Climate timer 3 (empty)**) are hidden, and show again when a timer is added to them, from the app or with `set_climate_timer`. The timers are not read at all while the option is off. Timer temperature, seat and steering wheel heating and battery preconditioning (**Timer target temperature**, **Timer front left seat heating** and so on) appear only on cars whose record says they have timer settings. They are experimental, as no such Volvo has tried them yet. The XC40 doesn't have them: it always uses 22°C, and turns seat and steering wheel heating on by itself for a timer when it's cold outside (as the Volvo app's timer info says). If you used a timer calendar before 0.5.16b6, the option was turned on for you.
+| Option | Default | What it does |
+| --- | --- | --- |
+| Idle poll interval | 600 seconds (60 to 86400) | How often data that isn't streamed is read while the car isn't in use. |
+| Active poll interval | 120 seconds (30 to 3600) | Used instead while the car is active (see below). Never slower than the idle interval. |
+| Settings check interval | 30 minutes (5 to 60) | How often charge and timer settings are read while parked and unplugged (every 5 minutes while in use or plugged in). A change made in Home Assistant shows at once; one made in the Volvo app shows within this time. |
+| Live updates | On | Keep streams open so changes arrive as they happen. Off polls only. |
+| Driving journal | Off | Adds **Last trip**, **Trips this month** and **Distance this month**, and the `get_trips` and `get_trips_summary` actions. Off by default because trips include where you drove. The journal must also be turned on in the Volvo app. |
+| Climate timers | Off | The car's parking climate timers. See [Climate timers](#climate-timers). |
+
+Before 0.5.14 the poll defaults were 300 and 60 seconds; a value you saved yourself is kept.
+
+The car counts as active while charging (unless a battery stream already pushes the charge level), with a door or window open, with the climate on, while in use (usage mode Convenience, Active, Driving, Engine on or Engine off), and for 5 minutes after a trip. Being unlocked, plugged in or Inactive (which both cars report while charging) does not count.
+
+### Climate timers
+
+With the option on, each timer slot¹⁵ gets a **Climate timer** switch and a **Parking climate timer** calendar. There is also a **Next climate timer** sensor, and the three [climate timer actions](#services).
+
+- A switch turns its timer on or off without changing it, as in the app. Its attributes give the time, days, repeat and whether the car has the change yet (`sync_status`).
+- Each switch and calendar is named after its timer, as the app lists them (**Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**), and the name follows the timer when it changes. Entity IDs stay `climate_timer_1` and so on.
+- Empty slots (**Climate timer 3 (empty)**) are hidden, and show again when a timer is added to them, from the app or with `set_climate_timer`.
+- Timer temperature, seat and steering wheel heating and battery preconditioning (**Timer target temperature**, **Timer front left seat heating** and so on) appear only on cars whose record says they have timer settings¹⁶. They are experimental, as no such Volvo has tried them yet.
+- The timers are not read at all while the option is off. If you used a timer calendar before 0.5.16b6, the option was turned on for you.
+
+15. As many as the car allows, up to eight. The XC40 allows eight; three if the car doesn't say; none on a car without timers.
+16. Not the XC40: it always uses 22°C, and turns seat and steering wheel heating on by itself for a timer when it's cold outside (as the Volvo app's timer info says).
+
+### How updates work
+
+Battery, doors and locks and more are streamed in real time, so polling mainly covers the rest. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Once a stream has actually pushed an update (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net.
+
+Volvo ends each stream after about 2 minutes, and each reconnect is a request, so streams reconnect only as often as they need to:
+
+| When | Streams reconnect |
+| --- | --- |
+| Something happens (a door, unlock, plug in, end of a trip, a command) | At once |
+| In use | At once, except odometer, climate and air purification, which only change at the start or end of a trip: they wait until the trip ends |
+| Parked | After 5 minutes |
+| Always: doors and locks (the lookout) | After 30 seconds, so a door, unlock, lock or the alarm shows within about 30 seconds and wakes the rest |
+
+A connection that times out after a quiet spell reconnects at once. One that stays open but delivers nothing for three idle intervals (30 minutes by default) is restarted after the next poll.
+
+Data that changes slowly is read less often than the poll:
+
+| Data | How often |
+| --- | --- |
+| Weather and health | Every 15 minutes (5 while in use) |
+| Fuel | Every 15 minutes (every poll while in use, and for 5 minutes after a trip) |
+| Charge and climate timer settings | The Settings check interval while parked and unplugged; every 5 minutes while in use or plugged in |
+| Parked location | Polled, not streamed: every 15 minutes (every poll while in use, and 1 and 3 minutes after a trip ends) |
+| Charge now override | Every poll while plugged in, hourly otherwise |
+| Software updates, outside air quality and pollen | Hourly |
+| Car record (capabilities) | Daily |
+
+- **Refresh** reads all of it at once.
+- After a command, only what that command changes is re-read, at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change.
+- A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval (at most every 30 minutes).
+- If Volvo answers "too many requests", polling pauses for 5 minutes, doubling each time it happens again, up to an hour.
+- Diagnostics show, per stream, whether a connection is open, how many readings arrived and when the last one did, and count the requests made per API method since setup, with a daily rate after the first hour.
 
 > [!NOTE]
 > None of this polling wakes the car. Volvo's cloud reads cached telemetry that the car pushes opportunistically.
 
 ## Services
 
-- `volvo_au.schedule_ota`: schedule the waiting software update to install after a delay in minutes.
-- `volvo_au.cancel_ota`: cancel a scheduled software update.
-- `volvo_au.get_trips`: list trips for a period, optionally with coordinates.
-- `volvo_au.get_trips_summary`: totals for a period.
-- `volvo_au.set_climate_timer`: add a new timer (target the car, or any of its entities such as a Climate timer switch): ready time (when you plan to leave; the car is ready by then), days, repeat weekly (off runs it once, on the next of the days) and on or off. It always adds, in the car's first empty slot, and says so when all slots are in use.
-- `volvo_au.change_climate_timer`: change a timer in place (target its Climate timer switch or timer calendar). Give only what changes: ready time, days, repeat weekly, on or off. On a car with one timer slot, this is how its timer changes, as `set_climate_timer` only adds.
-- `volvo_au.start_climate` (experimental): start the climate now. Temperature and seat and steering wheel heating are only for cars that take them when the climate is started remotely (not the XC40); anything left out uses the car's climate settings in Home Assistant, and a setting the car doesn't take is refused. Unlike the **Climate** switch it is sent while the climate runs too, so it can change the settings.
-- `volvo_au.set_charge_timer` (experimental): set the charging schedule in one call: start, stop and on or off. Only the fields you give change.
-- `volvo_au.clear_charge_timer` (experimental): switch the charging schedule off, so the car charges whenever it's plugged in. The car keeps the times.
-- `volvo_au.delete_climate_timer`: delete the timer of a Climate timer switch. Volvo then moves the later timers down a slot to close the gap, so the timer that was in `climate_timer_3` is in `climate_timer_2` afterwards. An automation that names a timer switch by entity ID can end up pointing at a different timer, or an empty slot.
+Fields are in **Developer tools → Actions**.
 
-The two update services target the **Software update** entity. The two trip services target one of the integration's sensors and need the driving journal turned on. The three climate timer actions need the climate timers option turned on: `set_climate_timer` targets the car or any of its entities, `change_climate_timer` a **Climate timer** switch or timer calendar, and `delete_climate_timer` a **Climate timer** switch. The climate and charging schedule actions target the car or any of its entities. Fields are in **Developer tools → Actions**.
+| Action | What it does | Target |
+| --- | --- | --- |
+| `volvo_au.start_climate`¹⁷ | Start the climate now. Temperature and seat and steering wheel heating are only for cars that take them when the climate is started remotely¹⁸; anything left out uses the car's climate settings in Home Assistant, and a setting the car doesn't take is refused. Unlike the **Climate** switch it is sent while the climate runs too, so it can change the settings. | The car or any of its entities |
+| `volvo_au.set_charge_timer`¹⁷ | Set the charging schedule in one call: start, stop and on or off. Only the fields you give change. | The car or any of its entities |
+| `volvo_au.clear_charge_timer`¹⁷ | Switch the charging schedule off, so the car charges whenever it's plugged in. The car keeps the times. | The car or any of its entities |
+| `volvo_au.schedule_ota` | Schedule the waiting software update to install after a delay in minutes. | **Software update** |
+| `volvo_au.cancel_ota` | Cancel a scheduled software update. | **Software update** |
+| `volvo_au.get_trips` | List trips for a period, optionally with coordinates. Needs the driving journal option. | One of the integration's sensors |
+| `volvo_au.get_trips_summary` | Totals for a period. Needs the driving journal option. | One of the integration's sensors |
+| `volvo_au.set_climate_timer` | Add a new timer: ready time (when you plan to leave; the car is ready by then), days, repeat weekly (off runs it once, on the next of the days) and on or off. It always adds, in the car's first empty slot, and says so when all slots are in use. | The car or any of its entities |
+| `volvo_au.change_climate_timer` | Change a timer in place. Give only what changes. On a car with one timer slot this is how its timer changes, as `set_climate_timer` only adds. | A **Climate timer** switch or timer calendar |
+| `volvo_au.delete_climate_timer` | Delete a timer.¹⁹ | A **Climate timer** switch |
+
+17. Experimental.
+18. Not the XC40.
+19. Volvo then moves the later timers down a slot to close the gap, so the timer that was in `climate_timer_3` is in `climate_timer_2` afterwards. An automation that names a timer switch by entity ID can end up pointing at a different timer, or an empty slot.
+
+The three climate timer actions need the climate timers option turned on.
 
 Using Claude, Gemini or Home Assistant Assist with the timers and climate: see [Using with an AI assistant](docs/ai-assistant.md), with a prompt to paste and an example script.
 
