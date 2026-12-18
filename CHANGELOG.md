@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- **Climate** started from the Volvo Cars app or by a timer shows sooner. While parked, the climate stream now reconnects after 1 minute instead of 5. This is about 275 more requests a day.
+
 ## 0.6.5b2 (19 December)
 
 Updating needs nothing: no entity IDs change.

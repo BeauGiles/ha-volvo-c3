@@ -1611,6 +1611,17 @@ def test_the_battery_stream_waits_only_30_seconds_while_parked(volvo, monkeypatc
     assert coordinator.stream_pacing()["reconnects"] == {"parked wait (30 s)": 2}
 
 
+def test_the_climate_stream_waits_only_a_minute_while_parked(volvo, monkeypatch):
+    import asyncio
+
+    parked = {"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, parked)
+    asyncio.run(coordinator._reconnect_pause("parking_climatization", 30.0))  # climate started from the phone
+    asyncio.run(coordinator._reconnect_pause("pre_cleaning", 30.0))
+    assert waits == [("parked", 60.0), ("parked", 300.0)]
+    assert coordinator.stream_pacing()["reconnects"] == {"parked wait (1 min)": 1, "parked wait (5 min)": 1}
+
+
 def test_a_command_ends_the_parked_battery_wait(volvo, monkeypatch):
     import asyncio
 
