@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- `unsupported_commands` in diagnostics no longer lists the driving journal or climate timers when they are only turned off in the options.
+
 ## 0.6.4b4 (18 December)
 
 Updating needs nothing: no entity IDs change.
