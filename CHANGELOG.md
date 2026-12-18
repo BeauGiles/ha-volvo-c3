@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- The diagnostics event history no longer lists the first message of each stream connection as "pushed a change". That message is the car's current state, so it appeared every 30 seconds to 2 minutes when nothing had happened. Real door, lock and window changes are still listed as lookout changes.
+
 ## 0.6.4b2 (18 December)
 
 Updating needs nothing: no entity IDs change.
