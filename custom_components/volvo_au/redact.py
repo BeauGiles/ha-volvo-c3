@@ -16,6 +16,21 @@ _REDACT_KEYS = {
 REDACTED = "**REDACTED**"
 
 
+# Field 47 of the gRPC car record: the visual id (the car's exact build), which the REST car record can leave out.
+_VISUAL_ID_FIELD = "unknown_47"
+
+
+def visual_ids(car_record: Any) -> tuple[str, ...]:
+    """The visual ids in a raw gRPC car record, at any depth, to pass to ``redact`` as ``secrets``."""
+    if isinstance(car_record, dict):
+        own = car_record.get(_VISUAL_ID_FIELD)
+        nested = tuple(found for item in car_record.values() for found in visual_ids(item))
+        return ((own,) if isinstance(own, str) else ()) + nested
+    if isinstance(car_record, (list, tuple)):
+        return tuple(found for item in car_record for found in visual_ids(item))
+    return ()
+
+
 def redact(value: Any, *, vin: str | None = None, secrets: tuple[str, ...] = ()) -> Any:
     """A copy of ``value`` with sensitive keys blanked, and the VIN and ``secrets`` removed from every string.
 

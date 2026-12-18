@@ -26,3 +26,12 @@ def test_secrets_are_removed_from_raw_replies():
     snap = {"car_preview": {"unknown_1": {"unknown_1": "PCID123456", "unknown_3": "SERIAL99"}}}
     out = redact.redact(snap, vin=None, secrets=("PCID123456", "SERIAL99"))
     assert "PCID123456" not in str(out) and "SERIAL99" not in str(out)
+
+
+def test_visual_id_is_removed_from_the_raw_car_record():
+    record = {"unknown_1": [{"unknown_1": {"unknown_6": "XC40", "unknown_47": "536-1112-1402-2023"}}], "unknown_2": 1}
+    secrets = redact.visual_ids(record)
+    assert secrets == ("536-1112-1402-2023",)
+    out = redact.redact({"car_record_grpc": record}, secrets=secrets)
+    assert out["car_record_grpc"]["unknown_1"][0]["unknown_1"] == {"unknown_6": "XC40", "unknown_47": redact.REDACTED}
+    assert redact.visual_ids("no reply in time") == () and redact.visual_ids(None) == ()

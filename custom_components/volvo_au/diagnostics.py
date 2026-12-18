@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_VIN, DOMAIN
 from .powertrain import sections_without_data, seconds_since
-from .redact import redact
+from .redact import redact, visual_ids
 
 # Identifying values in the car record, scrubbed wherever they turn up (raw replies have no key names to go by).
 _SECRET_KEYS = ("batteryPackSerialNumber", "plugAndChargePcid", "visualId", "registrationPlate")
@@ -85,6 +85,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         extra = await _extra_reads(coordinator.client)
     except Exception as err:  # noqa: BLE001 - diagnostics must still download
         extra = {"_error": f"{type(err).__name__}: {err}"}
+    secrets += visual_ids(extra.get("car_record_grpc"))
     return redact(
         {
             "entry": {"data": dict(entry.data), "options": dict(entry.options)},
