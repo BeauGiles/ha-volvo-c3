@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- The car's visual id (its exact build) is now removed from the raw car record in the diagnostics download.
+
 ## 0.6.5b1 (18 December)
 
 Updating needs nothing: no entity IDs change.
