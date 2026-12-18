@@ -26,6 +26,10 @@ PARKED_RECONNECT_SECONDS = 300.0
 # unlocks the car first, so usage mode (0.5.11-0.5.13) mostly saw the same moment twice.
 LOOKOUT_STREAMS = frozenset({"exterior"})
 LOOKOUT_RECONNECT_SECONDS = 30.0
+# Plugging in doesn't show on the doors and locks stream (19 Dec 2026: a Polestar 2 charging for 3 minutes before
+# Home Assistant showed it), so the battery stream reconnects this soon while parked. Activity still ends the wait.
+# It isn't a lookout: a battery percent change is not someone at the car, so it doesn't wake the other streams.
+BATTERY_PARKED_RECONNECT_SECONDS = 30.0
 # Streams that don't change while the car is driven (Home Assistant history 26-29 Nov 2026: the odometer, cabin air
 # quality and parking climate changed only at the start or end of a trip, on an XC40 and a Polestar 2). While
 # driving they wait instead of reconnecting every 2 minutes, and reconnect as soon as the trip ends; the first

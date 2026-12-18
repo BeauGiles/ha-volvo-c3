@@ -1572,7 +1572,7 @@ def test_a_parked_car_waits_5_minutes_before_reconnecting_a_closed_stream(volvo,
 
     parked = {"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}
     coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, parked)
-    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     assert waits == [("parked", 300.0)]
 
 
@@ -1586,6 +1586,34 @@ def test_the_doors_and_locks_lookout_keeps_reconnecting_every_30_seconds_while_p
     assert waits == [("sleep", 30.0), ("parked", 300.0)]
 
 
+def test_the_battery_stream_waits_only_30_seconds_while_parked(volvo, monkeypatch):
+    import asyncio
+
+    parked = {"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, parked)
+    asyncio.run(coordinator._reconnect_pause("battery", 30.0))  # plugging in shows only here
+    asyncio.run(coordinator._reconnect_pause("battery", 120.0, healthy=False))  # after an error: the backoff
+    assert waits == [("parked", 30.0), ("parked", 120.0)]
+    assert coordinator.stream_pacing()["reconnects"] == {"parked wait (30 s)": 2}
+
+
+def test_a_command_ends_the_parked_battery_wait(volvo, monkeypatch):
+    import asyncio
+
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    coordinator.data, coordinator._last_command_at = {}, 0.0
+
+    async def run():
+        coordinator._stream_wake = asyncio.Event()
+        waiting = asyncio.create_task(coordinator._reconnect_pause("battery", 30.0))
+        await asyncio.sleep(0)
+        coordinator._wake_streams("command")
+        await asyncio.wait_for(waiting, 1)
+
+    asyncio.run(run())
+    assert coordinator.stream_pacing()["reconnects"] == {"parked wait cut short: command": 1}
+
+
 def test_a_door_or_lock_change_on_the_lookout_keeps_every_stream_live(volvo, monkeypatch):
     import asyncio
 
@@ -1595,10 +1623,10 @@ def test_a_door_or_lock_change_on_the_lookout_keeps_every_stream_live(volvo, mon
     coordinator._schedule_refresh = lambda: None
     # The same state again after a reconnect (only the timestamp moved) is not activity.
     coordinator._apply_stream_frame("exterior", {"exterior": {**locked["exterior"], "timestamp": {"seconds": "2"}}})
-    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     assert waits == [("parked", 300.0)]
     coordinator._apply_stream_frame("exterior", {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}})
-    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     assert waits == [("parked", 300.0)]  # live now: reconnected at once, no further wait
 
 
@@ -1613,10 +1641,10 @@ def test_a_parked_car_swapping_inactive_and_abandoned_is_not_activity(volvo, mon
     coordinator._schedule_refresh = lambda: None
     coordinator._apply_stream_frame("availability", mode("INACTIVE"))
     coordinator._apply_stream_frame("availability", mode("ABANDONED"))
-    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     assert waits == [("parked", 300.0)]  # still parked: the 5-minute wait
     coordinator._apply_stream_frame("availability", mode("CONVENIENCE"))
-    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     assert waits == [("parked", 300.0)]  # someone got in: reconnected at once
 
 
@@ -1737,9 +1765,9 @@ def test_diagnostics_say_why_streams_reconnect_when_they_do(volvo, monkeypatch):
     coordinator._schedule_refresh = lambda: None
     coordinator.data = {"exterior": locked}
     assert coordinator.stream_pacing()["lively_now"] is None
-    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     coordinator._apply_stream_frame("exterior", {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}})
-    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     pacing = coordinator.stream_pacing()
     cause = "exterior.centralLock: LOCK_STATUS_LOCKED -> LOCK_STATUS_UNLOCKED"
     assert pacing["lively_now"] == f"lookout change in the last 5 min ({cause})"
@@ -1769,7 +1797,7 @@ def test_a_new_message_id_on_the_same_reading_is_not_activity(volvo, monkeypatch
     coordinator._streamed, coordinator.async_update_listeners = set(), lambda: None
     coordinator._schedule_refresh = lambda: None
     coordinator._apply_stream_frame("exterior", reading("2"))  # a reconnect: Volvo gives every message a new id
-    asyncio.run(coordinator._reconnect_pause("battery", 30.0))
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     assert waits == [("parked", 300.0)]
     assert coordinator.stream_pacing()["wakes"] == {}
     coordinator._apply_stream_frame("exterior", reading("3", "LOCK_STATUS_UNLOCKED"))
