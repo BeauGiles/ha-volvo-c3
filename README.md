@@ -211,24 +211,7 @@ You'll see the same choice if Home Assistant asks you to sign in again, or if yo
 
 ### Sign in with a web browser instead
 
-Use this if the email and password don't work, or if you'd rather not type your Volvo password into Home Assistant. You sign in on Volvo's own page, then copy the address it ends on. You need **Chrome or Edge** on a computer, as Safari doesn't show that address.
-
-<details>
-<summary>Show the steps</summary>
-
-1. In Home Assistant, choose **Sign in with a web browser** and copy the address of the sign-in link (right-click it). Leave the dialog open.
-2. In Chrome or Edge, open a new tab, then open **DevTools** (F12, or ⌥⌘I on a Mac).
-3. On the **Network** tab, tick **Preserve log**.
-4. Paste the address into that tab and sign in, including the one-time code.
-5. The page goes blank or shows an error. That's expected: Volvo is trying to open its phone app. In the Network tab, find the last entry, `callback?code=…`, usually in red.
-6. Right-click it and choose **Copy → Copy URL**. It starts with `volvooncall://auth/callback?code=`.
-7. Paste it into Home Assistant.
-
-If you close the dialog and start again, use the new link. An address from an earlier attempt won't work.
-
-<img src="docs/images/devtools-callback.png" alt="Chrome DevTools on the Network tab with Preserve log ticked, showing the failed volvooncall:// callback entry and its Request URL" width="75%">
-
-</details>
+Use this if the email and password don't work, or if you'd rather not type your Volvo password into Home Assistant. You sign in on Volvo's own page in Chrome or Edge on a computer, then copy the address it ends on. Steps: [Sign in with a web browser](docs/sign-in-with-browser.md).
 
 ## Options
 
@@ -249,52 +232,13 @@ The car counts as active while charging (unless a battery stream already pushes 
 
 ### Climate timers
 
-With the option on, each timer slot¹⁵ gets a **Climate timer** switch and a **Parking climate timer** calendar. There is also a **Next climate timer** sensor, and the three [climate timer actions](#services).
-
-- A switch turns its timer on or off without changing it, as in the app. Its attributes give the time, days, repeat and whether the car has the change yet (`sync_status`).
-- Each switch and calendar is named after its timer, as the app lists them (**Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**), and the name follows the timer when it changes. Entity IDs stay `climate_timer_1` and so on.
-- Empty slots (**Climate timer 3 (empty)**) are hidden, and show again when a timer is added to them, from the app or with `set_climate_timer`.
-- Timer temperature, seat and steering wheel heating and battery preconditioning (**Timer target temperature**, **Timer front left seat heating** and so on) appear only on cars whose record says they have timer settings¹⁶. They are experimental, as no such Volvo has tried them yet.
-- The timers are not read at all while the option is off. If you used a timer calendar before 0.5.16b6, the option was turned on for you.
-
-15. As many as the car allows, up to eight. The XC40 allows eight; three if the car doesn't say; none on a car without timers.
-16. Not the XC40: it always uses 22°C, and turns seat and steering wheel heating on by itself for a timer when it's cold outside (as the Volvo app's timer info says).
+The option adds a switch and a calendar for each of the car's parking climate timers, a **Next climate timer** sensor and three actions to add, change and delete timers. More: [Climate timers](docs/climate-timers.md).
 
 ### How updates work
 
 Battery, doors and locks and more are streamed in real time, so polling mainly covers the rest. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Once a stream has actually pushed an update (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net.
 
-Volvo ends each stream after about 2 minutes, and each reconnect is a request, so streams reconnect only as often as they need to:
-
-| When | Streams reconnect |
-| --- | --- |
-| Something happens (a door, unlock, plug in, end of a trip, a command) | At once |
-| In use | At once, except odometer, climate and air purification, which only change at the start or end of a trip: they wait until the trip ends |
-| Parked | After 5 minutes |
-| Always: doors and locks (the lookout) | After 30 seconds, so a door, unlock, lock or the alarm shows within about 30 seconds and wakes the rest |
-
-A connection that times out after a quiet spell reconnects at once. One that stays open but delivers nothing for three idle intervals (30 minutes by default) is restarted after the next poll.
-
-Data that changes slowly is read less often than the poll:
-
-| Data | How often |
-| --- | --- |
-| Weather and health | Every 15 minutes (5 while in use) |
-| Fuel | Every 15 minutes (every poll while in use, and for 5 minutes after a trip) |
-| Charge and climate timer settings | The Settings check interval while parked and unplugged; every 5 minutes while in use or plugged in |
-| Parked location | Polled, not streamed: every 15 minutes (every poll while in use, and 1 and 3 minutes after a trip ends) |
-| Charge now override | Every poll while plugged in, hourly otherwise |
-| Software updates, outside air quality and pollen | Hourly |
-| Car record (capabilities) | Daily |
-
-- **Refresh** reads all of it at once.
-- After a command, only what that command changes is re-read, at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change.
-- A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval (at most every 30 minutes).
-- If Volvo answers "too many requests", polling pauses for 5 minutes, doubling each time it happens again, up to an hour.
-- Diagnostics show, per stream, whether a connection is open, how many readings arrived and when the last one did, and count the requests made per API method since setup, with a daily rate after the first hour.
-
-> [!NOTE]
-> None of this polling wakes the car. Volvo's cloud reads cached telemetry that the car pushes opportunistically.
+More: [How updates work](docs/how-updates-work.md), with when streams reconnect and how often slow-changing data is read.
 
 ## Services
 
@@ -302,20 +246,20 @@ Fields are in **Developer tools → Actions**.
 
 | Action | What it does | Target |
 | --- | --- | --- |
-| `volvo_au.start_climate`¹⁷ | Start the climate now. Temperature and seat and steering wheel heating are only for cars that take them when the climate is started remotely¹⁸; anything left out uses the car's climate settings in Home Assistant, and a setting the car doesn't take is refused. Unlike the **Climate** switch it is sent while the climate runs too, so it can change the settings. | The car or any of its entities |
-| `volvo_au.set_charge_timer`¹⁷ | Set the charging schedule in one call: start, stop and on or off. Only the fields you give change. | The car or any of its entities |
-| `volvo_au.clear_charge_timer`¹⁷ | Switch the charging schedule off, so the car charges whenever it's plugged in. The car keeps the times. | The car or any of its entities |
+| `volvo_au.start_climate`¹⁵ | Start the climate now. Temperature and seat and steering wheel heating are only for cars that take them when the climate is started remotely¹⁶; anything left out uses the car's climate settings in Home Assistant, and a setting the car doesn't take is refused. Unlike the **Climate** switch it is sent while the climate runs too, so it can change the settings. | The car or any of its entities |
+| `volvo_au.set_charge_timer`¹⁵ | Set the charging schedule in one call: start, stop and on or off. Only the fields you give change. | The car or any of its entities |
+| `volvo_au.clear_charge_timer`¹⁵ | Switch the charging schedule off, so the car charges whenever it's plugged in. The car keeps the times. | The car or any of its entities |
 | `volvo_au.schedule_ota` | Schedule the waiting software update to install after a delay in minutes. | **Software update** |
 | `volvo_au.cancel_ota` | Cancel a scheduled software update. | **Software update** |
 | `volvo_au.get_trips` | List trips for a period, optionally with coordinates. Needs the driving journal option. | One of the integration's sensors |
 | `volvo_au.get_trips_summary` | Totals for a period. Needs the driving journal option. | One of the integration's sensors |
 | `volvo_au.set_climate_timer` | Add a new timer: ready time (when you plan to leave; the car is ready by then), days, repeat weekly (off runs it once, on the next of the days) and on or off. It always adds, in the car's first empty slot, and says so when all slots are in use. | The car or any of its entities |
 | `volvo_au.change_climate_timer` | Change a timer in place. Give only what changes. On a car with one timer slot this is how its timer changes, as `set_climate_timer` only adds. | A **Climate timer** switch or timer calendar |
-| `volvo_au.delete_climate_timer` | Delete a timer.¹⁹ | A **Climate timer** switch |
+| `volvo_au.delete_climate_timer` | Delete a timer.¹⁷ | A **Climate timer** switch |
 
-17. Experimental.
-18. Not the XC40.
-19. Volvo then moves the later timers down a slot to close the gap, so the timer that was in `climate_timer_3` is in `climate_timer_2` afterwards. An automation that names a timer switch by entity ID can end up pointing at a different timer, or an empty slot.
+15. Experimental.
+16. Not the XC40.
+17. Volvo then moves the later timers down a slot to close the gap, so the timer that was in `climate_timer_3` is in `climate_timer_2` afterwards. An automation that names a timer switch by entity ID can end up pointing at a different timer, or an empty slot.
 
 The three climate timer actions need the climate timers option turned on.
 
@@ -356,9 +300,6 @@ Yes. They use different domains (`volvo` and `volvo_au`), so both can be set up 
 **Why is the domain `volvo_au`?**
 The integration started as an Australian-market project. Nothing in it is specific to Australia any more, but the domain stays, because changing it would change every entity ID.
 
-**What does the diagnostics download leave out?**
-The VIN (replaced everywhere it appears), registration plate, location, sign-in tokens and keys, battery pack serial number and Plug & Charge ID.
-
 **A command failed.**
 Volvo refuses a command in some situations, for example when the car is offline, being driven, or already busy. The error in Home Assistant says which, where Volvo tells us. Try again in a few minutes.
 
@@ -366,7 +307,7 @@ Volvo refuses a command in some situations, for example when the car is offline,
 If Home Assistant says Volvo refused the sign-in, or that it didn't go as expected, [sign in with a web browser](#sign-in-with-a-web-browser-instead) instead. If Volvo's page says "We're sorry! An error has occurred" after the one-time code, close the tab and start again from a new link. If it keeps happening, [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues) with the error, but leave out your password, the one-time code and anything after `code=`.
 
 **Something stopped working.**
-Download diagnostics from **Settings → Devices & Services → Volvo C3 → ⋮ → Download diagnostics** and attach it to an issue. Download it straight after the problem if you can: it includes an **event history** of the last 24 hours (streams connecting and closing, usage mode changes, poll interval changes and more, up to 5,000 lines), so it shows what led up to it, with no need to turn on debug logging first. It also shows each stream's status and what the car doesn't support.
+Download diagnostics from **Settings → Devices & Services → Volvo C3 → ⋮ → Download diagnostics**, straight after the problem if you can, and attach it to an issue. More: [Diagnostics](docs/diagnostics.md), with what it contains and what it leaves out.
 
 ## For developers
 
