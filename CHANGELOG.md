@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- **Charger connection** and **Charging status** show sooner after plugging in a parked car. The battery stream now reconnects after 30 seconds instead of 5 minutes while parked, as plugging in doesn't show on the doors and locks stream. This is about 370 more requests a day.
+
 ### Fixed
 
 - The car's visual id (its exact build) is now removed from the raw car record in the diagnostics download.
