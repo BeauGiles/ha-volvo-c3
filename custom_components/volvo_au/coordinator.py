@@ -28,6 +28,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .events import EventHistory
 from .const import (
     DEFAULT_SETTINGS_MINUTES,
     DOMAIN,
@@ -204,6 +205,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Sections a live stream has delivered; a failed or empty poll keeps their value.
         self._streamed: set[str] = set()
         self.stream_policies: dict[str, StreamPolicy] = {}
+        # The last 24 hours of stream, usage mode and poll events, for diagnostics (see events.py).
+        self.events = EventHistory()
         # The active poll is never slower than the idle one.
         self._active_interval = min(active_interval, idle_interval)
         self.model_name = model_name
@@ -444,6 +447,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             snap = await self.client.snapshot(skip=skip) if skip else await self.client.snapshot()
         except VolvoRateLimitedError as e:
             pause = self.client.rate_limit.remaining()
+            self._event("poll skipped: paused %.0f s after too many requests", pause)
             self.update_interval = timedelta(seconds=max(pause, self._idle_interval))
             if self.data is not None:
                 return self.data  # keep showing what we had; nothing new was read
@@ -494,6 +498,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Choose the next poll interval from the latest data. Returns True when it changed."""
         previous = self.update_interval
         now = time.time()
+        usage = self._describe_availability(snap.get("availability"))
+        if usage != "none" and usage != self.__dict__.get("_last_usage"):
+            self._event("usage mode changed: %s -> %s", self.__dict__.get("_last_usage") or "none", usage)
+            self._last_usage = usage
         # Detect the end of a trip: the car stops being driven. It goes DRIVING -> INACTIVE as soon as it's
         # parked and only reaches ABANDONED minutes later, so waiting for ABANDONED started too late. For 5 minutes
         # the car counts as active, and the parked location is re-read 1 and 3 minutes in.
@@ -503,7 +511,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if self._prev_in_use and not trip:
                     self._post_trip_until = now + POST_TRIP_SECONDS
                     self.client.expect_new_trip()
-                    _LOGGER.debug("end of trip detected; re-reading the parked location after 1 and 3 min")
+                    self._event("end of trip: re-reading the parked location after 1 and 3 min")
                     tiers = getattr(self.client, "_tiers", None)
                     if tiers is not None:
                         tiers.invalidate("location")  # the spot read during the drive is the previous one
@@ -541,6 +549,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             seconds = float(self._idle_interval)
         seconds = max(seconds, self.client.rate_limit.remaining())
         self.update_interval = timedelta(seconds=seconds)
+        if self.update_interval != previous:
+            self._event("poll interval now %.0f s", seconds)
         return self.update_interval != previous
 
     # ----- live update streams -----
@@ -645,10 +655,30 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             reason = "waiting: unplugged and no recent command"
         return {"listening": bool(getattr(self, "_errors_connected", False)), "reason": reason}
 
+    def _event(self, line: str, *args: Any) -> None:
+        """Add to the diagnostics event history, and to the debug log. No identifiers or positions in ``line``."""
+        text = line % args if args else line
+        history = self.__dict__.get("events")
+        if history is None:
+            history = self.events = EventHistory()
+        history.add(text)
+        _LOGGER.debug("%s", text)
+
+    @staticmethod
+    def _describe_availability(section: Any) -> str:
+        avail = (section or {}).get("availability") if isinstance(section, dict) else None
+        if not isinstance(avail, dict):
+            return "none"
+        mode = str(avail.get("usageMode", "?")).removeprefix("USAGE_MODE_")
+        status = str(avail.get("availabilityStatus", "?")).removeprefix("AVAILABILITY_STATUS_")
+        reason = str(avail.get("unavailableReason", "?")).removeprefix("UNAVAILABLE_REASON_")
+        return f"usage mode {mode}, {status}" + ("" if status == "AVAILABLE" else f" ({reason})")
+
     def _wake_streams(self, reason: str = "other") -> None:
         wake = self.__dict__.get("_stream_wake")
         if wake is not None:
             if not wake.is_set():  # count what actually cuts waits short, not every frame while already awake
+                self._event("waking parked streams: %s", reason)
                 wakes = self.__dict__.setdefault("_wakes", {})
                 wakes[reason] = wakes.get(reason, 0) + 1
                 self._last_wake = (reason, time.time())
@@ -714,6 +744,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             started = time.monotonic()
             lines = 0
             policy.connection_opened()
+            self._event("%s stream: connecting", name)
             try:
                 async for frame in self._open_stream(name):
                     lines += 1
@@ -727,21 +758,24 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except TimeoutError:
                 # Silent for the whole read timeout: on a parked car that just means nothing changed.
                 delay = policy.connection_went_quiet(lines, time.monotonic() - started)
+                self._event("%s stream: quiet for the whole read timeout after %d line(s)", name, lines)
                 if delay:
-                    _LOGGER.debug("Volvo %s stream timed out before delivering; retrying in %.0f s", name, delay)
                     await asyncio.sleep(delay)
                 continue
             except VolvoRateLimitedError:
                 policy.connected = False
+                self._event("%s stream: too many requests, waiting %.0f s", name, self.client.rate_limit.remaining())
                 await asyncio.sleep(max(self.client.rate_limit.remaining(), BACKOFF_START))
                 continue
             except Exception as err:  # noqa: BLE001 - a broken stream must never take the integration down
                 delay = policy.connection_failed()
-                _LOGGER.debug("Volvo %s stream failed (%s: %s); retrying in %.0f s", name, type(err).__name__, err, delay)
+                self._event("%s stream: failed (%s), retrying in %.0f s", name, type(err).__name__, delay)
                 await asyncio.sleep(delay)
                 continue
+            self._event("%s stream: closed after %.0f s, %d line(s)", name, time.monotonic() - started, lines)
             delay = policy.connection_ended(lines, time.monotonic() - started)
             if delay is None:
+                self._event("%s stream: a one-off snapshot, not a stream; polled instead", name)
                 _LOGGER.info("Volvo sends %s as a one-off snapshot, not a stream; it is polled instead", name)
                 return
             await self._reconnect_pause(name, delay, healthy=policy.last_end_healthy)
@@ -785,6 +819,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     async for frame in self.client.stream_errors():
                         if isinstance(frame, dict) and frame:
                             _LOGGER.info("Volvo reported a charging or climate timer error: %s", frame)
+                            self._event("charging_error stream: an error was reported")
                             self._apply_stream_frame("charging_error", frame)
                 finally:
                     self._errors_connected = False
@@ -793,7 +828,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except TimeoutError:  # includes aiohttp's read timeout: silent for the whole idle timeout
                 pass  # reconnect at once
             except Exception as err:  # noqa: BLE001 - never take the integration down
-                _LOGGER.debug("Volvo error stream failed (%s: %s); retrying in %.0f s", type(err).__name__, err, backoff)
+                self._event("charging_error stream: failed (%s), retrying in %.0f s", type(err).__name__, backoff)
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, BACKOFF_MAX)
                 continue
@@ -828,11 +863,14 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self.data is None or self.data.get(name) == frame:
             return
         previous = self.data.get(name)
+        if name != "availability":  # usage mode changes are recorded in _adapt_interval
+            self._event("%s stream: pushed a change", name)
         if name in LOOKOUT_STREAMS and previous and _lookout_view(previous) != _lookout_view(frame):
             # A door, lock or the alarm changed: someone is at the car. Keep every stream live for a
             # while and reconnect the waiting ones now.
             self._activity_until = time.time() + PARKED_RECONNECT_SECONDS
             self._activity_cause = _lookout_change(previous, frame)
+            self._event("lookout change: %s", self._activity_cause)
             self._wake_streams(f"lookout: {self._activity_cause}")
         data = {**self.data, name: frame}
         self.data = data
