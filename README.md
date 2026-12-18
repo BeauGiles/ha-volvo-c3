@@ -4,9 +4,11 @@
 [![Open your Home Assistant instance and start setting up this integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=volvo_au)
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 
-Native Home Assistant custom integration for Volvo cars on Volvo's C3 platform, using the same services as the Volvo Cars app. Battery, location, doors, locks, climate, charging settings and more, with commands sent back through the same channel the app uses.
+Native Home Assistant custom integration for Volvo cars on Volvo's C3 platform, using the same services as the Volvo Cars app. Battery, location, doors, locks, climate, charging settings and more, with live updates streamed from the car's cloud and commands sent back through the same channel.
 
 The matching integration for Polestar cars is [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3). The two talk to the same backend and share entity names, states and behaviour.
+
+For a dashboard, use [Volvo Car Card](https://github.com/BeauGiles/ha-volvo-card), which works with this integration and shows the car the way the app does. See [Dashboard card](#dashboard-card).
 
 > [!WARNING]
 > **Unofficial and unsupported.** This is a community project. It is **not made, endorsed or supported by Volvo Cars**, and Volvo Cars does not know about it. It uses the same private services as the Volvo Cars app, not Volvo's official API. Volvo can change or block those services at any time, and this integration can stop working without notice.
@@ -139,7 +141,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 
 Every command shows an error in Home Assistant when Volvo refuses it or does not answer, and is refused before it is sent while Volvo reports the car offline. (Volvo's server answers HTTP 200 to a command even when the car is offline, so without this check a command could silently do nothing.)
 
-### Entities
+## Entities
 
 | Platform | Examples |
 | --- | --- |
@@ -186,7 +188,7 @@ Requires [HACS](https://hacs.xyz/). The first badge at the top adds this reposit
 
 ### Manual
 
-1. Copy `custom_components/volvo_au/` into your Home Assistant `config/custom_components/`.
+1. Download the source code of the [latest release](https://github.com/BeauGiles/ha-volvo-c3/releases/latest), unzip it and copy its `custom_components/volvo_au/` folder into `config/custom_components/volvo_au/`.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & Services → Add Integration → Volvo C3**.
 
@@ -209,6 +211,9 @@ Before you start, add the car to your Volvo ID in the Volvo Cars app.
 
 You'll see the same choice if Home Assistant asks you to sign in again, or if you change the account: **Settings → Devices & Services → Volvo C3**, then **⋮ → Reconfigure** next to the car. Both keep your entities and their history, as long as the account has the same car.
 
+> [!TIP]
+> **Car not listed?** Check that the owner has shared the car with this account (invited it as a key user in the Volvo Cars app), then run setup again.
+
 ### Sign in with a web browser instead
 
 Use this if the email and password don't work, or if you'd rather not type your Volvo password into Home Assistant. You sign in on Volvo's own page in Chrome or Edge on a computer, then copy the address it ends on. Steps: [Sign in with a web browser](docs/sign-in-with-browser.md).
@@ -219,12 +224,13 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| Idle poll interval | 600 seconds (60 to 86400) | How often data that isn't streamed is read while the car isn't in use. |
+| Idle poll interval | 600 seconds (60 to 86400) | How often data that isn't streamed is read while the car isn't active, such as charging settings, odometer and weather. |
 | Active poll interval | 120 seconds (30 to 3600) | Used instead while the car is active (see below). Never slower than the idle interval. |
 | Settings check interval | 30 minutes (5 to 60) | How often charge and timer settings are read while parked and unplugged (every 5 minutes while in use or plugged in). A change made in Home Assistant shows at once; one made in the Volvo app shows within this time. |
 | Live updates | On | Keep streams open so changes arrive as they happen. Off polls only. |
 | Driving journal | Off | Adds **Last trip**, **Trips this month** and **Distance this month**, and the `get_trips` and `get_trips_summary` actions. Off by default because trips include where you drove. The journal must also be turned on in the Volvo app. |
 | Climate timers | Off | The car's parking climate timers. See [Climate timers](#climate-timers). |
+| Registration plate | Empty | Shown on the device. Volvo normally supplies it; fill it in only to override it. |
 
 Before 0.5.14 the poll defaults were 300 and 60 seconds; a value you saved yourself is kept.
 
@@ -236,13 +242,13 @@ The option adds a switch and a calendar for each of the car's parking climate ti
 
 ### How updates work
 
-Battery, doors and locks and more are streamed in real time, so polling mainly covers the rest. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Once a stream has actually pushed an update (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net.
+Battery, doors and locks, the car's usage mode, climate and the odometer are streamed in real time, so polling mainly covers the rest. **In use** and **Connection** follow the usage mode stream, so they change within seconds of the car being unlocked or driven. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Once a stream has actually pushed an update (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net.
 
 More: [How updates work](docs/how-updates-work.md), with when streams reconnect and how often slow-changing data is read.
 
 ## Services
 
-Fields are in **Developer tools → Actions**.
+The integration adds actions for what doesn't fit a single entity. Fields are in **Developer tools → Actions**.
 
 | Action | What it does | Target |
 | --- | --- | --- |
@@ -289,7 +295,7 @@ Other Volvo cars on the C3 platform should work. [Open an issue](https://github.
 The integration hides entities for features the car says it doesn't have, or that it never sends data for. For example, an XC40 sends no cold battery status and no tyre pressures, so those are disabled. They are disabled, not deleted, and come back by themselves if the car starts sending the data. See [Supported cars](#supported-cars).
 
 **Does this wake the car or drain the 12V battery?**
-No. Polling reads what Volvo's cloud already has; the car sends updates when it chooses. Only commands (lock, climate, charging and so on) reach the car itself.
+No. Streaming and polling read what Volvo's cloud already has; the car sends updates when it chooses. Only commands (lock, climate, charging and so on) reach the car itself.
 
 **How can I tell AC from DC charging?**
 The **Charging type** sensor reads None, AC, DC or Wireless. **Charger power status** says whether the charger is supplying power.
