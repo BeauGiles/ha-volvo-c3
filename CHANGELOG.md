@@ -6,60 +6,26 @@ Dates are 2026.
 
 ## Unreleased
 
-## 0.6.4b5 (18 December)
+## 0.6.4 (18 December)
 
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
-- `unsupported_commands` in diagnostics no longer lists the driving journal or climate timers when they are only turned off in the options.
-
-## 0.6.4b4 (18 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Changed
-
-- Diagnostics list `unsupported_fetches`, `unsupported_streams` and `unsupported_commands`: sections the car has no data for, streams sent as a one-off snapshot, and features the car's record turns off.
-
-## 0.6.4b3 (18 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
-- The diagnostics event history no longer lists the first message of each stream connection as "pushed a change". That message is the car's current state, so it appeared every 30 seconds to 2 minutes when nothing had happened. Real door, lock and window changes are still listed as lookout changes.
-
-## 0.6.4b2 (18 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- The diagnostics download now has an **event history**: the last 24 hours of what the integration did, at most 5,000 lines. It covers each stream connecting, closing, going quiet or failing, pushed changes, a door, lock or window waking the other streams, the car's usage mode as it changes, the end of a trip, polls skipped after "too many requests", and poll interval changes. A download right after something goes wrong shows what led up to it, with no need to turn on debug logging first. It holds no VIN, position or other identifiers, and starts empty after a restart or reload. The same lines go to the debug log when debug logging is on.
-- Diagnostics also list the **hidden sections**: the ones the car had no data for on the first poll, whose entities are hidden.
-
-### Changed
-
-- When setup finds no cars, it now says to check that the car has been shared with the account. The message for signing in to an account without this car no longer says only the owner's account will do.
-
-## 0.6.4b1 (9 December)
-
-Mostly built from what the Volvo Cars app 7.7.0 (9 December) added, plus three new actions and the climate timer settings. Updating needs nothing: no entity IDs change. The new actions and timer settings are experimental: the XC40 can try the charging schedule actions, but none of the climate settings, so reports from owners of cars that have them are welcome.
+Everything since 0.6.3, gathered from the 0.6.4 betas. Updating needs nothing: no entity IDs change. The new actions and climate timer settings are experimental: the XC40 can try the charging schedule actions, but none of the climate settings, so reports from owners of cars that have them are welcome.
 
 ### Added
 
 - **Cabin air filter** sensor (excellent, good, moderate or poor) and a **Cabin air filter replacement** problem sensor that turns on at moderate or poor, when the app says to replace the filter. They are hidden on cars that don't rate their filter, such as the XC40 tested here, and appear after a restart if the car starts to.
-- **Vehicle info** now shows the car's charging inlet (`charging_inlet_type`, for example `ccs_type_2` on an Australian XC40) and whether it charges on AC and on DC (`charging_supports_ac_charging`, `charging_supports_dc_charging`). Read from the car record every 6 hours.
 - **Software installed** diagnostic sensor: when the car's current software was installed. It was already the `installed_at` attribute of **Software update**; it is now a sensor of its own. Unknown on a car that hasn't had an over-the-air update yet.
+- **Vehicle info** now shows the car's charging inlet (`charging_inlet_type`, for example `ccs_type_2` on an Australian XC40) and whether it charges on AC and on DC (`charging_supports_ac_charging`, `charging_supports_dc_charging`). Read from the car record every 6 hours.
 - **`start_climate` action** with temperature and seat and steering wheel heating, for cars that take them when the climate is started remotely (#163). Anything left out uses the car's climate settings in Home Assistant, and a setting the car's record says it doesn't take is refused with a message rather than dropped.
 - **`set_charge_timer` and `clear_charge_timer` actions**: set the charging schedule's start, stop and on or off in one call, or switch it off (#164). They send the same message as the **Charging schedule** switch and times.
 - **Climate timer settings**: **Timer target temperature**, timer seat and steering wheel heating and **Timer battery preconditioning**, read from and saved to the car (#156). Only with the climate timers option on, and only on cars whose record says they have timer settings. The XC40 says no, so they don't appear on it.
+- The diagnostics download now has an **event history**: the last 24 hours of what the integration did, at most 5,000 lines. It covers each stream connecting, closing, going quiet or failing, pushed changes, a door, lock or window waking the other streams, the car's usage mode as it changes, the end of a trip, polls skipped after "too many requests", and poll interval changes. A download right after something goes wrong shows what led up to it, with no need to turn on debug logging first. It holds no VIN, position or other identifiers, and starts empty after a restart or reload. The same lines go to the debug log when debug logging is on.
+- Diagnostics also list the **hidden sections** (the ones the car had no data for on the first poll, whose entities are hidden) and what the car doesn't support: `unsupported_fetches`, `unsupported_streams` (streams sent as a one-off snapshot) and `unsupported_commands` (features the car's record turns off, leaving out any turned off in the options).
 
 ### Changed
 
 - **Vehicle info** is now on by default, since it holds much of what the car reports about itself. Where the integration had it turned off, updating turns it on; if you turned it off yourself, it stays off. Its attributes are still kept out of the history database.
 - **Average consumption** shows as unknown, with a `volvo_reports_wrong_value` attribute, while Volvo's car record flags that car's average electric consumption as wrong. The app shows "Average electric consumption unavailable" in the same case.
+- When setup finds no cars, it now says to check that the car has been shared with the account. The message for signing in to an account without this car no longer says only the owner's account will do.
 
 ## 0.6.3 (7 December)
 
