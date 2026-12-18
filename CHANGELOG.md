@@ -11,6 +11,11 @@ Dates are 2026.
 - **`create_charge_location`, `update_charge_location` and `delete_charge_location` actions** (#165), experimental: save the car's current position as a charge location with its own name, current limit, minimum charge level and optimised charging, change any of those, or delete it. Update and delete take the location's id, now listed in the **At charge location** sensor's `locations` attribute, and refuse an id the car doesn't have, so a typo can't change or delete another location.
 - The charge location actions are refused until the car has a saved charge location: save the first one in the Volvo Cars app. The car record doesn't say whether a car supports charge locations, so a saved one is the only sure sign.
 
+### Changed
+
+- `sections_without_data` in diagnostics leaves out the sections the car doesn't support, which are already in `unsupported_fetches`, so it lists only what the car supports but hasn't given yet (#204).
+- The README says that **Location** is where the car was parked, polled rather than streamed (#207).
+
 ## 0.6.4 (18 December)
 
 Everything since 0.6.3, gathered from the 0.6.4 betas. Updating needs nothing: no entity IDs change. The new actions and climate timer settings are experimental: the XC40 can try the charging schedule actions, but none of the climate settings, so reports from owners of cars that have them are welcome.
