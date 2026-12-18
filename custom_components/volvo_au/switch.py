@@ -23,6 +23,7 @@ from .entity import ClimateTimerSlotEntity, VolvoEntity, async_gate_unsupported
 from .binary_sensor import _connected
 from .button import raise_if_command_failed
 from .online import ensure_car_online
+from .powertrain import is_charging
 from . import climate
 from .schedule import charge_timer, current_schedule
 
@@ -72,12 +73,7 @@ class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        batt = ((self.coordinator.data or {}).get("battery") or {}).get("battery") or {}
-        status = batt.get("chargingStatusV2") or batt.get("chargingStatus")
-        if not isinstance(status, str) or status.endswith(("_UNSPECIFIED", "_UNKNOWN")):
-            return None
-        # chargingStatusV2 is CHARGING_STATUS_V2_CHARGING, the older field CHARGING_STATUS_CHARGING.
-        return status.removeprefix("CHARGING_STATUS_").removeprefix("V2_") == "CHARGING"
+        return is_charging(self.coordinator.data)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         if _connected(self.coordinator.data or {}) is False:

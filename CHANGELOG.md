@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- **Charging** diagnostic binary sensor, on while the car is charging. Home Assistant uses it to show the car's battery icon as charging, for example at the top of the device page, which a switch can't do. The **Charging** switch stays as it is.
+
 ### Changed
 
 - **Charger connection** and **Charging status** show sooner after plugging in a parked car. The battery stream now reconnects after 30 seconds instead of 5 minutes while parked, as plugging in doesn't show on the doors and locks stream. This is about 370 more requests a day.

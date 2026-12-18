@@ -166,6 +166,9 @@
       "online": {
         "name": "Online"
       },
+      "charging": {
+        "name": "Charging"
+      },
       "plugged_in": {
         "name": "Plugged in"
       },

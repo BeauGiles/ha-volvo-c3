@@ -1223,12 +1223,26 @@ def test_engine_entities_are_hidden_on_an_electric_car(volvo):
     assert volvo.number.VolvoEngineRunTime.requires_engine_remote_start
 
 
+def test_the_charging_binary_sensor_drives_the_battery_icon_and_agrees_with_the_switch(volvo):
+    desc = next(d for d in volvo.binary_sensor.DESCRIPTIONS if d.key == "charging")
+    assert desc.device_class == volvo.binary_sensor.BinarySensorDeviceClass.BATTERY_CHARGING
+    switch = volvo.switch.VolvoChargingSwitch.__new__(volvo.switch.VolvoChargingSwitch)
+    for battery, expected in (
+        ({"chargingStatusV2": "CHARGING_STATUS_V2_CHARGING"}, True), ({"chargingStatus": "CHARGING_STATUS_CHARGING"}, True),
+        ({"chargingStatusV2": "CHARGING_STATUS_V2_IDLE"}, False), ({"chargingStatusV2": "CHARGING_STATUS_V2_DISCHARGING"}, False),
+        ({"chargingStatus": "CHARGING_STATUS_UNSPECIFIED"}, None), ({}, None),
+    ):
+        snap = {"battery": {"battery": battery}}
+        switch.coordinator = type("C", (), {"data": snap})()
+        assert desc.value_fn(snap) is expected and switch.is_on is expected
+
+
 def test_charging_entities_are_marked_for_cars_without_a_plug(volvo):
     charging = {d.key for d in volvo.sensor.SENSORS if d.requires_charging}
     assert {"battery_soc", "range_km", "charging_status", "charging_power", "avg_consumption"} <= charging
     assert not {"fuel_range", "odometer_km", "exterior_temperature"} & charging
     binary = {d.key for d in volvo.binary_sensor.DESCRIPTIONS if d.requires_charging}
-    assert binary == {"plugged_in", "at_charge_location", "charge_now"}  # the charge port stays (the fuel flap)
+    assert binary == {"plugged_in", "charging", "at_charge_location", "charge_now"}  # the charge port stays (the fuel flap)
     for cls in (volvo.switch.VolvoChargingSwitch, volvo.switch.VolvoChargeScheduleSwitch, volvo.number.VolvoTargetSoc,
                 volvo.number.VolvoChargeCurrentLimit, volvo.select.VolvoTargetSocMode, volvo.time.VolvoScheduleTime,
                 volvo.sensor.VolvoChargingError):
