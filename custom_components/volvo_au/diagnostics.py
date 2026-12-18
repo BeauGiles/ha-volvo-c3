@@ -103,6 +103,15 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 "live_updates": coordinator._live_updates,
                 "streams": streams,
                 "stream_pacing": coordinator.stream_pacing(),
+                # As Polestar C3 lists them: what this car can't give or do, so its entities and calls are left out.
+                # Fetches: sections the first poll found empty. Streams: sent as a one-off snapshot, so polled instead.
+                # Commands: turned off by the car's own record.
+                "unsupported_fetches": sorted(getattr(coordinator, "no_data_sections", ()) or ()),
+                "unsupported_streams": sorted(
+                    name for name, policy in (getattr(coordinator, "stream_policies", None) or {}).items()
+                    if getattr(policy, "snapshot_only", False)
+                ),
+                "unsupported_commands": _unsupported_commands(coordinator.client),
                 "charging_error_listener": coordinator.charging_error_listener(),
                 "driving_journal": coordinator.driving_journal,
                 "climate_timers": coordinator.climate_timers,
@@ -122,3 +131,15 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         vin=vin,
         secrets=secrets,
     )
+
+
+_COMMAND_FLAGS = {
+    "climate_timers": "supports_climate_timers",
+    "climate_timer_settings": "supports_timer_settings",
+    "driving_journal": "supports_journal",
+    "engine_remote_start": "supports_engine_remote_start",
+}
+
+
+def _unsupported_commands(client: Any) -> list[str]:
+    return sorted(name for name, flag in _COMMAND_FLAGS.items() if getattr(client, flag, True) is False)

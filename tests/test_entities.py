@@ -1840,3 +1840,12 @@ def test_first_line_of_a_connection_is_not_recorded_as_a_push(volvo):
     coordinator._apply_stream_frame("battery", {"battery": {"chargeLevel": 51, "updatedAt": "3"}}, line=2)
     lines = [line.split(" ", 1)[1] for line in coordinator.events.lines()]
     assert lines == ["battery stream: pushed a change"]
+
+
+def test_diagnostics_list_commands_the_car_record_turns_off(volvo):
+    import importlib
+
+    diagnostics = importlib.import_module(f"{volvo.coordinator.__package__}.diagnostics")
+    client = type("C", (), {"supports_engine_remote_start": False, "supports_timer_settings": False,
+                            "supports_journal": True, "supports_climate_timers": True})()
+    assert diagnostics._unsupported_commands(client) == ["climate_timer_settings", "engine_remote_start"]
