@@ -1,0 +1,35 @@
+name: Parity
+
+# Keeps Polestar C3 and Volvo C3 in step: the files both copy must be identical and both must report the shared
+# diagnostics keys (see scripts/check_parity.py). A change to one usually needs the same change in the other: give
+# the other repo's branch the same name and this check uses it instead of its main branch.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the other repo's branch
+        id: other
+        run: |
+          ref=main
+          if [ -n "${{ github.head_ref }}" ] && git ls-remote --exit-code --heads https://github.com/BeauGiles/ha-polestar-c3.git "${{ github.head_ref }}" >/dev/null; then
+            ref="${{ github.head_ref }}"
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Comparing with BeauGiles/ha-polestar-c3 $ref"
+      - uses: actions/checkout@v4
+        with:
+          repository: BeauGiles/ha-polestar-c3
+          ref: ${{ steps.other.outputs.ref }}
+          path: other
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python3 scripts/check_parity.py custom_components/volvo_au other/custom_components/polestar
