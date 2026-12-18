@@ -304,7 +304,7 @@ Volvo refuses a command in some situations, for example when the car is offline,
 If Home Assistant says Volvo refused the sign-in, or that it didn't go as expected, [sign in with a web browser](#sign-in-with-a-web-browser-instead) instead. If Volvo's page says "We're sorry! An error has occurred" after the one-time code, close the tab and start again from a new link. If it keeps happening, [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues) with the error, but leave out your password, the one-time code and anything after `code=`.
 
 **Something stopped working.**
-Download diagnostics from **Settings → Devices & Services → Volvo C3 → ⋮ → Download diagnostics** and attach it to an issue.
+Download diagnostics from **Settings → Devices & Services → Volvo C3 → ⋮ → Download diagnostics** and attach it to an issue. Download it straight after the problem if you can: it includes an **event history** of the last 24 hours (streams connecting and closing, usage mode changes, poll interval changes and more, up to 5,000 lines), so it shows what led up to it, with no need to turn on debug logging first. It also shows each stream's status and what the car doesn't support.
 
 ## For developers
 

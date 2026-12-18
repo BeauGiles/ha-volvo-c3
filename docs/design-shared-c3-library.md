@@ -28,7 +28,8 @@ Evidence from the two code bases (21 November 2026):
 | Sign-in | Volvo ID OAuth with DPoP keys and an app installation ID | Polestar ID OIDC | **No**, separate identity systems |
 | Transport | gRPC frames built by hand and sent with `httpx.Client(http2=True)` (a synchronous client); `aiohttp` for sign-in and streams | `grpclib` with an endpoint discovery step | **Not yet**, could converge |
 | App identity | User agent `vca-ios/7.6.0`, Volvo client ID | `PolestarApp/5.15.1b9417 Android/14` | **No**, per brand |
-| Extras | Driving journal, live update streams, polling tiers | GraphQL app-backend query | **No**, per brand |
+| Live update streams | The same server streams, opened over `aiohttp`, with parked pacing and a 30-second doors and locks lookout | The same server streams over `grpclib`, with the same pacing (and usage mode streamed since 0.7.2) | **Yes** in behaviour (which streams, pacing, diagnostics); each brand's transport opens them |
+| Extras | Driving journal, polling tiers | GraphQL app-backend query | **No**, per brand |
 
 Rough size today: Volvo about 5,500 lines in `custom_components/volvo_au`, of which `volvo_api.py` is the client; Polestar about 4,500 lines in `src/polestar_api` (codec, wire, grpc, connection, auth, discovery, 22 service clients, 24 models).
 
@@ -63,7 +64,7 @@ Shared core                           c3-core
 
 ### Brand packages
 
-- **`c3-volvo`:** Volvo OAuth, DPoP key handling, refresh token rotation, the iOS gateway transport, Volvo-only features (driving journal, live update streams).
+- **`c3-volvo`:** Volvo OAuth, DPoP key handling, refresh token rotation, the iOS gateway transport, Volvo-only features (the driving journal).
 - **`c3-polestar`:** Polestar OIDC, endpoint discovery, the `grpclib` transport, the GraphQL query.
 - Each depends on `c3-core` and exposes one client class with the same method names where the capability is the same.
 
