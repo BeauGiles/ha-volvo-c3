@@ -14,13 +14,13 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | Climate action: Heating | Run the climate on a cold morning (or let a timer run). Climate action should show Heating, then Off once it stops. |
 | Set and clear charging schedule actions | Call `set_charge_timer` with a new start time, then `clear_charge_timer`. The Charging schedule switch and times, and the app, should follow each. |
-| Charge location actions | Parked, call `create_charge_location` with a name. The app should show the new location. Restart Home Assistant so **At charge location** appears, then call `update_charge_location` with its id (from the sensor's `locations` attribute) and a new name, then `delete_charge_location`. The app should follow each. |
 | Time to charge for trip, time to minimum SoC | Plan a trip in the car that needs a charge stop (for example with Google Maps sending you to a DC fast charger), or set a minimum SoC on a charge location. Note when each sensor gets a value. The Volvo app added "how long to charge before you can continue" for the EX90 and ES90 (6.9.0), so newer cars may be the only ones that send it. If it stays at 0 for the whole trip, treat it as not supported on that car, not as a bug. |
 
 ## Needs other owners
 
 | Feature | Cars | How to check |
 |---|---|---|
+| Charge location actions | Cars with charge locations saved in the app (the XC40 has none) | The actions refuse until the car has a saved location, so save one in the app first. Then call `create_charge_location` while parked, and `update_charge_location` and `delete_charge_location` with an id from the **At charge location** sensor's `locations` attribute. The app should follow each. |
 | At charge location | Cars with charge locations saved in the app (the XC40 has none) | After restarting Home Assistant, the sensor should appear and turn on when the car is parked at one. |
 | Engine remote start and stop, run time | Petrol, diesel or plug-in hybrid | Set the run time, start the engine, then stop it. Does it run for the set time, and does the Engine remote start sensor go Starting → Running → Off? |
 | Why a start was refused | Petrol, diesel or plug-in hybrid | Try a start with the key in the car or a door open. Does the Engine remote start refused sensor show the reason? |

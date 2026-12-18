@@ -236,16 +236,29 @@ def saved_locations(data: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _require_saved_locations(coordinator: Any) -> list[dict[str, Any]]:
+    """The car's saved locations; refuse until it has one.
+
+    The car record has no flag for charge locations (a car whose app offers none can still give a maximum of 20),
+    so a car that has given at least one saved location is the only sign it really supports them. Save the first
+    one in the app.
+    """
+    saved = saved_locations(coordinator.data or {})
+    if not saved:
+        raise ServiceValidationError(
+            "This car has no saved charge locations. Save one in the Volvo Cars app first; until then the car "
+            "may not support them."
+        )
+    return saved
+
+
 def _known_location(coordinator: Any, location_id: str) -> dict[str, Any]:
     """The saved location with this id. Refuse an id the car doesn't have, so a typo can't change another one."""
-    saved = saved_locations(coordinator.data or {})
+    saved = _require_saved_locations(coordinator)
     match = next((loc for loc in saved if loc.get("locationId") == location_id), None)
     if match is None:
         names = ", ".join(f"{loc.get('locationAlias') or '?'} ({loc.get('locationId')})" for loc in saved)
-        raise ServiceValidationError(
-            f"This car has no saved charge location with id {location_id}. "
-            + (f"Saved: {names}." if names else "It has no saved charge locations.")
-        )
+        raise ServiceValidationError(f"This car has no saved charge location with id {location_id}. Saved: {names}.")
     return match
 
 
@@ -261,6 +274,7 @@ async def async_create_charge_location(hass: HomeAssistant, data: dict[str, Any]
     """Save the car's current position as a charge location with its own settings."""
     coordinator = _target_car(hass, data)
     _require_charging(coordinator)
+    _require_saved_locations(coordinator)
     await _send_location_change(
         coordinator, "create_charge_location", "Create charge location", data["alias"],
         amp_limit=data.get("amp_limit", 0), minimum_soc=data.get("minimum_soc", 0),

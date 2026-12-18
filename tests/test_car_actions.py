@@ -233,7 +233,7 @@ def _location_car(volvo, monkeypatch, data=LOCATIONS):
 
 
 def test_create_charge_location_sends_the_settings(volvo, monkeypatch):
-    ca, hass, car, sent = _location_car(volvo, monkeypatch, data={})
+    ca, hass, car, sent = _location_car(volvo, monkeypatch)
     _run(ca.async_create_charge_location(hass, {"device_id": "dev1", "alias": "Work", "amp_limit": 16,
                                                 "minimum_soc": 20, "optimised_charging": True}))
     assert sent == [("create_charge_location", ("Work",),
@@ -295,3 +295,15 @@ def test_charge_location_change_refusals():
     path = "/chronos.services.v1.ChargeLocationService/UpdateAlias"
     assert refusal(path, [b"\x08\x04"]) == "Volvo could not find that charge location"
     assert refusal(path, [b"\x08\x01"]) is None
+
+
+@pytest.mark.parametrize(
+    ("action", "extra"),
+    [("async_create_charge_location", {"alias": "Home"}), ("async_update_charge_location", {"location_id": "home",
+     "alias": "x"}), ("async_delete_charge_location", {"location_id": "home"})],
+)
+def test_charge_location_actions_wait_for_a_saved_location(volvo, monkeypatch, action, extra):
+    ca, hass, _c, sent = _location_car(volvo, monkeypatch, data={})
+    with pytest.raises(Exception, match="no saved charge locations. Save one in the Volvo Cars app first"):
+        _run(getattr(ca, action)(hass, {"device_id": "dev1", **extra}))
+    assert not sent

@@ -9,6 +9,7 @@ Dates are 2026.
 ### Added
 
 - **`create_charge_location`, `update_charge_location` and `delete_charge_location` actions** (#165), experimental: save the car's current position as a charge location with its own name, current limit, minimum charge level and optimised charging, change any of those, or delete it. Update and delete take the location's id, now listed in the **At charge location** sensor's `locations` attribute, and refuse an id the car doesn't have, so a typo can't change or delete another location.
+- The charge location actions are refused until the car has a saved charge location: save the first one in the Volvo Cars app. The car record doesn't say whether a car supports charge locations, so a saved one is the only sure sign.
 
 ## 0.6.4 (18 December)
 

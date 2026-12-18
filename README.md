@@ -270,7 +270,7 @@ The integration adds actions for what doesn't fit a single entity. Fields are in
 16. Not the XC40.
 17. Volvo then moves the later timers down a slot to close the gap, so the timer that was in `climate_timer_3` is in `climate_timer_2` afterwards. An automation that names a timer switch by entity ID can end up pointing at a different timer, or an empty slot.
 
-The three climate timer actions need the climate timers option turned on.
+The three climate timer actions need the climate timers option turned on. The three charge location actions are refused until the car has a saved charge location, since the car record doesn't say whether it supports them: save the first one in the Volvo Cars app. Update and delete also refuse an id the car doesn't have.
 
 Using Claude, Gemini or Home Assistant Assist with the timers and climate: see [Using with an AI assistant](docs/ai-assistant.md), with a prompt to paste and an example script.
 
