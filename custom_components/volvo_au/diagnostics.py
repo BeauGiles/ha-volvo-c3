@@ -95,8 +95,12 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                 "poll_count": getattr(coordinator, "_poll_count", 0),
                 # Seconds since each section was last read by a poll (a healthy live stream is read less often).
                 "seconds_since_poll_read": seconds_since(coordinator.__dict__.get("_polled_at"), time.time()),
-                # Sections and fields the car answered with nothing, so their entities are hidden.
-                "sections_without_data": sorted(sections_without_data(coordinator.data)),
+                # Sections and fields the car answered with nothing; the unsupported ones are left out (see
+                # unsupported_fetches), so this lists only what the car supports but hasn't given yet.
+                "sections_without_data": sorted(
+                    set(sections_without_data(coordinator.data))
+                    - set(getattr(coordinator, "no_data_sections", ()) or ())
+                ),
                 # Sections hidden since the first poll because the car had no data for them (their entities are hidden).
                 "hidden_sections": sorted(getattr(coordinator, "no_data_sections", ()) or ()),
                 "last_update_success": coordinator.last_update_success,
