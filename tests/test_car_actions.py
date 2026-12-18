@@ -205,3 +205,93 @@ def test_the_actions_are_described_and_named():
     for name in ("set_charge_timer", "clear_charge_timer", "start_climate"):
         assert strings[name]["name"]
         assert services[name] == list((strings[name].get("fields") or {})), name
+
+
+# ---- saved charge locations ----
+
+LOCATIONS = {"charge_locations": {"chargeLocations": [{"locationId": "home", "locationAlias": "Home"}]}}
+
+
+def _location_car(volvo, monkeypatch, data=LOCATIONS):
+    ca, hass, car, sent = _car(volvo, monkeypatch, data=data)
+
+    def recorder(name):
+        async def call(*args, **kwargs):
+            sent.append((name, args, kwargs))
+            return {"ok": True}
+        return call
+
+    for name in ("create_charge_location", "update_charge_location", "delete_charge_location"):
+        setattr(car.client, name, recorder(name))
+    car.refreshed = []
+
+    async def refresh():
+        car.refreshed.append(True)
+
+    car.async_request_refresh = refresh
+    return ca, hass, car, sent
+
+
+def test_create_charge_location_sends_the_settings(volvo, monkeypatch):
+    ca, hass, car, sent = _location_car(volvo, monkeypatch, data={})
+    _run(ca.async_create_charge_location(hass, {"device_id": "dev1", "alias": "Work", "amp_limit": 16,
+                                                "minimum_soc": 20, "optimised_charging": True}))
+    assert sent == [("create_charge_location", ("Work",),
+                     {"amp_limit": 16, "minimum_soc": 20, "optimised_charging": True})]
+    assert car.notes == ["create_charge_location"] and car.refreshed
+
+
+def test_update_charge_location_sends_only_what_is_given(volvo, monkeypatch):
+    ca, hass, _c, sent = _location_car(volvo, monkeypatch)
+    _run(ca.async_update_charge_location(hass, {"device_id": "dev1", "location_id": "home", "alias": "House",
+                                                "minimum_soc": 0}))
+    assert [(s[1][1], s[1][2]) for s in sent] == [("alias", "House"), ("minimum_soc", 0)]
+
+
+def test_update_charge_location_needs_something_to_change(volvo, monkeypatch):
+    ca, hass, _c, sent = _location_car(volvo, monkeypatch)
+    with pytest.raises(Exception, match="at least one of"):
+        _run(ca.async_update_charge_location(hass, {"device_id": "dev1", "location_id": "home"}))
+    assert not sent
+
+
+@pytest.mark.parametrize("action", ["async_update_charge_location", "async_delete_charge_location"])
+def test_an_unknown_location_id_is_refused_before_sending(volvo, monkeypatch, action):
+    ca, hass, _c, sent = _location_car(volvo, monkeypatch)
+    with pytest.raises(Exception, match=r"no saved charge location with id hom\. Saved: Home \(home\)"):
+        _run(getattr(ca, action)(hass, {"device_id": "dev1", "location_id": "hom", "alias": "x"}))
+    assert not sent
+
+
+def test_delete_charge_location(volvo, monkeypatch):
+    ca, hass, car, sent = _location_car(volvo, monkeypatch)
+    _run(ca.async_delete_charge_location(hass, {"device_id": "dev1", "location_id": "home"}))
+    assert sent == [("delete_charge_location", ("home",), {})] and car.refreshed
+
+
+def test_charge_location_change_refusals():
+    # volvo_api needs network libraries the tests do not load, so run just the reply decoder from its source
+    from pathlib import Path
+
+    from .ha_stubs import load_volvo  # noqa: F401  (keeps the import style of this module)
+
+    source = (Path(__file__).parent.parent / "custom_components/volvo_au/volvo_api.py").read_text()
+    start = source.index("CHARGE_NOW_REASONS")
+    end = source.index("# ----", start)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "_cmds", Path(__file__).parent.parent / "custom_components/volvo_au/commands.py")
+    namespace = {"Any": object}
+    try:
+        cmds = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cmds)
+        namespace["_proto_fields"] = cmds.proto_fields
+    except Exception:  # noqa: BLE001
+        pytest.skip("commands.py needs Home Assistant")
+    exec(source[start:end], namespace)
+    is_command, refusal = namespace["_is_chronos_command"], namespace["chronos_refusal"]
+    assert is_command("/chronos.services.v1.ChargeLocationService/DeleteLocation")
+    assert not is_command("/chronos.services.v1.ChargeLocationService/GetChargeLocations")
+    path = "/chronos.services.v1.ChargeLocationService/UpdateAlias"
+    assert refusal(path, [b"\x08\x04"]) == "Volvo could not find that charge location"
+    assert refusal(path, [b"\x08\x01"]) is None

@@ -14,6 +14,7 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | Climate action: Heating | Run the climate on a cold morning (or let a timer run). Climate action should show Heating, then Off once it stops. |
 | Set and clear charging schedule actions | Call `set_charge_timer` with a new start time, then `clear_charge_timer`. The Charging schedule switch and times, and the app, should follow each. |
+| Charge location actions | Parked, call `create_charge_location` with a name. The app should show the new location. Restart Home Assistant so **At charge location** appears, then call `update_charge_location` with its id (from the sensor's `locations` attribute) and a new name, then `delete_charge_location`. The app should follow each. |
 | Time to charge for trip, time to minimum SoC | Plan a trip in the car that needs a charge stop (for example with Google Maps sending you to a DC fast charger), or set a minimum SoC on a charge location. Note when each sensor gets a value. The Volvo app added "how long to charge before you can continue" for the EX90 and ES90 (6.9.0), so newer cars may be the only ones that send it. If it stays at 0 for the whole trip, treat it as not supported on that car, not as a bug. |
 
 ## Needs other owners
@@ -31,7 +32,6 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Battery thermal event | Any | Tell us if this sensor ever turns on, and what the car showed. |
 | Manual battery preconditioning | Cars that show a Start preconditioning button in the app (the EX60 after its latest update, likely the EX90) | Not built yet ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153)). Download the diagnostics and tell us what `supportsRemoteManualFastChargingBatteryPreconditioning` says in the car record, and whether the app shows the button. |
 | 12V battery level | An EX30 or EX90 | Not built yet ([#157](https://github.com/BeauGiles/ha-volvo-c3/issues/157)). Attach the diagnostics download and say what the app or another tool shows for the 12V battery at the same time. |
-| Charge location actions | Cars with charge locations saved in the app (the XC40 has none) | Not built yet ([#165](https://github.com/BeauGiles/ha-volvo-c3/issues/165)). Tell us if you can test a branch. Creating, changing and deleting a location should match what the app shows. |
 
 ## Confirmed
 

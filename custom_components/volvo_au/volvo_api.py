@@ -379,9 +379,28 @@ CHRONOS_SET_REASONS: dict[int, str] = {
 }
 
 
+# ChargeLocationService's changes (CreateAtTheCarLocation, UpdateAlias, UpdateAmpLimit, UpdateMinimumSoc,
+# UpdateOptimizedSetting, DeleteLocation) answer {1 = status, ...} with the same UNKNOWN 0 / SUCCESS 1 /
+# VALIDATION_ERROR 2 / INTERNAL_ERROR 3 / NOT_FOUND 4 status as ChargeNowService, per the Polestar app's proto.
+CHARGE_LOCATION_REASONS: dict[int, str] = {
+    2: "Volvo rejected the change",
+    3: "Volvo's charging service had an internal error",
+    4: "Volvo could not find that charge location",
+}
+_CHARGE_LOCATION_CHANGES = (
+    "CreateAtTheCarLocation", "UpdateAlias", "UpdateAmpLimit", "UpdateMinimumSoc", "UpdateOptimizedSetting",
+    "DeleteLocation",
+)
+
+
+def _is_charge_location_change(path: str) -> bool:
+    return any(path.endswith(f".ChargeLocationService/{verb}") for verb in _CHARGE_LOCATION_CHANGES)
+
+
 def _is_chronos_command(path: str) -> bool:
     return (
-        ".ChargeNowService/" in path
+        _is_charge_location_change(path)
+        or ".ChargeNowService/" in path
         or ".AmpLimitService/Set" in path
         or ".TargetSocService/Set" in path
         or ".ParkingClimateTimerService/SetTimers" in path
@@ -400,6 +419,8 @@ def chronos_refusal(path: str, frames: list[bytes]) -> str | None:
         return None
     if ".ChargeNowService/" in path:
         field, reasons = 1, CHARGE_NOW_REASONS
+    elif _is_charge_location_change(path):
+        field, reasons = 1, CHARGE_LOCATION_REASONS
     else:
         field, reasons = 3, CHRONOS_SET_REASONS
     for frame in reversed(frames):
@@ -1641,6 +1662,59 @@ class VolvoClient:
             return None
         return await self._ndjson_first_frame(
             "/chronos.services.v1.ChargeLocationService/isAtALocation", self._chronos_body()
+        )
+
+    async def _charge_location_change(self, verb: str, fields: bytes) -> dict[str, Any]:
+        """Send one ChargeLocationService change: {1 = ChronosRequest, then the verb's own fields}."""
+        outer = self._pb_len_delim(1, self._chronos_request_pb()) + fields
+        try:
+            return await self._grpc_post(
+                f"/chronos.services.v1.ChargeLocationService/{verb}", self._grpc_frame(outer)
+            )
+        finally:
+            self._tiers.invalidate("charge_locations")
+            self._tiers.invalidate("at_charge_location")
+
+    @_command("Create charge location", invocation=False)
+    async def create_charge_location(
+        self, alias: str, *, amp_limit: int = 0, minimum_soc: int = 0, optimised_charging: bool = False
+    ) -> dict[str, Any]:
+        """Save the car's current position as a charge location (CreateAtTheCarLocation, EXPERIMENTAL).
+
+        Fields as in the Polestar app: 2 alias, 3 amp limit (0 = none), 4 minimum SoC, 5 optimised charging.
+        """
+        fields = self._pb_len_delim(2, alias.encode("utf-8"))
+        if amp_limit:
+            fields += self._pb_varint(3, amp_limit)
+        if minimum_soc:
+            fields += self._pb_varint(4, minimum_soc)
+        if optimised_charging:
+            fields += self._pb_varint(5, 1)
+        return await self._charge_location_change("CreateAtTheCarLocation", fields)
+
+    @_command(lambda *args, what="Update charge location", **kwargs: what, invocation=False)
+    async def update_charge_location(
+        self, location_id: str, setting: str, value: Any, *, what: str = "Update charge location"
+    ) -> dict[str, Any]:
+        """Change one setting of a saved charge location: {2 = location id, 3 = new value} (EXPERIMENTAL)."""
+        verbs = {
+            "alias": "UpdateAlias",
+            "amp_limit": "UpdateAmpLimit",
+            "minimum_soc": "UpdateMinimumSoc",
+            "optimised_charging": "UpdateOptimizedSetting",
+        }
+        fields = self._pb_len_delim(2, location_id.encode("utf-8"))
+        if setting == "alias":
+            fields += self._pb_len_delim(3, str(value).encode("utf-8"))
+        else:
+            fields += self._pb_varint(3, int(value))
+        return await self._charge_location_change(verbs[setting], fields)
+
+    @_command("Delete charge location", invocation=False)
+    async def delete_charge_location(self, location_id: str) -> dict[str, Any]:
+        """Delete a saved charge location (DeleteLocation {2 = location id}, EXPERIMENTAL)."""
+        return await self._charge_location_change(
+            "DeleteLocation", self._pb_len_delim(2, location_id.encode("utf-8"))
         )
 
     # ----- parking climate timers (chronos ParkingClimateTimerService) -----

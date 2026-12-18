@@ -1097,6 +1097,64 @@
           "description": "Heating level for the steering wheel."
         }
       }
+    },
+    "create_charge_location": {
+      "name": "Create charge location",
+      "description": "Saves the car's current position as a charge location with its own charging settings. Target the car, or any of its entities. Experimental.",
+      "fields": {
+        "alias": {
+          "name": "Name",
+          "description": "Name of the charge location, for example Home."
+        },
+        "amp_limit": {
+          "name": "Charging current limit",
+          "description": "Most current to charge with here, in amps. 0 for no limit."
+        },
+        "minimum_soc": {
+          "name": "Minimum charge level",
+          "description": "The car charges to this level at once, before any schedule or optimised charging."
+        },
+        "optimised_charging": {
+          "name": "Optimised charging",
+          "description": "Let the car pick when to charge here."
+        }
+      }
+    },
+    "update_charge_location": {
+      "name": "Update charge location",
+      "description": "Changes a saved charge location. Only the fields you give change. Target the car, or any of its entities. Experimental.",
+      "fields": {
+        "location_id": {
+          "name": "Location ID",
+          "description": "The location's id, from the locations attribute of the At charge location sensor."
+        },
+        "alias": {
+          "name": "Name",
+          "description": "New name of the charge location."
+        },
+        "amp_limit": {
+          "name": "Charging current limit",
+          "description": "Most current to charge with here, in amps. 0 for no limit."
+        },
+        "minimum_soc": {
+          "name": "Minimum charge level",
+          "description": "The car charges to this level at once, before any schedule or optimised charging."
+        },
+        "optimised_charging": {
+          "name": "Optimised charging",
+          "description": "Let the car pick when to charge here."
+        }
+      }
+    },
+    "delete_charge_location": {
+      "name": "Delete charge location",
+      "description": "Deletes a saved charge location. Only an id the car has is accepted. Target the car, or any of its entities. Experimental.",
+      "fields": {
+        "location_id": {
+          "name": "Location ID",
+          "description": "The location's id, from the locations attribute of the At charge location sensor."
+        }
+      }
     }
   },
   "selector": {

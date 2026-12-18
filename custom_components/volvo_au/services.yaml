@@ -211,3 +211,74 @@ start_climate:
             - level1
             - level2
             - level3
+create_charge_location:
+  target:
+    entity:
+      integration: volvo_au
+  fields:
+    alias:
+      required: true
+      selector:
+        text:
+    amp_limit:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 80
+          step: 1
+          unit_of_measurement: " A"
+    minimum_soc:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+    optimised_charging:
+      required: false
+      selector:
+        boolean:
+update_charge_location:
+  target:
+    entity:
+      integration: volvo_au
+  fields:
+    location_id:
+      required: true
+      selector:
+        text:
+    alias:
+      required: false
+      selector:
+        text:
+    amp_limit:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 80
+          step: 1
+          unit_of_measurement: " A"
+    minimum_soc:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+    optimised_charging:
+      required: false
+      selector:
+        boolean:
+delete_charge_location:
+  target:
+    entity:
+      integration: volvo_au
+  fields:
+    location_id:
+      required: true
+      selector:
+        text:

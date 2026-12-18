@@ -1,4 +1,4 @@
-"""The set_charge_timer, clear_charge_timer and start_climate actions (EXPERIMENTAL).
+"""The set_charge_timer, clear_charge_timer, start_climate and charge location actions (EXPERIMENTAL).
 
 Ported from Polestar C3's actions of the same names. They send the same messages as the Charging schedule switch and
 times, and the Climate switch: SetGlobalChargeTimer and ClimatizationStart. Like set_climate_timer they are
@@ -25,7 +25,15 @@ from .timer_actions import _target_car
 SET_CHARGE_TIMER = "set_charge_timer"
 CLEAR_CHARGE_TIMER = "clear_charge_timer"
 START_CLIMATE = "start_climate"
-ACTIONS = (SET_CHARGE_TIMER, CLEAR_CHARGE_TIMER, START_CLIMATE)
+CREATE_CHARGE_LOCATION = "create_charge_location"
+UPDATE_CHARGE_LOCATION = "update_charge_location"
+DELETE_CHARGE_LOCATION = "delete_charge_location"
+ACTIONS = (
+    SET_CHARGE_TIMER, CLEAR_CHARGE_TIMER, START_CLIMATE,
+    CREATE_CHARGE_LOCATION, UPDATE_CHARGE_LOCATION, DELETE_CHARGE_LOCATION,
+)
+# The order update_charge_location sends the settings in, as Polestar C3 does.
+_LOCATION_SETTINGS = ("alias", "amp_limit", "minimum_soc", "optimised_charging")
 
 _HEATING = ("off", "level1", "level2", "level3")
 
@@ -52,6 +60,26 @@ def _schemas() -> dict[str, vol.Schema]:
                 **{vol.Optional(name): vol.In(_HEATING) for name in climate.SEATS},
             }
         ),
+        CREATE_CHARGE_LOCATION: vol.Schema(
+            {
+                **target,
+                vol.Required("alias"): vol.All(cv.string, vol.Length(min=1)),
+                vol.Optional("amp_limit", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=80)),
+                vol.Optional("minimum_soc", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+                vol.Optional("optimised_charging", default=False): cv.boolean,
+            }
+        ),
+        UPDATE_CHARGE_LOCATION: vol.Schema(
+            {
+                **target,
+                vol.Required("location_id"): cv.string,
+                vol.Optional("alias"): vol.All(cv.string, vol.Length(min=1)),
+                vol.Optional("amp_limit"): vol.All(vol.Coerce(int), vol.Range(min=0, max=80)),
+                vol.Optional("minimum_soc"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+                vol.Optional("optimised_charging"): cv.boolean,
+            }
+        ),
+        DELETE_CHARGE_LOCATION: vol.Schema({**target, vol.Required("location_id"): cv.string}),
     }
 
 
@@ -63,6 +91,9 @@ def async_register(hass: HomeAssistant) -> None:
         SET_CHARGE_TIMER: async_set_charge_timer,
         CLEAR_CHARGE_TIMER: async_clear_charge_timer,
         START_CLIMATE: async_start_climate,
+        CREATE_CHARGE_LOCATION: async_create_charge_location,
+        UPDATE_CHARGE_LOCATION: async_update_charge_location,
+        DELETE_CHARGE_LOCATION: async_delete_charge_location,
     }
     for name, schema in _schemas().items():
 
@@ -184,3 +215,82 @@ async def async_start_climate(hass: HomeAssistant, data: dict[str, Any]) -> None
         coordinator.note_climate_start()
     coordinator.note_command("climatization_start", res)
     raise_if_command_failed(res, "Start climate")
+
+
+# ----- saved charge locations -----
+
+
+def _require_charging(coordinator: Any) -> None:
+    if not getattr(coordinator.client, "has_charging", True):
+        raise ServiceValidationError("This car has no charging, so it has no charge locations")
+
+
+def saved_locations(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """The car's saved charge locations, including ones the car hasn't confirmed yet."""
+    locations = (data or {}).get("charge_locations") or {}
+    if not isinstance(locations, dict):
+        return []
+    return [
+        loc for key in ("chargeLocations", "pendingChargeLocations") for loc in (locations.get(key) or [])
+        if isinstance(loc, dict)
+    ]
+
+
+def _known_location(coordinator: Any, location_id: str) -> dict[str, Any]:
+    """The saved location with this id. Refuse an id the car doesn't have, so a typo can't change another one."""
+    saved = saved_locations(coordinator.data or {})
+    match = next((loc for loc in saved if loc.get("locationId") == location_id), None)
+    if match is None:
+        names = ", ".join(f"{loc.get('locationAlias') or '?'} ({loc.get('locationId')})" for loc in saved)
+        raise ServiceValidationError(
+            f"This car has no saved charge location with id {location_id}. "
+            + (f"Saved: {names}." if names else "It has no saved charge locations.")
+        )
+    return match
+
+
+async def _send_location_change(coordinator: Any, method: str, label: str, *args: Any, **kwargs: Any) -> None:
+    from .button import raise_if_command_failed
+
+    res = await getattr(coordinator.client, method)(*args, **kwargs)
+    coordinator.note_command(method, res)
+    raise_if_command_failed(res, label)
+
+
+async def async_create_charge_location(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Save the car's current position as a charge location with its own settings."""
+    coordinator = _target_car(hass, data)
+    _require_charging(coordinator)
+    await _send_location_change(
+        coordinator, "create_charge_location", "Create charge location", data["alias"],
+        amp_limit=data.get("amp_limit", 0), minimum_soc=data.get("minimum_soc", 0),
+        optimised_charging=bool(data.get("optimised_charging", False)),
+    )
+    await coordinator.async_request_refresh()
+
+
+async def async_update_charge_location(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Change a saved charge location. Only the settings given are sent, one message each."""
+    coordinator = _target_car(hass, data)
+    _require_charging(coordinator)
+    changes = [(name, data[name]) for name in _LOCATION_SETTINGS if data.get(name) is not None]
+    if not changes:
+        raise ServiceValidationError("Give at least one of alias, amp_limit, minimum_soc or optimised_charging")
+    location_id = data["location_id"]
+    _known_location(coordinator, location_id)
+    for name, value in changes:
+        await _send_location_change(
+            coordinator, "update_charge_location", f"Update charge location ({name})", location_id, name, value,
+            what=f"Update charge location ({name})",
+        )
+    await coordinator.async_request_refresh()
+
+
+async def async_delete_charge_location(hass: HomeAssistant, data: dict[str, Any]) -> None:
+    """Delete a saved charge location, only one the car has."""
+    coordinator = _target_car(hass, data)
+    _require_charging(coordinator)
+    location_id = data["location_id"]
+    _known_location(coordinator, location_id)
+    await _send_location_change(coordinator, "delete_charge_location", "Delete charge location", location_id)
+    await coordinator.async_request_refresh()

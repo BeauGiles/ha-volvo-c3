@@ -410,7 +410,13 @@ def at_charge_location_attributes(reply: dict[str, Any] | None, locations: dict[
         loc for key in ("chargeLocations", "pendingChargeLocations") for loc in ((locations or {}).get(key) or [])
         if isinstance(loc, dict)
     ]
-    attrs: dict[str, Any] = {"saved_locations": len(saved)}
+    attrs: dict[str, Any] = {
+        "saved_locations": len(saved),
+        "locations": [
+            {"location_id": loc.get("locationId"), "name": loc.get("locationAlias")}
+            for loc in saved if loc.get("locationId")
+        ],
+    }
     location_id = (reply or {}).get("locationId") if isinstance(reply, dict) else None
     if location_id:
         attrs["location_id"] = location_id

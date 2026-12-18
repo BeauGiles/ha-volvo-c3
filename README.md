@@ -116,7 +116,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Parking climate timers: calendars (opt in) | ✅ | ✅ |
 | Parking climate timers: temperature, heating, battery preconditioning (opt in) | 🧪 ◐ | ◐ |
 | Software update: schedule, install, cancel | 🧪 | ✅ |
-| Manage saved charge locations (services) | ➖ | 🧪 ◐ |
+| Manage saved charge locations (services) | 🧪 ◐ | 🧪 ◐ |
 
 11. Cars with an opening sunroof. All Polestars have a fixed glass roof.
 12. Petrol, diesel and plug-in hybrid cars that report it. Hidden on electric cars.
@@ -255,6 +255,9 @@ The integration adds actions for what doesn't fit a single entity. Fields are in
 | `volvo_au.start_climate`¹⁵ | Start the climate now. Temperature and seat and steering wheel heating are only for cars that take them when the climate is started remotely¹⁶; anything left out uses the car's climate settings in Home Assistant, and a setting the car doesn't take is refused. Unlike the **Climate** switch it is sent while the climate runs too, so it can change the settings. | The car or any of its entities |
 | `volvo_au.set_charge_timer`¹⁵ | Set the charging schedule in one call: start, stop and on or off. Only the fields you give change. | The car or any of its entities |
 | `volvo_au.clear_charge_timer`¹⁵ | Switch the charging schedule off, so the car charges whenever it's plugged in. The car keeps the times. | The car or any of its entities |
+| `volvo_au.create_charge_location`¹⁵ | Save the car's current position as a charge location with its own charging settings: name, current limit, minimum charge level and optimised charging. | The car or any of its entities |
+| `volvo_au.update_charge_location`¹⁵ | Change a saved charge location. Only the fields you give change. The id is in the **At charge location** sensor's `locations` attribute, and an id the car doesn't have is refused. | The car or any of its entities |
+| `volvo_au.delete_charge_location`¹⁵ | Delete a saved charge location, by id. An id the car doesn't have is refused. | The car or any of its entities |
 | `volvo_au.schedule_ota` | Schedule the waiting software update to install after a delay in minutes. | **Software update** |
 | `volvo_au.cancel_ota` | Cancel a scheduled software update. | **Software update** |
 | `volvo_au.get_trips` | List trips for a period, optionally with coordinates. Needs the driving journal option. | One of the integration's sensors |

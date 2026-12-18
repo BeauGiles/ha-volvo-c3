@@ -1173,9 +1173,11 @@ def test_at_charge_location(volvo):
     assert chronos.at_charge_location(None) is None
     assert chronos.at_charge_location({"_error": "TimeoutError"}) is None
     attrs = chronos.at_charge_location_attributes(there, locations)
-    assert attrs == {"saved_locations": 1, "location_id": "home", "location": "Home",
+    saved = [{"location_id": "home", "name": "Home"}]
+    assert attrs == {"saved_locations": 1, "locations": saved, "location_id": "home", "location": "Home",
                      "arrived_at": "2026-11-28T22:48:07+00:00"}
-    assert chronos.at_charge_location_attributes({"locationId": ""}, locations) == {"saved_locations": 1}
+    assert chronos.at_charge_location_attributes({"locationId": ""}, locations) == {"saved_locations": 1,
+                                                                                         "locations": saved}
     desc = next(d for d in volvo.binary_sensor.DESCRIPTIONS if d.key == "at_charge_location")
     assert desc.requires_data == "charge_locations"
 
