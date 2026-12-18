@@ -10,7 +10,7 @@ Volvo ends each stream after about 2 minutes, and each reconnect is a request, s
 | --- | --- |
 | Something happens (a door, unlock, plug in, end of a trip, a command) | At once |
 | In use | At once, except odometer, climate and air purification, which only change at the start or end of a trip: they wait until the trip ends |
-| Parked | After 5 minutes; battery after 30 seconds, so plugging in shows soon after |
+| Parked | After 5 minutes; battery after 30 seconds and climate after 1 minute, so plugging in or starting climate from the app shows soon after |
 | Always: doors and locks (the lookout) | After 30 seconds, so a door, unlock, lock or the alarm shows within about 30 seconds and wakes the rest |
 
 A connection that times out after a quiet spell reconnects at once. One that stays open but delivers nothing for three idle intervals (30 minutes by default) is restarted after the next poll.

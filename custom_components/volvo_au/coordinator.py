@@ -39,13 +39,13 @@ from . import ota, timer_settings
 from .livestream import (
     BACKOFF_MAX,
     BACKOFF_START,
-    BATTERY_PARKED_RECONNECT_SECONDS,
     GRPC_STREAMS,
     DRIVING_PAUSED_STREAMS,
     DRIVING_RECHECK_SECONDS,
     LOOKOUT_RECONNECT_SECONDS,
     LOOKOUT_STREAMS,
     PARKED_RECONNECT_SECONDS,
+    PARKED_WAITS,
     PROVEN_AFTER_SECONDS,
     STALE_POLL_INTERVALS,
     STREAMS,
@@ -689,8 +689,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Wait before reconnecting a stream Volvo closed.
 
         While something is happening: at once after a normal close (``healthy``), else ``delay`` (backoff).
-        While parked: lookout streams (doors and locks only) after LOOKOUT_RECONNECT_SECONDS, the battery up to
-        BATTERY_PARKED_RECONNECT_SECONDS and the rest up to PARKED_RECONNECT_SECONDS, cut short as soon as something happens.
+        While parked: lookout streams (doors and locks only) after LOOKOUT_RECONNECT_SECONDS, the rest up to
+        their PARKED_WAITS (PARKED_RECONNECT_SECONDS if not listed), cut short as soon as something happens.
         """
         wake = self._stream_wake
         if name in DRIVING_PAUSED_STREAMS and self._driving():
@@ -705,14 +705,14 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             wait = max(delay, LOOKOUT_RECONNECT_SECONDS) if not healthy else LOOKOUT_RECONNECT_SECONDS
             self._note_reconnect("lookout wait")
         else:
-            parked = BATTERY_PARKED_RECONNECT_SECONDS if name == "battery" else PARKED_RECONNECT_SECONDS
+            parked = PARKED_WAITS.get(name, PARKED_RECONNECT_SECONDS)
             timeout = parked if healthy else max(delay, parked)
             try:
                 await asyncio.wait_for(wake.wait(), timeout=timeout)
                 last = getattr(self, "_last_wake", None)
                 self._note_reconnect(f"parked wait cut short: {last[0] if last else '?'}")
             except TimeoutError:
-                self._note_reconnect("parked wait (30 s)" if name == "battery" else "parked wait (5 min)")
+                self._note_reconnect(f"parked wait ({f'{parked / 60:.0f} min' if parked >= 60 else f'{parked:.0f} s'})")
             return
         if wait > 0:
             await asyncio.sleep(wait)

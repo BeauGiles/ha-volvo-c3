@@ -30,6 +30,13 @@ LOOKOUT_RECONNECT_SECONDS = 30.0
 # Home Assistant showed it), so the battery stream reconnects this soon while parked. Activity still ends the wait.
 # It isn't a lookout: a battery percent change is not someone at the car, so it doesn't wake the other streams.
 BATTERY_PARKED_RECONNECT_SECONDS = 30.0
+# Climate started from the phone or by a timer shows on no other stream, so that one waits this long while parked.
+CLIMATE_PARKED_RECONNECT_SECONDS = 60.0
+# While parked, how long each stream waits before reconnecting; PARKED_RECONNECT_SECONDS if not listed.
+PARKED_WAITS = {
+    "battery": BATTERY_PARKED_RECONNECT_SECONDS,
+    "parking_climatization": CLIMATE_PARKED_RECONNECT_SECONDS,
+}
 # Streams that don't change while the car is driven (Home Assistant history 26-29 Nov 2026: the odometer, cabin air
 # quality and parking climate changed only at the start or end of a trip, on an XC40 and a Polestar 2). While
 # driving they wait instead of reconnecting every 2 minutes, and reconnect as soon as the trip ends; the first
