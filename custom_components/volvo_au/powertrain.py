@@ -389,3 +389,13 @@ def tyre_grade(warning: Any) -> str | None:
         if name.endswith(suffix):
             return grade
     return None
+
+
+def is_charging(snap: dict[str, Any] | None) -> bool | None:
+    """Is the car charging? None when it doesn't say."""
+    batt = ((snap or {}).get("battery") or {}).get("battery") or {}
+    status = batt.get("chargingStatusV2") or batt.get("chargingStatus")
+    if not isinstance(status, str) or status.endswith(("_UNSPECIFIED", "_UNKNOWN")):
+        return None
+    # chargingStatusV2 is CHARGING_STATUS_V2_CHARGING, the older field CHARGING_STATUS_CHARGING.
+    return status.removeprefix("CHARGING_STATUS_").removeprefix("V2_") == "CHARGING"

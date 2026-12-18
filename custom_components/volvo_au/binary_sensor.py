@@ -21,7 +21,7 @@ from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
 from .online import car_status
-from .powertrain import has_combustion_engine, in_use, light_status, service_attributes, tyre_grade, tyre_pressure_kpa
+from .powertrain import has_combustion_engine, in_use, is_charging, light_status, service_attributes, tyre_grade, tyre_pressure_kpa
 
 
 def _ext(snap: dict[str, Any], key: str) -> str | None:
@@ -298,6 +298,15 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
         translation_key="plugged_in",
         device_class=BinarySensorDeviceClass.PLUG,
         value_fn=_connected,
+    ),
+    # The same as the Charging switch. Home Assistant's battery icons only look for this device class.
+    VolvoBinaryDescription(
+        key="charging",
+        requires_charging=True,
+        translation_key="charging",
+        device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=is_charging,
     ),
     # Service / health warnings
     VolvoBinaryDescription(
