@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.4b4 (18 December)
+
+Updating needs nothing: no entity IDs change.
+
 ### Changed
 
 - Diagnostics list `unsupported_fetches`, `unsupported_streams` and `unsupported_commands`: sections the car has no data for, streams sent as a one-off snapshot, and features the car's record turns off.
