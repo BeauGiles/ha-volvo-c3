@@ -111,7 +111,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
                     name for name, policy in (getattr(coordinator, "stream_policies", None) or {}).items()
                     if getattr(policy, "snapshot_only", False)
                 ),
-                "unsupported_commands": _unsupported_commands(coordinator.client),
+                "unsupported_commands": _unsupported_commands(coordinator),
                 "charging_error_listener": coordinator.charging_error_listener(),
                 "driving_journal": coordinator.driving_journal,
                 "climate_timers": coordinator.climate_timers,
@@ -133,13 +133,19 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
     )
 
 
+# Feature, the client flag the car record turns off, and the option that also turns it off (None: no option).
 _COMMAND_FLAGS = {
-    "climate_timers": "supports_climate_timers",
-    "climate_timer_settings": "supports_timer_settings",
-    "driving_journal": "supports_journal",
-    "engine_remote_start": "supports_engine_remote_start",
+    "climate_timers": ("supports_climate_timers", "_climate_timers_wanted"),
+    "climate_timer_settings": ("supports_timer_settings", "_climate_timers_wanted"),
+    "driving_journal": ("supports_journal", "_journal_wanted"),
+    "engine_remote_start": ("supports_engine_remote_start", None),
 }
 
 
-def _unsupported_commands(client: Any) -> list[str]:
-    return sorted(name for name, flag in _COMMAND_FLAGS.items() if getattr(client, flag, True) is False)
+def _unsupported_commands(coordinator: Any) -> list[str]:
+    """Features off because of the car, not because an option turned them off."""
+    client = coordinator.client
+    return sorted(
+        name for name, (flag, option) in _COMMAND_FLAGS.items()
+        if getattr(client, flag, True) is False and (option is None or getattr(coordinator, option, True))
+    )

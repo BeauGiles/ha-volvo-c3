@@ -1847,5 +1847,7 @@ def test_diagnostics_list_commands_the_car_record_turns_off(volvo):
 
     diagnostics = importlib.import_module(f"{volvo.coordinator.__package__}.diagnostics")
     client = type("C", (), {"supports_engine_remote_start": False, "supports_timer_settings": False,
-                            "supports_journal": True, "supports_climate_timers": True})()
-    assert diagnostics._unsupported_commands(client) == ["climate_timer_settings", "engine_remote_start"]
+                            "supports_journal": False, "supports_climate_timers": True})()
+    # The journal is off by option here, not because of the car: not listed.
+    coordinator = type("Co", (), {"client": client, "_journal_wanted": False, "_climate_timers_wanted": True})()
+    assert diagnostics._unsupported_commands(coordinator) == ["climate_timer_settings", "engine_remote_start"]
