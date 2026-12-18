@@ -1827,3 +1827,16 @@ def test_event_history_keeps_a_day_and_5000_lines(volvo):
     import importlib
     events = importlib.import_module(volvo.coordinator.EventHistory.__module__)
     assert events.MAX_EVENTS == 5000 and events.MAX_AGE_SECONDS == 86400
+
+
+def test_first_line_of_a_connection_is_not_recorded_as_a_push(volvo):
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator.data = {"battery": {"battery": {"chargeLevel": 50, "updatedAt": "1"}}}
+    coordinator._streamed = set()
+    coordinator.client = type("C", (), {"_tiers": None})()
+    coordinator._adapt_interval = lambda data: False
+    coordinator.async_update_listeners = lambda: None
+    coordinator._apply_stream_frame("battery", {"battery": {"chargeLevel": 50, "updatedAt": "2"}}, line=1)
+    coordinator._apply_stream_frame("battery", {"battery": {"chargeLevel": 51, "updatedAt": "3"}}, line=2)
+    lines = [line.split(" ", 1)[1] for line in coordinator.events.lines()]
+    assert lines == ["battery stream: pushed a change"]

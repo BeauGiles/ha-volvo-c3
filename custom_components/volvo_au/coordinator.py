@@ -751,7 +751,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     if lines == 2 and not policy.proven:
                         _LOGGER.info("Volvo pushes %s updates: live updates work for this service", name)
                     policy.line_received(lines, time.time())
-                    self._apply_stream_frame(name, frame)
+                    self._apply_stream_frame(name, frame, line=lines)
             except asyncio.CancelledError:
                 policy.connected = False
                 raise
@@ -854,7 +854,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 kept[name] = old
         return {**snap, **kept} if kept else snap
 
-    def _apply_stream_frame(self, name: str, frame: dict[str, Any]) -> None:
+    def _apply_stream_frame(self, name: str, frame: dict[str, Any], line: int | None = None) -> None:
         if frame:
             self._streamed.add(name)
             tiers = getattr(self.client, "_tiers", None)
@@ -863,7 +863,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self.data is None or self.data.get(name) == frame:
             return
         previous = self.data.get(name)
-        if name != "availability":  # usage mode changes are recorded in _adapt_interval
+        # The first line of a connection is the car's current state, which differs from the poll's copy in small ways
+        # (timestamps) even when nothing happened: only later lines are pushes. Real door, lock and window changes
+        # are recorded as lookout changes below; usage mode changes in _adapt_interval.
+        if name != "availability" and line is not None and line >= 2:
             self._event("%s stream: pushed a change", name)
         if name in LOOKOUT_STREAMS and previous and _lookout_view(previous) != _lookout_view(frame):
             # A door, lock or the alarm changed: someone is at the car. Keep every stream live for a
