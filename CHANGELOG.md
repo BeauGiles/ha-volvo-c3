@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.5b2 (19 December)
+
+Updating needs nothing: no entity IDs change.
+
 ### Added
 
 - **Charging** diagnostic binary sensor, on while the car is charging. Home Assistant uses it to show the car's battery icon as charging, for example at the top of the device page, which a switch can't do. The **Charging** switch stays as it is.
