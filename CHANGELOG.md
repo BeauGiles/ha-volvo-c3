@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- **`create_charge_location`, `update_charge_location` and `delete_charge_location` actions** (#165), experimental: save the car's current position as a charge location with its own name, current limit, minimum charge level and optimised charging, change any of those, or delete it. Update and delete take the location's id, now listed in the **At charge location** sensor's `locations` attribute, and refuse an id the car doesn't have, so a typo can't change or delete another location.
+
 ## 0.6.4 (18 December)
 
 Everything since 0.6.3, gathered from the 0.6.4 betas. Updating needs nothing: no entity IDs change. The new actions and climate timer settings are experimental: the XC40 can try the charging schedule actions, but none of the climate settings, so reports from owners of cars that have them are welcome.
