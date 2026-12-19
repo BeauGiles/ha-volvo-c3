@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.5b4 (19 December)
+
+Updating needs nothing: no entity IDs change.
+
 ### Fixed
 
 - While the car charges, only the battery, charging error and climate streams stay live. Each battery update also woke the usage mode, air purification, odometer and doors and locks streams, so they reconnected every 2 minutes instead of waiting as they do while parked. This saves about 70 requests per hour of charging. Plugging in, unlocking, driving, climate and commands still wake them.
