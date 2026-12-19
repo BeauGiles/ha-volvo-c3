@@ -1685,6 +1685,46 @@ def test_an_active_car_or_a_recent_command_reconnects_at_once(volvo, monkeypatch
     assert waits == [("sleep", 30.0)]
 
 
+def test_charging_alone_keeps_only_the_battery_and_climate_streams_live(volvo, monkeypatch):
+    import asyncio
+
+    charging = {
+        "battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}},
+        "availability": {"availability": {"usageMode": "USAGE_MODE_INACTIVE"}},
+    }
+    coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, charging)
+    for name in ("battery", "parking_climatization"):
+        asyncio.run(coordinator._reconnect_pause(name, 30.0))
+    assert waits == []  # at once
+    for name in ("exterior", "availability", "odometer", "pre_cleaning"):
+        asyncio.run(coordinator._reconnect_pause(name, 30.0))
+    assert waits == [("sleep", 30.0), ("parked", 300.0), ("parked", 300.0), ("parked", 300.0)]
+    assert coordinator.stream_pacing()["lively_now"] == "charging"
+    # Anything else happening while it charges still keeps every stream live.
+    waits.clear()
+    coordinator.data = {**charging, "exterior": {"exterior": {"frontLeftDoor": "OPEN_STATUS_OPEN"}}}
+    asyncio.run(coordinator._reconnect_pause("availability", 30.0))
+    assert waits == []
+    assert coordinator.stream_pacing()["lively_now"] == "open: frontLeftDoor"
+
+
+def test_battery_updates_while_charging_do_not_wake_the_parked_streams(volvo, monkeypatch):
+    import asyncio
+
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    coordinator.data, coordinator._stream_wake = {}, asyncio.Event()
+    wake = coordinator._stream_wake
+    charging = {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}
+    coordinator._adapt_interval(charging)
+    assert wake.is_set()  # plugging in wakes them once
+    wake.clear()
+    coordinator._adapt_interval(charging)
+    assert not wake.is_set()
+    coordinator._adapt_interval({**charging, "availability": {"availability": {"usageMode": "USAGE_MODE_CONVENIENCE"}}})
+    assert wake.is_set()  # someone got in
+    assert coordinator.stream_pacing()["wakes"] == {"plugged in": 1, "usage mode convenience": 1}
+
+
 def test_after_a_trip_the_parked_location_is_re_read_twice_and_locking_does_not_end_the_window(volvo, monkeypatch):
     import asyncio
 

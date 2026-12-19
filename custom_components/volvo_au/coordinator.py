@@ -39,6 +39,7 @@ from . import ota, timer_settings
 from .livestream import (
     BACKOFF_MAX,
     BACKOFF_START,
+    CHARGING_STREAMS,
     GRPC_STREAMS,
     DRIVING_PAUSED_STREAMS,
     DRIVING_RECHECK_SECONDS,
@@ -201,7 +202,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._car_info_read_at = time.monotonic()
         client.local_now = dt_util.now
         self._stream_tasks: dict[str, asyncio.Task[None]] = {}
-        # Set when something happens (a command, the car waking, charging): ends a parked reconnect wait early.
+        # Set when something happens (a command, the car waking, plugging in): ends a parked reconnect wait early.
         self._stream_wake = asyncio.Event()
         # Sections a live stream has delivered; a failed or empty poll keeps their value.
         self._streamed: set[str] = set()
@@ -538,10 +539,12 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         else:
             self._unreachable_since = None
 
+        # Reconnect parked streams now: something is happening. Not for charging alone: the battery changes every few
+        # seconds then, and only CHARGING_STREAMS need to stay live (plugging in wakes the rest once).
+        reason = "trip just ended" if post_trip else active_reason(snap, charging_counts=False)
+        if reason is not None:
+            self._wake_streams(reason)
         # A proven battery stream pushes the charge level, so charging alone doesn't need the faster poll.
-        if post_trip or is_active(snap):
-            # reconnect parked streams now: something is happening
-            self._wake_streams("trip just ended" if post_trip else active_reason(snap) or "active")
         if post_trip or is_active(snap, charging_counts=not self._stream_proven("battery")):
             seconds = float(self._active_interval)
         elif self._unreachable_since is not None and now - self._unreachable_since >= UNREACHABLE_AFTER_SECONDS:
@@ -596,12 +599,13 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return getattr(self.client, GRPC_STREAMS[name])()
         return self.client.stream_ndjson(STREAMS[name], self.client._vid_body())
 
-    def _streams_lively(self) -> bool:
-        """Reconnect closed streams at once: the car is active (charging, awake, a door open, climate), a trip
-        just ended, or a command was sent in the last PARKED_RECONNECT_SECONDS."""
-        return self._lively_reason() is not None
+    def _streams_lively(self, name: str = "") -> bool:
+        """Reconnect closed streams at once: the car is active (awake, a door open, climate), a trip just ended, or
+        a command was sent in the last PARKED_RECONNECT_SECONDS. Charging alone only counts for CHARGING_STREAMS
+        (and when no stream is named)."""
+        return self._lively_reason(name) is not None
 
-    def _lively_reason(self) -> str | None:
+    def _lively_reason(self, name: str = "") -> str | None:
         """Why closed streams reconnect at once right now (see _streams_lively), or None while they wait."""
         now = time.time()
         if now - getattr(self, "_last_command_at", 0.0) < PARKED_RECONNECT_SECONDS:
@@ -612,7 +616,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return "trip ended in the last 5 min"
         if self.data is None:
             return "no data yet"
-        return active_reason(self.data)
+        reason = active_reason(self.data, charging_counts=False)
+        if reason is None and (not name or name in CHARGING_STREAMS):
+            reason = active_reason(self.data)
+        return reason
 
     def _note_reconnect(self, how: str) -> None:
         counts = self.__dict__.setdefault("_reconnects", {})
@@ -697,7 +704,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._wait_until_trip_ends()
             return
         wake.clear()
-        lively = self._lively_reason()
+        lively = self._lively_reason(name)
         if lively is not None:
             wait = 0.0 if healthy else delay
             self._note_reconnect(f"at once: {lively}")

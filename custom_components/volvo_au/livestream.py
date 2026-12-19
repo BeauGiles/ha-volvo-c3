@@ -19,7 +19,7 @@ BACKOFF_MAX = 600.0
 # Volvo ends each stream connection after about 2 minutes even while it is healthy (29 Nov 2026 diagnostics: 6
 # connections per stream in 13.5 minutes), and every reconnect is a request. While the car is parked and nothing is
 # happening, wait this long before reconnecting; the first line of the new connection is the current state, so a
-# change in the gap is only delayed, not lost. Activity (a command, the car waking, charging) ends the wait early.
+# change in the gap is only delayed, not lost. Activity (a command, the car waking, plugging in) ends the wait early.
 PARKED_RECONNECT_SECONDS = 300.0
 # Lookout stream: while parked it still reconnects after LOOKOUT_RECONNECT_SECONDS, so a door, lock, unlock or the
 # alarm shows within about 30 s, and wakes the other streams. Doors and locks only: getting in
@@ -37,6 +37,10 @@ PARKED_WAITS = {
     "battery": BATTERY_PARKED_RECONNECT_SECONDS,
     "parking_climatization": CLIMATE_PARKED_RECONNECT_SECONDS,
 }
+# The streams charging alone keeps live; the rest keep their parked waits. A battery update arrives every few seconds
+# to minutes while charging, and waking every stream for each one reconnected them all every 2 minutes (19 Dec 2026).
+# The charging error stream has its own rule (VolvoCoordinator._errors_matter).
+CHARGING_STREAMS = frozenset({"battery", "parking_climatization"})
 # Streams that don't change while the car is driven (Home Assistant history 26-29 Nov 2026: the odometer, cabin air
 # quality and parking climate changed only at the start or end of a trip, on an XC40 and a Polestar 2). While
 # driving they wait instead of reconnecting every 2 minutes, and reconnect as soon as the trip ends; the first
