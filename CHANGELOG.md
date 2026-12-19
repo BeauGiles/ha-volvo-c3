@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- **Charging power**, **Charging current** and **Charging voltage** show as unknown, instead of 0, on a car that is charging but never reports them. Cars that do report them still show 0 while charging is paused or stopped, so their history has no gaps.
+
 ## 0.6.5b4 (19 December)
 
 Updating needs nothing: no entity IDs change.

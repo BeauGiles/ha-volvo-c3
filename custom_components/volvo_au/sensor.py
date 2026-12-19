@@ -51,7 +51,7 @@ from .commands import LAST_COMMAND_RESULTS
 from .volvo_api import VolvoApiError
 from .powertrain import flatten_attributes, build_week, drivetrain_type, engine_type, structure_week, tyre_pressure_kpa
 from .powertrain import battery_capacity_kwh as car_battery_capacity_kwh
-from .powertrain import fuel_tank_litres
+from .powertrain import fuel_tank_litres, is_charging
 
 
 def _path(snap: dict[str, Any], *keys: str) -> Any:
@@ -422,7 +422,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfPower.WATT,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda s: _path(s, "battery", "battery", "chargingPowerWatts") or 0,
+        value_fn=lambda s: _path(s, "battery", "battery", "chargingPowerWatts"),
     ),
     VolvoSensorDescription(
         key="charging_current",
@@ -432,7 +432,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         suggested_display_precision=0,
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda s: _path(s, "battery", "battery", "chargingCurrentAmps") or 0,
+        value_fn=lambda s: _path(s, "battery", "battery", "chargingCurrentAmps"),
     ),
     VolvoSensorDescription(
         key="charging_voltage",
@@ -442,7 +442,7 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         suggested_display_precision=0,
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda s: _path(s, "battery", "battery", "chargingVoltageVolts") or 0,
+        value_fn=lambda s: _path(s, "battery", "battery", "chargingVoltageVolts"),
     ),
     VolvoSensorDescription(
         key="avg_consumption",
@@ -865,7 +865,31 @@ def hold_charging(shown: Any, raw: Any, snapshot: dict[str, Any]) -> bool:
 def _sensor_for(coordinator: VolvoCoordinator, description: VolvoSensorDescription) -> VolvoSensor:
     if description.key == "charging_status":
         return VolvoChargingStatusSensor(coordinator, description)
+    if description.key in CHARGING_READINGS:
+        return VolvoChargingReadingSensor(coordinator, description)
     return VolvoSensor(coordinator, description)
+
+
+CHARGING_READINGS = ("charging_power", "charging_current", "charging_voltage")
+
+
+class VolvoChargingReadingSensor(VolvoSensor):
+    """Charging power, current or voltage. Volvo leaves these out when there is nothing to report.
+
+    That is 0 while the car isn't charging, and also when charging pauses or stops: the car can keep saying
+    "charging" for a minute or two with no power, and unknown there would put gaps in the history. Only a car that
+    is charging and hasn't sent the reading since startup shows as unknown, since it may never send it.
+    """
+
+    _reported = False
+
+    @property
+    def native_value(self) -> Any:
+        value = super().native_value
+        if value is not None:
+            self._reported = True
+            return value
+        return 0 if self._reported or is_charging(self.coordinator.data) is False else None
 
 
 class VolvoChargingStatusSensor(VolvoSensor):

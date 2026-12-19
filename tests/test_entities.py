@@ -1237,6 +1237,34 @@ def test_the_charging_binary_sensor_drives_the_battery_icon_and_agrees_with_the_
         assert desc.value_fn(snap) is expected and switch.is_on is expected
 
 
+@pytest.mark.parametrize(
+    ("sensor", "field"),
+    [
+        ("charging_power", "chargingPowerWatts"),
+        ("charging_current", "chargingCurrentAmps"),
+        ("charging_voltage", "chargingVoltageVolts"),
+    ],
+)
+def test_a_missing_charging_reading_is_unknown_only_until_the_car_reports_one(volvo, sensor, field):
+    description = next(d for d in volvo.sensor.SENSORS if d.key == sensor)
+    coordinator = SimpleNamespace(data={}, client=SimpleNamespace(vin="VIN"), car_info={})
+    entity = volvo.sensor._sensor_for(coordinator, description)
+    entity.coordinator = coordinator
+    charging = {"chargingStatusV2": "CHARGING_STATUS_V2_CHARGING"}
+    idle = {"chargingStatusV2": "CHARGING_STATUS_V2_IDLE"}
+
+    def shown(battery):
+        coordinator.data = {"battery": {"battery": battery}}
+        return entity.native_value
+
+    assert shown({}) is None
+    assert shown(idle) == 0
+    assert shown(charging) is None  # a car that never sends it
+    assert shown({**charging, field: 10}) == 10
+    assert shown(charging) == 0  # charging paused: no gap in the history
+    assert shown(idle) == 0
+
+
 def test_charging_entities_are_marked_for_cars_without_a_plug(volvo):
     charging = {d.key for d in volvo.sensor.SENSORS if d.requires_charging}
     assert {"battery_soc", "range_km", "charging_status", "charging_power", "avg_consumption"} <= charging
