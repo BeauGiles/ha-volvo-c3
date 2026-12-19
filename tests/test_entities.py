@@ -1265,6 +1265,35 @@ def test_a_missing_charging_reading_is_unknown_only_until_the_car_reports_one(vo
     assert shown(idle) == 0
 
 
+@pytest.mark.parametrize(("stored", "expected"), [({"reported": True}, 0), ({"reported": False}, None), (None, None)])
+def test_a_restart_while_charging_is_paused_remembers_the_car_reports_readings(volvo, monkeypatch, stored, expected):
+    class Stored:
+        def __init__(self, data):
+            self.data = data
+
+        def as_dict(self):
+            return self.data
+
+    async def added(self):
+        pass
+
+    async def last_extra_data():
+        return None if stored is None else Stored(stored)
+
+    monkeypatch.setattr(volvo.sensor, "RestoredExtraData", Stored)
+    monkeypatch.setattr(volvo.sensor.VolvoSensor, "async_added_to_hass", added, raising=False)
+    description = next(d for d in volvo.sensor.SENSORS if d.key == "charging_power")
+    battery = {"chargingStatusV2": "CHARGING_STATUS_V2_CHARGING"}
+    coordinator = SimpleNamespace(data={"battery": {"battery": battery}}, client=SimpleNamespace(vin="VIN"), car_info={})
+    entity = volvo.sensor._sensor_for(coordinator, description)
+    entity.async_get_last_extra_data = last_extra_data
+    asyncio.run(entity.async_added_to_hass())
+    assert entity.native_value == expected
+    battery["chargingPowerWatts"] = 2320
+    assert entity.native_value == 2320
+    assert entity.extra_restore_state_data.as_dict() == {"reported": True}
+
+
 def test_charging_entities_are_marked_for_cars_without_a_plug(volvo):
     charging = {d.key for d in volvo.sensor.SENSORS if d.requires_charging}
     assert {"battery_soc", "range_km", "charging_status", "charging_power", "avg_consumption"} <= charging

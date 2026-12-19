@@ -37,6 +37,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from . import air_quality as aq
@@ -873,15 +874,25 @@ def _sensor_for(coordinator: VolvoCoordinator, description: VolvoSensorDescripti
 CHARGING_READINGS = ("charging_power", "charging_current", "charging_voltage")
 
 
-class VolvoChargingReadingSensor(VolvoSensor):
+class VolvoChargingReadingSensor(VolvoSensor, RestoreEntity):
     """Charging power, current or voltage. Volvo leaves these out when there is nothing to report.
 
     That is 0 while the car isn't charging, and also when charging pauses or stops: the car can keep saying
     "charging" for a minute or two with no power, and unknown there would put gaps in the history. Only a car that
-    is charging and hasn't sent the reading since startup shows as unknown, since it may never send it.
+    is charging and has never sent the reading shows as unknown. That it has sent one is kept across restarts.
     """
 
     _reported = False
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_extra_data()
+        if last is not None and last.as_dict().get("reported") is True:
+            self._reported = True
+
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData:
+        return RestoredExtraData({"reported": self._reported})
 
     @property
     def native_value(self) -> Any:
