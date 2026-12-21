@@ -6,8 +6,15 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- A door, window, sunroof, bonnet or boot left open no longer counts as the car being active, so a parked car keeps its slower updates. On 21 December a window left open for 2 hours kept every stream reconnecting every 2 minutes, about twice the usual number of connections. Opening or closing something still shows as before, and keeps the streams quick for 5 minutes.
+- **Time to charge for trip** shows as unknown instead of 0 when the car gives no time, which is whenever no trip needs a charge.
+- The diagnostics download keeps the car's visual id and its picture links whole.
+
 ### Fixed
 
+- Diagnostics no longer hide the names of pollutants and pollen types.
 - **Charging power**, **Charging current** and **Charging voltage** show as unknown, instead of 0, on a car that is charging but never reports them. Cars that do report them still show 0 while charging is paused or stopped, so their history has no gaps.
 
 ## 0.6.5b4 (19 December)

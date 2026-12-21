@@ -302,7 +302,8 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         suggested_display_precision=0,
         device_class=SensorDeviceClass.DURATION,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda s: charge_minutes(s, "estimatedChargingTimeMinutesToTargetDistance"),
+        # 0 means no trip needs a charge (seen on every charge so far), so it shows as unknown.
+        value_fn=lambda s: charge_minutes(s, "estimatedChargingTimeMinutesToTargetDistance") or None,
     ),
     VolvoSensorDescription(
         key="time_to_min_soc",

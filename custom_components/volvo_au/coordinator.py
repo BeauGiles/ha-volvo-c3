@@ -2,8 +2,8 @@
 
 Cadence:
 - idle: POLL_IDLE (10 min, an option) -> parked, even when plugged in, unlocked or INACTIVE (live streams still push)
-- active: POLL_ACTIVE (2 min, an option) -> charging (unless a proven battery stream pushes it), in use (convenience, active, driving, engine on/off), a door
-  or window open, the alarm, climate running
+- active: POLL_ACTIVE (2 min, an option) -> charging (unless a proven battery stream pushes it), in use (convenience, active, driving, engine on/off),
+  the alarm, climate running
 - sections a live stream delivered in the last 10 min aren't polled (polltiers.STREAM_FRESH_SECONDS); a proven
   stream's sections are polled at most every 30 min (polltiers.STREAMED_POLL_SECONDS)
 - slow readers (weather, health, fuel, parked location, settings, OTA) follow polltiers.SLOW_TTLS, faster while the
@@ -600,7 +600,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return self.client.stream_ndjson(STREAMS[name], self.client._vid_body())
 
     def _streams_lively(self, name: str = "") -> bool:
-        """Reconnect closed streams at once: the car is active (awake, a door open, climate), a trip just ended, or
+        """Reconnect closed streams at once: the car is active (awake, climate, the alarm), a trip just ended, or
         a command was sent in the last PARKED_RECONNECT_SECONDS. Charging alone only counts for CHARGING_STREAMS
         (and when no stream is named)."""
         return self._lively_reason(name) is not None

@@ -323,11 +323,11 @@ def active_reason(snap: dict[str, Any], *, charging_counts: bool = True) -> str 
 
         ext = (snap.get("exterior") or {}).get("exterior") or {}
         for key, v in ext.items():
+            # Something open doesn't count: it can stay open for hours with nobody at the car (21 Dec 2026: a window, 2
+            # hours, at twice the reconnects). Opening or closing it keeps the streams quick for 5 minutes instead
+            # (LOOKOUT_STREAMS in coordinator.py).
             if not isinstance(v, str):
                 continue
-            # Door/hood/tailgate/window/sunroof status enums end with _OPEN / _AJAR. Unlocked alone does not count.
-            if v.endswith("_OPEN") or v.endswith("_AJAR"):
-                return f"open: {key}"
             # Alarm status enum ends with _TRIGGERED (exterior field 15, CarAlarmStatus).
             if v.endswith("_TRIGGERED"):
                 return f"alarm: {key}"
@@ -347,9 +347,9 @@ def active_reason(snap: dict[str, Any], *, charging_counts: bool = True) -> str 
 def is_active(snap: dict[str, Any], *, charging_counts: bool = True) -> bool:
     """Heuristic: is something happening that needs the faster poll?
 
-    Charging, a door, window or hatch open, the alarm, the climate or air purification running, or the car
-    being used. A car that is merely plugged in (not charging), unlocked, or INACTIVE is **not** active: it can
-    sit like that all night, and nothing changes quickly (a live stream still reports any change).
+    Charging, the alarm, the climate or air purification running, or the car
+    being used. A car that is merely plugged in (not charging), unlocked, INACTIVE, or left with a
+    door, window, bonnet or boot open is **not** active: it can sit like that all night, and nothing changes quickly (a live stream still reports any change).
     ``charging_counts=False`` when a proven battery stream already pushes the charge level.
     """
     return active_reason(snap, charging_counts=charging_counts) is not None

@@ -28,10 +28,17 @@ def test_secrets_are_removed_from_raw_replies():
     assert "PCID123456" not in str(out) and "SERIAL99" not in str(out)
 
 
-def test_visual_id_is_removed_from_the_raw_car_record():
-    record = {"unknown_1": [{"unknown_1": {"unknown_6": "XC40", "unknown_47": "536-1112-1402-2023"}}], "unknown_2": 1}
-    secrets = redact.visual_ids(record)
-    assert secrets == ("536-1112-1402-2023",)
-    out = redact.redact({"car_record_grpc": record}, secrets=secrets)
-    assert out["car_record_grpc"]["unknown_1"][0]["unknown_1"] == {"unknown_6": "XC40", "unknown_47": redact.REDACTED}
-    assert redact.visual_ids("no reply in time") == () and redact.visual_ids(None) == ()
+def test_visual_id_and_picture_links_are_kept_whole():
+    url = "https://cas.volvocars.com/image/dynamic/MY23/536/exterior-v5/RB/73400/default.png?market=kr&angle=3&etag=d2"
+    data = {
+        "car_record": {"visualId": "536-1112-1402-2023"},
+        "extra_reads": {"car_record_grpc": {"unknown_1": [{"unknown_47": "536-1112-1402-2023"}]}},
+        "snapshot": {"car_images": {"images": {"exterior_studio_rear": url}}},
+    }
+    assert redact.redact(data, vin="YV1ABC", secrets=("SERIAL99",)) == data
+
+
+def test_pollutant_names_are_kept_but_other_names_are_not():
+    air = {"pollutants": {"pm25": {"name": "PM2.5", "value": 7.0}}, "pollen": {"grass": {"name": "Grass"}}}
+    out = redact.redact({"air_quality": air, "places": [{"name": "Home"}]})
+    assert out == {"air_quality": air, "places": [{"name": redact.REDACTED}]}
