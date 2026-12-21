@@ -1679,8 +1679,8 @@ def test_the_climate_stream_waits_only_a_minute_while_parked(volvo, monkeypatch)
     coordinator, clock, waits = _pause_coordinator(volvo, monkeypatch, parked)
     asyncio.run(coordinator._reconnect_pause("parking_climatization", 30.0))  # climate started from the phone
     asyncio.run(coordinator._reconnect_pause("pre_cleaning", 30.0))
-    assert waits == [("parked", 60.0), ("parked", 300.0)]
-    assert coordinator.stream_pacing()["reconnects"] == {"parked wait (1 min)": 1, "parked wait (5 min)": 1}
+    assert waits == [("parked", 60.0), ("parked", 900.0)]
+    assert coordinator.stream_pacing()["reconnects"] == {"parked wait (1 min)": 1, "parked wait (15 min)": 1}
 
 
 def test_a_command_ends_the_parked_battery_wait(volvo, monkeypatch):
@@ -1759,7 +1759,7 @@ def test_charging_alone_keeps_only_the_battery_and_climate_streams_live(volvo, m
     assert waits == []  # at once
     for name in ("exterior", "availability", "odometer", "pre_cleaning"):
         asyncio.run(coordinator._reconnect_pause(name, 30.0))
-    assert waits == [("sleep", 30.0), ("parked", 300.0), ("parked", 300.0), ("parked", 300.0)]
+    assert waits == [("sleep", 30.0), ("parked", 300.0), ("parked", 900.0), ("parked", 900.0)]
     assert coordinator.stream_pacing()["lively_now"] == "charging"
     # Anything else happening while it charges still keeps every stream live.
     waits.clear()
@@ -1898,7 +1898,7 @@ def test_diagnostics_say_why_streams_reconnect_when_they_do(volvo, monkeypatch):
     asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     pacing = coordinator.stream_pacing()
     cause = "exterior.centralLock: LOCK_STATUS_LOCKED -> LOCK_STATUS_UNLOCKED"
-    assert pacing["lively_now"] == f"lookout change in the last 5 min ({cause})"
+    assert pacing["lively_now"] == f"lookout change in the last 3 min ({cause})"
     assert pacing["reconnects"] == {
         "at once: " + pacing["lively_now"]: 1, "parked wait (5 min)": 1,
     }
@@ -2074,3 +2074,15 @@ def test_routine_lines_stay_out_of_the_event_history(volvo):
     coordinator._event("%s stream: routine", "battery", keep=False)
     coordinator._event("%s stream: unusual", "battery")
     assert [line.split(" ", 1)[1] for line in coordinator.events.lines()] == ["battery stream: unusual"]
+
+
+def test_a_door_or_lock_change_keeps_the_streams_live_for_3_minutes(volvo, monkeypatch):
+    locked = {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}}
+    coordinator, clock, _ = _pause_coordinator(volvo, monkeypatch, {"exterior": locked})
+    coordinator._streamed, coordinator.async_update_listeners = set(), lambda: None
+    coordinator._schedule_refresh = lambda: None
+    coordinator._apply_stream_frame("exterior", {"exterior": {"centralLock": "LOCK_STATUS_LOCKED"}})
+    clock[0] += 179
+    assert coordinator._streams_lively("availability") is True
+    clock[0] += 2
+    assert coordinator._streams_lively("availability") is False
