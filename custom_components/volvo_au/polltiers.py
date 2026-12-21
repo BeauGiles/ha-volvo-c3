@@ -21,8 +21,9 @@ SLOW_TTLS: dict[str, float] = {
     # Slow-changing car state: every 15 minutes while parked, every poll while the car is awake (IN_USE_TTLS).
     "health": 900.0,
     "fuel": 900.0,
-    # The last parked position only changes after a trip; the coordinator drops it from the cache when one ends.
-    "location": 900.0,
+    # The last parked position only changes after a trip; the coordinator drops it from the cache when one ends and
+    # re-reads it 1 and 3 minutes later. Not read more often in use: during a drive it is still the previous spot.
+    "location": 1800.0,
     # Charge and timer settings only change when someone changes them (a command here re-reads its own at once):
     # every 30 minutes while parked, unplugged and quiet; every 5 while in use or plugged in (_SETTINGS_ACTIVE).
     "target_soc": 1800.0,
@@ -55,7 +56,6 @@ IN_USE_TTLS: dict[str, float] = {
     "weather": 300.0,
     "health": 300.0,
     "fuel": 0.0,
-    "location": 0.0,
     "engine_remote_start": 0.0,
 }
 

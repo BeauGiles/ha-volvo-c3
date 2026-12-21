@@ -4,6 +4,8 @@ import importlib.util
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).parents[1] / "custom_components" / "volvo_au"
 _SPEC = importlib.util.spec_from_file_location("polltiers", ROOT / "polltiers.py")
 polltiers = importlib.util.module_from_spec(_SPEC)
@@ -46,7 +48,7 @@ def test_only_listed_readers_are_slow():
         assert not tiers.is_slow(fast)
 
 
-def test_awake_car_reads_weather_health_fuel_and_location_more_often():
+def test_awake_car_reads_weather_and_health_more_often_but_not_the_parked_location():
     clock = Clock()
     tiers = polltiers.SlowTiers(clock=clock)
     for name in ("weather", "health", "location", "software_info"):
@@ -55,7 +57,7 @@ def test_awake_car_reads_weather_health_fuel_and_location_more_often():
     assert tiers.cached("weather")[0] and tiers.cached("health")[0]  # parked: 15 minutes
     tiers.in_use = True
     assert not tiers.cached("weather")[0]  # awake: 5 minutes
-    assert not tiers.cached("location")[0]  # awake: every poll
+    assert tiers.cached("location")[0]  # only changes after a trip, which drops it from the cache
     assert not tiers.cached("health")[0]  # awake: every 5 minutes (301 s since the read)
     tiers.put("health", {"x": 2})
     clock.t += 120
@@ -292,3 +294,15 @@ def test_requests_are_counted_by_a_useful_name():
     assert name("/car-information/car") == "car-information/car"
     assert name("/dtlinternet.DtlInternetService/StreamLastParkedLocations") == "StreamLastParkedLocations"
     assert name("token refresh") == "token refresh"
+
+
+@pytest.mark.parametrize("in_use", [False, True])
+def test_the_parked_location_is_read_every_30_minutes(in_use):
+    clock = Clock()
+    tiers = polltiers.SlowTiers(clock=clock)
+    tiers.in_use = in_use
+    tiers.put("location", {"x": 1})
+    clock.t += 1500
+    assert tiers.cached("location")[0]
+    clock.t += 301
+    assert not tiers.cached("location")[0]

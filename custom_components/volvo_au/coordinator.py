@@ -545,7 +545,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             pass
 
         post_trip = self._post_trip_until > now
-        # Weather, health, fuel and the parked location follow the main poll while the car is awake or just parked.
+        # Fuel follows the main poll, and weather and health are read more often, while the car is awake or just parked.
         self.client._tiers.in_use = post_trip or car_awake(snap)
         # The charge now override only matters while a charger is connected.
         was_plugged_in = self.client._tiers.plugged_in
