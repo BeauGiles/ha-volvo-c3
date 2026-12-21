@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.5b5 (21 December)
+
+Updating needs nothing: no entity IDs change.
+
 ### Changed
 
 - A door, window, sunroof, bonnet or boot left open no longer counts as the car being active, so a parked car keeps its slower updates. On 21 December a window left open for 2 hours kept every stream reconnecting every 2 minutes, about twice the usual number of connections. Opening or closing something still shows as before, and keeps the streams quick for 3 minutes.
