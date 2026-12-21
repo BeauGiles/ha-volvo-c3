@@ -28,7 +28,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .events import EventHistory
+from .events import EventHistory, FieldWatch, StreamLog
 from .const import (
     DEFAULT_SETTINGS_MINUTES,
     DOMAIN,
@@ -66,6 +66,7 @@ from .polltiers import (
     UNREACHABLE_MAX_SECONDS,
     car_awake,
     active_reason,
+    odometer_metres,
     is_active,
     merge_sections,
     on_a_trip,
@@ -77,6 +78,7 @@ from .climate import CLIMATE_START_LAG, EarlyStopWatch
 from .commands import skipped
 from .climate_timers import max_timers, timers as climate_timer_list
 from . import climate as climate_state
+from .trips import TripWatch
 from .powertrain import (
     CHARGING_SECTIONS,
     NO_CHARGING,
@@ -120,6 +122,10 @@ def _without_timestamps(value: Any) -> Any:
         return [_without_timestamps(v) for v in value]
     return value
 
+
+# Fields Volvo sends by name that have only ever been "unspecified", so nobody knows what they show. Their changes go in
+# the event history. By section, which is also the name of the reading inside it.
+UNMAPPED_FIELDS = {"battery": ("chargingMode",), "availability": ("carMode",)}
 
 # Usage modes that both mean parked. An XC40 can swap between them every few minutes for an hour or more after
 # parking on a hot day (29 Nov 2026: about 30 swaps an hour), so a swap is not someone at the car.
@@ -504,13 +510,25 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if usage != "none" and usage != self.__dict__.get("_last_usage"):
             self._event("usage mode changed: %s -> %s", self.__dict__.get("_last_usage") or "none", usage)
             self._last_usage = usage
+        self._watch_unmapped_fields(snap)
         # Detect the end of a trip: the car stops being driven. It goes DRIVING -> INACTIVE as soon as it's
         # parked and only reaches ABANDONED minutes later, so waiting for ABANDONED started too late. For 5 minutes
         # the car counts as active, and the parked location is re-read 1 and 3 minutes in.
         try:
             trip = on_a_trip(snap)
             if trip is not None:  # a missing or unknown reading neither starts nor ends a trip
-                if self._prev_in_use and not trip:
+                watch, odometer = self.__dict__.setdefault("_trip_watch", TripWatch()), odometer_metres(snap)
+                ended = False
+                if trip and not self._prev_in_use:
+                    watch.started(now, odometer)
+                elif self._prev_in_use and not trip:
+                    ended = watch.ended(now, odometer)
+                    if not ended:
+                        self._event("short trip, odometer not moved: not counted as a trip unless it moves")
+                        self._wake_streams("short trip ended")  # the held odometer stream shows whether it moved
+                elif not trip:
+                    ended = watch.moved(now, odometer)
+                if ended:
                     self._post_trip_until = now + POST_TRIP_SECONDS
                     self.client.expect_new_trip()
                     self._event("end of trip: re-reading the parked location after 1 and 3 min")
@@ -648,7 +666,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             wake = self._stream_wake
             wake.clear()  # while driving every stream reconnects at once, so no parked wait is cut short here
             try:
-                await asyncio.wait_for(wake.wait(), timeout=DRIVING_RECHECK_SECONDS)
+                await self._wait_for_wake(wake, DRIVING_RECHECK_SECONDS)
             except TimeoutError:
                 pass
             await asyncio.sleep(0)
@@ -663,9 +681,25 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             reason = "waiting: unplugged and no recent command"
         return {"listening": bool(getattr(self, "_errors_connected", False)), "reason": reason}
 
-    def _event(self, line: str, *args: Any) -> None:
-        """Add to the diagnostics event history, and to the debug log. No identifiers or positions in ``line``."""
+    def _stream_log(self) -> StreamLog:
+        return self.__dict__.setdefault("_stream_log_state", StreamLog())
+
+    def _watch_unmapped_fields(self, snap: dict[str, Any]) -> None:
+        """Record changes of fields Volvo sends whose meaning isn't known yet (UNMAPPED_FIELDS)."""
+        watch = self.__dict__.setdefault("_field_watch", FieldWatch())
+        for section, names in UNMAPPED_FIELDS.items():
+            reading = (snap.get(section) or {}).get(section)
+            if isinstance(reading, dict) and reading:
+                for line in watch.changes(section, {name: reading[name] for name in names if name in reading}):
+                    self._event("%s", line)
+
+    def _event(self, line: str, *args: Any, keep: bool = True) -> None:
+        """Add to the diagnostics event history (unless ``keep`` is False), and to the debug log. No identifiers or
+        positions in ``line``."""
         text = line % args if args else line
+        if not keep:
+            _LOGGER.debug("%s", text)
+            return
         history = self.__dict__.get("events")
         if history is None:
             history = self.events = EventHistory()
@@ -684,13 +718,23 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _wake_streams(self, reason: str = "other") -> None:
         wake = self.__dict__.get("_stream_wake")
-        if wake is not None:
-            if not wake.is_set():  # count what actually cuts waits short, not every frame while already awake
-                self._event("waking parked streams: %s", reason)
-                wakes = self.__dict__.setdefault("_wakes", {})
-                wakes[reason] = wakes.get(reason, 0) + 1
-                self._last_wake = (reason, time.time())
-            wake.set()
+        if wake is None:
+            return
+        # Count and log only what cuts a wait short: nearly every reading while the car is active calls this.
+        if not wake.is_set() and self.__dict__.get("_streams_waiting", 0) > 0:
+            self._event("waking parked streams: %s", reason)
+            wakes = self.__dict__.setdefault("_wakes", {})
+            wakes[reason] = wakes.get(reason, 0) + 1
+            self._last_wake = (reason, time.time())
+        wake.set()
+
+    async def _wait_for_wake(self, wake: asyncio.Event, timeout: float) -> None:
+        """Wait for something to happen, at most ``timeout`` seconds (then TimeoutError), counted as a waiting stream."""
+        self._streams_waiting = self.__dict__.get("_streams_waiting", 0) + 1
+        try:
+            await asyncio.wait_for(wake.wait(), timeout=timeout)
+        finally:
+            self._streams_waiting -= 1
 
     async def _reconnect_pause(self, name: str, delay: float, *, healthy: bool = True) -> None:
         """Wait before reconnecting a stream Volvo closed.
@@ -715,7 +759,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             parked = PARKED_WAITS.get(name, PARKED_RECONNECT_SECONDS)
             timeout = parked if healthy else max(delay, parked)
             try:
-                await asyncio.wait_for(wake.wait(), timeout=timeout)
+                await self._wait_for_wake(wake, timeout)
                 last = getattr(self, "_last_wake", None)
                 self._note_reconnect(f"parked wait cut short: {last[0] if last else '?'}")
             except TimeoutError:
@@ -754,7 +798,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             started = time.monotonic()
             lines = 0
             policy.connection_opened()
-            self._event("%s stream: connecting", name)
+            self._event("%s stream: connecting", name, keep=self._stream_log().opened(name))
             try:
                 async for frame in self._open_stream(name):
                     lines += 1
@@ -768,21 +812,26 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except TimeoutError:
                 # Silent for the whole read timeout: on a parked car that just means nothing changed.
                 delay = policy.connection_went_quiet(lines, time.monotonic() - started)
+                self._stream_log().failed(name)
                 self._event("%s stream: quiet for the whole read timeout after %d line(s)", name, lines)
                 if delay:
                     await asyncio.sleep(delay)
                 continue
             except VolvoRateLimitedError:
                 policy.connected = False
+                self._stream_log().failed(name)
                 self._event("%s stream: too many requests, waiting %.0f s", name, self.client.rate_limit.remaining())
                 await asyncio.sleep(max(self.client.rate_limit.remaining(), BACKOFF_START))
                 continue
             except Exception as err:  # noqa: BLE001 - a broken stream must never take the integration down
                 delay = policy.connection_failed()
+                self._stream_log().failed(name)
                 self._event("%s stream: failed (%s), retrying in %.0f s", name, type(err).__name__, delay)
                 await asyncio.sleep(delay)
                 continue
-            self._event("%s stream: closed after %.0f s, %d line(s)", name, time.monotonic() - started, lines)
+            lasted = time.monotonic() - started
+            self._event("%s stream: closed after %.0f s, %d line(s)", name, lasted, lines,
+                        keep=self._stream_log().closed(name, lasted))
             delay = policy.connection_ended(lines, time.monotonic() - started)
             if delay is None:
                 self._event("%s stream: a one-off snapshot, not a stream; polled instead", name)

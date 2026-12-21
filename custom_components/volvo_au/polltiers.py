@@ -377,6 +377,14 @@ def unreachable(snap: dict[str, Any]) -> bool:
 _TRIP_MODES = ("USAGE_MODE_DRIVING", "USAGE_MODE_ENGINE_ON")
 
 
+def odometer_metres(snap: dict[str, Any]) -> int | None:
+    reading = ((snap.get("odometer") or {}).get("odometer") or {}) if isinstance(snap, dict) else {}
+    try:
+        return int(reading["odometerMeters"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def on_a_trip(snap: dict[str, Any]) -> bool | None:
     """True while the car is being driven, False once it isn't, None when there is no usable usage mode.
 

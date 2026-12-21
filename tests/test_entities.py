@@ -577,8 +577,9 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
     assert by_key["time_to_target"].value_fn(unplugged) is None  # 0: no trip needs a charge
     zero = {"battery": {"battery": {"estimatedChargingTimeMinutesToTargetDistance": 0}}}
     assert by_key["time_to_target"].value_fn(zero) is None
-    for key in ("time_to_full", "time_to_min_soc"):
-        assert by_key[key].value_fn(unplugged) == 0  # JSON leaves out zeros; Polestar shows 0 min too
+    assert by_key["time_to_min_soc"].value_fn(unplugged) is None
+    assert by_key["time_to_full"].value_fn(unplugged) == 0  # JSON leaves out zeros; Polestar shows 0 min too
+    for key in ("time_to_full", "time_to_target", "time_to_min_soc"):
         assert by_key[key].value_fn({"battery": {}}) is None  # no reply at all stays unknown
 
     plugged = {"battery": {"battery": {"chargingType": "CHARGING_TYPE_AC",
@@ -1773,6 +1774,7 @@ def test_battery_updates_while_charging_do_not_wake_the_parked_streams(volvo, mo
 
     coordinator, clock = _interval_coordinator(volvo, monkeypatch)
     coordinator.data, coordinator._stream_wake = {}, asyncio.Event()
+    coordinator._streams_waiting = 1
     wake = coordinator._stream_wake
     charging = {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}
     coordinator._adapt_interval(charging)
@@ -1891,6 +1893,7 @@ def test_diagnostics_say_why_streams_reconnect_when_they_do(volvo, monkeypatch):
     coordinator.data = {"exterior": locked}
     assert coordinator.stream_pacing()["lively_now"] is None
     asyncio.run(coordinator._reconnect_pause("availability", 30.0))
+    coordinator._streams_waiting = 1  # another stream is still waiting
     coordinator._apply_stream_frame("exterior", {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED"}})
     asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     pacing = coordinator.stream_pacing()
@@ -2006,3 +2009,68 @@ def test_diagnostics_list_commands_the_car_record_turns_off(volvo):
     # The journal is off by option here, not because of the car: not listed.
     coordinator = type("Co", (), {"client": client, "_journal_wanted": False, "_climate_timers_wanted": True})()
     assert diagnostics._unsupported_commands(coordinator) == ["climate_timer_settings", "engine_remote_start"]
+
+
+def test_a_short_trip_waits_for_the_odometer(volvo, monkeypatch):
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    woken = []
+    coordinator._wake_streams = lambda reason="": woken.append(reason)
+
+    def step(mode, metres):
+        coordinator._adapt_interval({
+            "availability": {"availability": {"usageMode": f"USAGE_MODE_{mode}"}},
+            "odometer": {"odometer": {"odometerMeters": metres}},
+        })
+
+    step("INACTIVE", 1000)
+    step("DRIVING", 1000)
+    clock[0] += 25
+    step("INACTIVE", 1000)
+    assert coordinator._post_trip_until == 0.0 and woken[-1] == "short trip ended"
+    step("INACTIVE", 1100)  # it did move
+    assert coordinator._post_trip_until == clock[0] + 300 and woken[-1] == "trip just ended"
+
+
+def test_charging_mode_changes_are_recorded(volvo, monkeypatch):
+    coordinator, _ = _interval_coordinator(volvo, monkeypatch)
+    for mode in ("CHARGING_MODE_UNSPECIFIED", "CHARGING_MODE_FAST", "CHARGING_MODE_FAST"):
+        coordinator._adapt_interval({"battery": {"battery": {"chargingMode": mode}}})
+    lines = [line.split(" ", 1)[1] for line in coordinator.events.lines()]
+    assert [line for line in lines if line.startswith("unmapped")] == [
+        "unmapped field battery.chargingMode: CHARGING_MODE_UNSPECIFIED -> CHARGING_MODE_FAST"
+    ]
+
+
+def test_wakes_count_only_what_cuts_a_wait_short(volvo):
+    import asyncio
+
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator.data = None
+
+    async def scenario():
+        coordinator._stream_wake = asyncio.Event()
+        coordinator._wake_streams("nobody waiting")
+        assert coordinator._stream_wake.is_set()  # still set, for whoever checks next
+        coordinator._stream_wake.clear()
+        waiting = [asyncio.create_task(coordinator._wait_for_wake(coordinator._stream_wake, 5)) for _ in range(2)]
+        await asyncio.sleep(0)
+        coordinator._wake_streams("plugged in")
+        coordinator._wake_streams("command")  # already awake
+        await asyncio.gather(*waiting)
+        assert coordinator._streams_waiting == 0
+        coordinator._stream_wake.clear()
+        try:
+            await coordinator._wait_for_wake(coordinator._stream_wake, 0.001)
+        except TimeoutError:
+            pass
+        assert coordinator._streams_waiting == 0  # a wait that ran out is over too
+
+    asyncio.run(scenario())
+    assert coordinator.stream_pacing()["wakes"] == {"plugged in": 1}
+
+
+def test_routine_lines_stay_out_of_the_event_history(volvo):
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator._event("%s stream: routine", "battery", keep=False)
+    coordinator._event("%s stream: unusual", "battery")
+    assert [line.split(" ", 1)[1] for line in coordinator.events.lines()] == ["battery stream: unusual"]

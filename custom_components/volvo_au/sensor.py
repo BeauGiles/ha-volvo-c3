@@ -313,7 +313,8 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         suggested_display_precision=0,
         device_class=SensorDeviceClass.DURATION,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda s: charge_minutes(s, "estimatedChargingTimeMinutesToMinimumSoc"),
+        # 0 means nothing is charging towards a minimum SoC, so it shows as unknown.
+        value_fn=lambda s: charge_minutes(s, "estimatedChargingTimeMinutesToMinimumSoc") or None,
     ),
     VolvoSensorDescription(
         key="charging_status",
