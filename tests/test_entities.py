@@ -574,7 +574,10 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
     assert by_key["time_to_target"].entity_category is EntityCategory.DIAGNOSTIC
 
     unplugged = {"battery": {"battery": {"batteryChargeLevelPercentage": 80}}}
-    for key in ("time_to_full", "time_to_target", "time_to_min_soc"):
+    assert by_key["time_to_target"].value_fn(unplugged) is None  # 0: no trip needs a charge
+    zero = {"battery": {"battery": {"estimatedChargingTimeMinutesToTargetDistance": 0}}}
+    assert by_key["time_to_target"].value_fn(zero) is None
+    for key in ("time_to_full", "time_to_min_soc"):
         assert by_key[key].value_fn(unplugged) == 0  # JSON leaves out zeros; Polestar shows 0 min too
         assert by_key[key].value_fn({"battery": {}}) is None  # no reply at all stays unknown
 
@@ -1759,10 +1762,10 @@ def test_charging_alone_keeps_only_the_battery_and_climate_streams_live(volvo, m
     assert coordinator.stream_pacing()["lively_now"] == "charging"
     # Anything else happening while it charges still keeps every stream live.
     waits.clear()
-    coordinator.data = {**charging, "exterior": {"exterior": {"frontLeftDoor": "OPEN_STATUS_OPEN"}}}
+    coordinator.data = {**charging, "parking_climatization": {"parkingClimatization": {"runningStatus": "RUNNING_STATUS_ON"}}}
     asyncio.run(coordinator._reconnect_pause("availability", 30.0))
     assert waits == []
-    assert coordinator.stream_pacing()["lively_now"] == "open: frontLeftDoor"
+    assert coordinator.stream_pacing()["lively_now"] == "climate running"
 
 
 def test_battery_updates_while_charging_do_not_wake_the_parked_streams(volvo, monkeypatch):
@@ -1905,7 +1908,7 @@ def test_the_active_reason_names_what_is_happening(volvo):
     reason = (from_polltiers or volvo.coordinator).active_reason
     assert reason({"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}) is None
     assert reason({"availability": {"availability": {"usageMode": "USAGE_MODE_CONVENIENCE"}}}) == "usage mode convenience"
-    assert reason({"exterior": {"exterior": {"tailgate": "OPEN_STATUS_OPEN"}}}) == "open: tailgate"
+    assert reason({"exterior": {"exterior": {"tailgate": "OPEN_STATUS_OPEN"}}}) is None
     assert reason({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}) == "charging"
 
 

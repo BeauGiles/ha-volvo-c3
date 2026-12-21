@@ -20,4 +20,4 @@ See [How updates work](how-updates-work.md) for what the streams and polls shoul
 
 ## What it leaves out
 
-The VIN (replaced everywhere it appears), registration plate, location, sign-in tokens and keys, battery pack serial number and Plug & Charge ID. The event history holds no VIN, position or other identifiers.
+The VIN (replaced everywhere it appears), registration plate, location, sign-in tokens and keys, battery pack serial number and Plug & Charge ID. The car's visual id and picture links, which show how it was built (paint, wheels, trim), are kept. The event history holds no VIN, position or other identifiers.

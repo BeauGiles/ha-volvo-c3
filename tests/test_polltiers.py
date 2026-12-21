@@ -111,14 +111,21 @@ def test_plugged_in_but_not_charging_is_not_active():
     assert polltiers.is_active(plugged) is False
 
 
-def test_charging_or_something_open_or_in_use_is_active():
+def test_charging_or_in_use_is_active():
     assert polltiers.is_active({"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}) is True
-    assert polltiers.is_active({"exterior": {"exterior": {"frontLeftDoor": "DOOR_OPEN"}}}) is True
     assert polltiers.is_active({"availability": {"availability": {"usageMode": "USAGE_MODE_DRIVING"}}}) is True
     assert polltiers.is_active({"availability": {"availability": {"usageMode": "USAGE_MODE_CONVENIENCE"}}}) is True
     assert polltiers.is_active({"parking_climatization": {"parkingClimatization": {"runningStatus": "RUNNING_STATUS_ON"}}}) is True
     assert polltiers.is_active({"availability": {"availability": {"usageMode": "USAGE_MODE_ABANDONED"}}}) is False
     assert polltiers.is_active({}) is False
+
+
+def test_something_left_open_is_not_active():
+    for key in ("frontLeftDoor", "frontLeftWindow", "sunroof", "hood", "tailgate", "tankLid"):
+        for state in ("OPEN_STATUS_OPEN", "OPEN_STATUS_AJAR"):
+            ext = {key: state}
+            assert polltiers.is_active({"exterior": {"exterior": ext}}) is False, key
+            assert polltiers.active_reason({"exterior": {"exterior": {**ext, "alarm": "ALARM_STATUS_TRIGGERED"}}}) == "alarm: alarm"
 
 
 def test_charging_counts_unless_a_stream_pushes_it():

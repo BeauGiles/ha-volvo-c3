@@ -234,7 +234,7 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 
 Before 0.5.14 the poll defaults were 300 and 60 seconds; a value you saved yourself is kept.
 
-The car counts as active while charging (unless a battery stream already pushes the charge level), with a door or window open, with the climate on, while in use (usage mode Convenience, Active, Driving, Engine on or Engine off), and for 5 minutes after a trip. Being unlocked, plugged in or Inactive (which both cars report while charging) does not count.
+The car counts as active while charging (unless a battery stream already pushes the charge level), with the climate on, while in use (usage mode Convenience, Active, Driving, Engine on or Engine off), and for 5 minutes after a trip. Being unlocked, plugged in, left with a door, window, bonnet or boot open, or Inactive (which both cars report while charging) does not count.
 
 ### Climate timers
 
