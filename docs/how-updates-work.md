@@ -23,10 +23,12 @@ Data that changes slowly is read less often than the poll:
 | Weather and health | Every 15 minutes (5 while in use) |
 | Fuel | Every 15 minutes (every poll while in use, and for 5 minutes after a trip) |
 | Charge and climate timer settings | The **Settings check interval** option while parked and unplugged; every 5 minutes while in use or plugged in |
-| Parked location | Polled, not streamed: every 15 minutes (every poll while in use, and 1 and 3 minutes after a trip ends) |
+| Parked location | Polled, not streamed: every 15 minutes (every poll while in use, and 1 and 3 minutes after a trip ends¹) |
 | Charge now override | Every poll while plugged in, hourly otherwise |
 | Software updates, outside air quality and pollen | Hourly |
 | Car record (capabilities) | Daily |
+
+1. Under a minute of driving counts as a trip only once the odometer has moved.
 
 - **Refresh** reads all of it at once.
 - After a command, only what that command changes is re-read, at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change.
@@ -37,4 +39,4 @@ Data that changes slowly is read less often than the poll:
 > [!NOTE]
 > None of this polling wakes the car. Volvo's cloud reads cached telemetry that the car pushes opportunistically.
 
-For what one car actually did, see [Diagnostics](diagnostics.md): its event history shows each stream connecting and closing, and each poll interval change.
+For what one car actually did, see [Diagnostics](diagnostics.md): its event history shows each pushed change, stream failure and poll interval change, and it counts every connection.
