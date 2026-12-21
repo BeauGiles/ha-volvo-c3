@@ -46,6 +46,7 @@ from .livestream import (
     LOOKOUT_RECONNECT_SECONDS,
     LOOKOUT_STREAMS,
     PARKED_RECONNECT_SECONDS,
+    LOOKOUT_LIVELY_SECONDS,
     PARKED_WAITS,
     PROVEN_AFTER_SECONDS,
     STALE_POLL_INTERVALS,
@@ -629,7 +630,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if now - getattr(self, "_last_command_at", 0.0) < PARKED_RECONNECT_SECONDS:
             return "command in the last 5 min"
         if getattr(self, "_activity_until", 0.0) > now:
-            return f"lookout change in the last 5 min ({getattr(self, '_activity_cause', '?')})"
+            return f"lookout change in the last 3 min ({getattr(self, '_activity_cause', '?')})"
         if getattr(self, "_post_trip_until", 0.0) > now:
             return "trip ended in the last 5 min"
         if self.data is None:
@@ -930,7 +931,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if name in LOOKOUT_STREAMS and previous and _lookout_view(previous) != _lookout_view(frame):
             # A door, lock or the alarm changed: someone is at the car. Keep every stream live for a
             # while and reconnect the waiting ones now.
-            self._activity_until = time.time() + PARKED_RECONNECT_SECONDS
+            self._activity_until = time.time() + LOOKOUT_LIVELY_SECONDS
             self._activity_cause = _lookout_change(previous, frame)
             self._event("lookout change: %s", self._activity_cause)
             self._wake_streams(f"lookout: {self._activity_cause}")

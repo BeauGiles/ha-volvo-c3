@@ -8,7 +8,9 @@ Dates are 2026.
 
 ### Changed
 
-- A door, window, sunroof, bonnet or boot left open no longer counts as the car being active, so a parked car keeps its slower updates. On 21 December a window left open for 2 hours kept every stream reconnecting every 2 minutes, about twice the usual number of connections. Opening or closing something still shows as before, and keeps the streams quick for 5 minutes.
+- A door, window, sunroof, bonnet or boot left open no longer counts as the car being active, so a parked car keeps its slower updates. On 21 December a window left open for 2 hours kept every stream reconnecting every 2 minutes, about twice the usual number of connections. Opening or closing something still shows as before, and keeps the streams quick for 3 minutes.
+- While parked, the odometer and air purification streams reconnect after 15 minutes instead of 5. A trip ending or climate starting still wakes them at once.
+- A door or lock change keeps the streams quick for 3 minutes instead of 5.
 - **Time to charge for trip** and **Time to minimum SoC** show as unknown instead of 0 when the car gives no time, which is whenever no trip needs a charge or no minimum SoC applies.
 - The diagnostics download keeps the car's visual id and its picture links whole.
 - The diagnostics event history leaves out routine stream reconnects, which happen every 2 minutes or so and filled most of its 5,000 lines, so it covers a full day. The first connection, early closes, failures and recoveries are still listed.

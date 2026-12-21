@@ -32,10 +32,17 @@ LOOKOUT_RECONNECT_SECONDS = 30.0
 BATTERY_PARKED_RECONNECT_SECONDS = 30.0
 # Climate started from the phone or by a timer shows on no other stream, so that one waits this long while parked.
 CLIMATE_PARKED_RECONNECT_SECONDS = 60.0
+# The odometer and air purification don't change while parked and untouched, so they wait this long. A trip ending and
+# climate starting wake every stream, so they end the wait at once.
+QUIET_PARKED_RECONNECT_SECONDS = 900.0
+# A door or lock change keeps every stream live for this long: someone is at the car.
+LOOKOUT_LIVELY_SECONDS = 180.0
 # While parked, how long each stream waits before reconnecting; PARKED_RECONNECT_SECONDS if not listed.
 PARKED_WAITS = {
     "battery": BATTERY_PARKED_RECONNECT_SECONDS,
     "parking_climatization": CLIMATE_PARKED_RECONNECT_SECONDS,
+    "odometer": QUIET_PARKED_RECONNECT_SECONDS,
+    "pre_cleaning": QUIET_PARKED_RECONNECT_SECONDS,
 }
 # The streams charging alone keeps live; the rest keep their parked waits. A battery update arrives every few seconds
 # to minutes while charging, and waking every stream for each one reconnected them all every 2 minutes (19 Dec 2026).
