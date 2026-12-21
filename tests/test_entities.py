@@ -2067,3 +2067,10 @@ def test_wakes_count_only_what_cuts_a_wait_short(volvo):
 
     asyncio.run(scenario())
     assert coordinator.stream_pacing()["wakes"] == {"plugged in": 1}
+
+
+def test_routine_lines_stay_out_of_the_event_history(volvo):
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator._event("%s stream: routine", "battery", keep=False)
+    coordinator._event("%s stream: unusual", "battery")
+    assert [line.split(" ", 1)[1] for line in coordinator.events.lines()] == ["battery stream: unusual"]
