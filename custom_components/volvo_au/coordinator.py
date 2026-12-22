@@ -226,6 +226,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Sections a live stream has delivered; a failed or empty poll keeps their value.
         self._streamed: set[str] = set()
         self.stream_policies: dict[str, StreamPolicy] = {}
+        # The charging error listener's counts, for diagnostics. Not in stream_policies: polls and restarts go by those.
+        self.errors_policy = StreamPolicy()
         # The last 24 hours of stream, usage mode and poll events, for diagnostics (see events.py).
         self.events = EventHistory()
         # The active poll is never slower than the idle one.
@@ -577,7 +579,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if reason is not None:
             self._wake_streams(reason)
         # A proven battery stream pushes the charge level, so charging alone doesn't need the faster poll.
-        if post_trip or is_active(snap, charging_counts=not self._stream_proven("battery")):
+        active = post_trip or is_active(snap, charging_counts=not self._stream_proven("battery"))
+        if active:
             seconds = float(self._active_interval)
         elif self._unreachable_since is not None and now - self._unreachable_since >= UNREACHABLE_AFTER_SECONDS:
             seconds = max(float(self._idle_interval), min(self._idle_interval * UNREACHABLE_FACTOR, UNREACHABLE_MAX_SECONDS))
@@ -586,7 +589,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         seconds = max(seconds, self.client.rate_limit.remaining())
         self.update_interval = timedelta(seconds=seconds)
         if self.update_interval != previous:
-            self._event("poll interval now %.0f s", seconds)
+            self._event("poll interval now %.0f s (%s)", seconds, "active" if active else "idle")
         return self.update_interval != previous
 
     # ----- live update streams -----
@@ -935,15 +938,21 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._wait_until_errors_matter()
             started = time.monotonic()
             self._errors_connected = True
+            policy = self.__dict__.setdefault("errors_policy", StreamPolicy())
+            policy.connection_opened()
+            lines = 0
             try:
                 try:
                     async for frame in self.client.stream_errors():
+                        lines += 1
+                        policy.line_received(lines, time.time())
                         if isinstance(frame, dict) and frame:
                             _LOGGER.info("Volvo reported a charging or climate timer error: %s", frame)
                             self._event("charging_error stream: an error was reported")
                             self._apply_stream_frame("charging_error", frame)
                 finally:
                     self._errors_connected = False
+                    policy.silent_connection_ended(time.monotonic() - started)
             except asyncio.CancelledError:
                 raise
             except TimeoutError:  # includes aiohttp's read timeout: silent for the whole idle timeout

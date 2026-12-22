@@ -6,6 +6,12 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- The diagnostics download includes the last command sent from Home Assistant (`last_command`): what it was, how Volvo answered and when.
+- `streams` in the diagnostics includes the charging error listener (`charging_error`): how often it has connected, how long the last connection lasted and when an error last arrived.
+- Poll interval changes in the event history say whether the car is `active` or `idle`.
+
 ## 0.6.5b6 (22 December)
 
 Updating needs nothing: no entity IDs change.

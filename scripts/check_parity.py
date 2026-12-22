@@ -23,6 +23,7 @@ SHARED_DIAGNOSTICS_KEYS = (
     "climate_timers",
     "event_history",
     "extra_reads",
+    "last_command",
     "last_line_at",
     "live_updates",
     "proven",

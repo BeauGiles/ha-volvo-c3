@@ -142,6 +142,14 @@ class StreamPolicy:
         self._backoff = min(self._backoff * 2, BACKOFF_MAX)
         return delay
 
+    def silent_connection_ended(self, seconds: float) -> None:
+        """For the charging error stream, which says nothing while all is well: only keeps the counts. Its listener
+        decides when to reconnect, and a short, empty connection doesn't make it a one-off snapshot."""
+        self.connected = False
+        self.last_connection_seconds = seconds
+        if seconds >= PROVEN_AFTER_SECONDS:
+            self.proven = True
+
     def connection_went_quiet(self, lines: int, seconds: float) -> float:
         """The connection timed out after a long silence. For a stream that has delivered, that is a normal end
         (nothing changed on a parked car), so reconnect at once; otherwise it counts as a failure."""
