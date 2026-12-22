@@ -36,6 +36,8 @@ class _Timers:
         self.pending = []
 
     def call_later(self, hass, delay, action):
+        # Home Assistant runs an unmarked function on a worker thread, where writing state raises
+        assert getattr(action, "_hass_callback", False)
         timer = SimpleNamespace(delay=delay, action=action, cancelled=False)
         self.pending.append(timer)
 

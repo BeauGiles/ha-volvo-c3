@@ -51,6 +51,12 @@ class EntityDescription:
     name: Any = None
 
 
+def _callback(func: Any) -> Any:
+    """Mark a function as Home Assistant's ``@callback`` does, so tests can check the marker."""
+    func._hass_callback = True
+    return func
+
+
 class _AnyAttr(type):
     """Lets ``SensorDeviceClass.BATTERY`` style lookups on a placeholder class return a value."""
 
@@ -121,7 +127,7 @@ def _install(monkeypatch: Any) -> None:
     )
     for name in names:
         monkeypatch.setitem(sys.modules, name, _AnyModule(name))
-    sys.modules["homeassistant.core"].callback = lambda func: func
+    sys.modules["homeassistant.core"].callback = _callback
     sys.modules["homeassistant.components.calendar"].CalendarEntityFeature = enum.IntFlag(
         "CalendarEntityFeature", ["CREATE_EVENT", "DELETE_EVENT", "UPDATE_EVENT"]
     )
