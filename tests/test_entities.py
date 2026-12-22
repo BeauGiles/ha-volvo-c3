@@ -2168,3 +2168,92 @@ def test_a_reading_that_differs_always_names_a_change(volvo):
     changes = volvo.coordinator._lookout_changes
     assert changes({"hood": None}, {}) == ["value: {'hood': None} -> {}"]  # never empty when they differ
     assert changes({"hood": "OPEN_STATUS_CLOSED"}, {"hood": "OPEN_STATUS_CLOSED"}) == []
+
+
+def _charging(amps=6, status="CHARGING_STATUS_CHARGING"):
+    battery = {"chargingStatus": status}
+    if amps:
+        battery["chargingCurrentAmps"] = amps  # JSON leaves out zeros
+    return {"battery": {"battery": battery}}
+
+
+def _phases_coordinator(volvo, monkeypatch, replies):
+    coordinator, clock = _interval_coordinator(volvo, monkeypatch)
+    coordinator.data, reads, sleeps = {}, [], []
+    coordinator.async_update_listeners = lambda: None
+    coordinator.client.vin = "VIN"
+
+    async def read():
+        reply = replies[len(reads)]
+        reads.append(reply)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply() if callable(reply) else reply
+
+    async def sleep(seconds):
+        sleeps.append(seconds)
+
+    def run(coro, name):
+        import asyncio
+
+        asyncio.run(coro)
+
+    coordinator.client.get_battery_field_32 = read
+    coordinator.hass = type("H", (), {"async_create_background_task": lambda self, coro, name: run(coro, name)})()
+    monkeypatch.setattr(volvo.coordinator.asyncio, "sleep", sleep)
+    return coordinator, reads, sleeps
+
+
+def test_phases_are_read_once_each_time_the_car_starts_drawing_current(volvo, monkeypatch):
+    coordinator, reads, _ = _phases_coordinator(volvo, monkeypatch, [3, 1])
+    coordinator._watch_charging_phases(_charging(amps=0))  # charging, but no current yet
+    assert reads == []
+    coordinator._watch_charging_phases(_charging())
+    coordinator._watch_charging_phases(_charging(amps=16))
+    assert reads == [3] and coordinator.charging_phases == 3
+    coordinator._watch_charging_phases(_charging(amps=0))  # the charger pauses to change phases
+    assert coordinator.charging_phases is None
+    coordinator._watch_charging_phases(_charging(amps=19))
+    assert reads == [3, 1] and coordinator.charging_phases == 1
+    coordinator._watch_charging_phases(_charging(status="CHARGING_STATUS_IDLE"))
+    assert coordinator.charging_phases is None
+
+
+def test_only_1_and_3_are_shown_as_phases(volvo, monkeypatch):
+    for value in (4, 0, None):
+        coordinator, reads, _ = _phases_coordinator(volvo, monkeypatch, [value])
+        coordinator._watch_charging_phases(_charging())
+        coordinator._watch_charging_phases(_charging())
+        assert len(reads) == 1 and coordinator.charging_phases is None  # an answer, so it isn't asked again
+
+
+def test_a_failed_phases_read_is_tried_again_a_few_times(volvo, monkeypatch):
+    coordinator, reads, sleeps = _phases_coordinator(volvo, monkeypatch, [RuntimeError("boom"), 3])
+    coordinator._watch_charging_phases(_charging())
+    assert coordinator.charging_phases == 3 and sleeps == [60.0]
+    coordinator, reads, sleeps = _phases_coordinator(volvo, monkeypatch, [RuntimeError("boom")] * 5)
+    coordinator._watch_charging_phases(_charging())
+    assert len(reads) == 3 and coordinator.charging_phases is None
+
+
+def test_a_phases_reply_after_the_charge_stopped_is_dropped(volvo, monkeypatch):
+    def stops_meanwhile():
+        coordinator._watch_charging_phases(_charging(amps=0))
+        return 3
+
+    coordinator, _, _ = _phases_coordinator(volvo, monkeypatch, [stops_meanwhile])
+    coordinator._watch_charging_phases(_charging())
+    assert coordinator.charging_phases is None
+
+
+def test_charging_current_has_the_phases_and_the_other_readings_do_not(volvo):
+    from types import SimpleNamespace
+
+    def sensor(key):
+        entity = volvo.sensor.VolvoChargingReadingSensor.__new__(volvo.sensor.VolvoChargingReadingSensor)
+        entity.entity_description = next(d for d in volvo.sensor.SENSORS if d.key == key)
+        entity.coordinator = SimpleNamespace(data={}, car_info={}, charging_phases=3)
+        return entity
+
+    assert sensor("charging_current").extra_state_attributes == {"phases": 3}
+    assert sensor("charging_power").extra_state_attributes is None

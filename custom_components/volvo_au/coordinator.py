@@ -88,6 +88,7 @@ from .powertrain import (
     capability,
     has_charging,
     has_combustion_engine,
+    is_charging,
     sections_without_data,
     supports_engine_remote_start,
 )
@@ -171,6 +172,9 @@ def _lookout_changes(previous: Any, current: Any, path: str = "") -> list[str]:
 
 # Charging errors: listen while plugged in, or for this long after a command (2 or 3 connections of ~2 minutes).
 ERRORS_AFTER_COMMAND_SECONDS = 300.0
+# Reading the charging phases when a charge starts: tries, and the wait between them.
+PHASES_READ_ATTEMPTS = 3
+PHASES_RETRY_SECONDS = 60.0
 # While neither applies, re-check this often (a timer, not a request); plugging in or a command wakes it at once.
 ERRORS_RECHECK_SECONDS = 60.0
 
@@ -217,6 +221,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._stream_wake = asyncio.Event()
         # The charging error listener's own wake (see _wait_until_errors_matter).
         self._errors_wake = asyncio.Event()
+        # 1 or 3 while charging on AC, else None (see _watch_charging_phases).
+        self.charging_phases: int | None = None
         # Sections a live stream has delivered; a failed or empty poll keeps their value.
         self._streamed: set[str] = set()
         self.stream_policies: dict[str, StreamPolicy] = {}
@@ -518,6 +524,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._event("usage mode changed: %s -> %s", self.__dict__.get("_last_usage") or "none", usage)
             self._last_usage = usage
         self._watch_unmapped_fields(snap)
+        self._watch_charging_phases(snap)
         # Detect the end of a trip: the car stops being driven. It goes DRIVING -> INACTIVE as soon as it's
         # parked and only reaches ABANDONED minutes later, so waiting for ABANDONED started too late. For 5 minutes
         # the car counts as active, and the parked location is re-read 1 and 3 minutes in.
@@ -701,6 +708,43 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if isinstance(reading, dict) and reading:
                 for line in watch.changes(section, {name: reading[name] for name in names if name in reading}):
                     self._event("%s", line)
+
+    def _watch_charging_phases(self, snap: dict[str, Any]) -> None:
+        """Read the number of phases once each time the car starts drawing current, and forget it when it stops.
+
+        The JSON the battery stream sends leaves the field out, so it takes a request of its own. A charger that changes
+        phases stops the current first, so once per start is enough.
+        """
+        battery = (snap.get("battery") or {}).get("battery") or {}
+        if not (is_charging(snap) and battery.get("chargingCurrentAmps")):
+            self.charging_phases = None
+            self._phases_start = None
+            return
+        if self.__dict__.get("_phases_start") is None and self.hass is not None:
+            self.charging_phases = None
+            start = self._phases_start = object()
+            self.hass.async_create_background_task(
+                self._read_charging_phases(start), name=f"volvo-{self.client.vin}-charging-phases"
+            )
+
+    async def _read_charging_phases(self, start: object) -> None:
+        """``start`` is the charge this read is for: a reply that comes after it stopped is dropped."""
+        for attempt in range(PHASES_READ_ATTEMPTS):
+            if attempt:
+                await asyncio.sleep(max(PHASES_RETRY_SECONDS, self.client.rate_limit.remaining()))
+            if self._phases_start is not start:
+                return
+            try:
+                value = await self.client.get_battery_field_32()
+            except Exception as err:  # noqa: BLE001 - an extra detail: it must never disturb the battery readings
+                _LOGGER.debug("Reading the charging phases failed: %s", err)
+                continue
+            if self._phases_start is not start:
+                return
+            self._event("charging started, battery.unknown_32: %s", "not sent" if value is None else value)
+            self.charging_phases = value if value in (1, 3) else None
+            self.async_update_listeners()
+            return
 
     def _event(self, line: str, *args: Any, keep: bool = True) -> None:
         """Add to the diagnostics event history (unless ``keep`` is False), and to the debug log. No identifiers or
