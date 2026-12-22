@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.5b8 (23 December)
+
+Updating needs nothing: no entity IDs change.
+
 ### Fixed
 
 - **Charging status** changes from `charging` to `idle` 15 seconds after charging stops, as intended. Home Assistant rejected that update and logged a thread error, so the sensor kept showing `charging` until the car's next update. This began on 30 November.
