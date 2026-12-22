@@ -29,7 +29,7 @@ from homeassistant.const import (
     UnitOfTime,
 )
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
@@ -950,6 +950,7 @@ class VolvoChargingStatusSensor(VolvoSensor):
         self._shown = raw
         super()._handle_coordinator_update()
 
+    @callback
     def _hold_over(self, _now: Any) -> None:
         self._cancel_hold = None
         self._shown = self._latest()
