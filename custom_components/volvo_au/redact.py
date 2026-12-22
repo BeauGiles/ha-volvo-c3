@@ -18,6 +18,11 @@ REDACTED = "**REDACTED**"
 _AIR_QUALITY_KEY = "air_quality"
 
 
+def vin_tail(vin: Any) -> str:
+    """The last 6 characters of the VIN, for logs: enough to tell two cars apart, and already in the device name."""
+    return str(vin or "?")[-6:]
+
+
 def redact(
     value: Any, *, vin: str | None = None, secrets: tuple[str, ...] = (), keep: frozenset[str] = frozenset()
 ) -> Any:

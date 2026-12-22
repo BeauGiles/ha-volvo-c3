@@ -79,6 +79,7 @@ from .climate import CLIMATE_START_LAG, EarlyStopWatch
 from .commands import skipped
 from .climate_timers import max_timers, timers as climate_timer_list
 from . import climate as climate_state
+from .redact import vin_tail
 from .trips import TripWatch
 from .powertrain import (
     CHARGING_SECTIONS,
@@ -153,16 +154,19 @@ def _lookout_view(value: Any) -> Any:
     return value
 
 
-def _lookout_change(previous: Any, current: Any, path: str = "") -> str:
-    """The first field the lookout saw change, as ``path: old -> new``, for diagnostics."""
+def _lookout_changes(previous: Any, current: Any, path: str = "") -> list[str]:
+    """Every field the lookout saw change, each as ``path: old -> new``, for diagnostics. One reading can carry
+    several (the car unlocks and a door opens)."""
     a, b = _lookout_view(previous), _lookout_view(current)
     if isinstance(a, dict) and isinstance(b, dict):
-        for key in sorted(set(a) | set(b)):
-            if a.get(key) != b.get(key):
-                return _lookout_change(a.get(key), b.get(key), f"{path}.{key}" if path else key)
-    if a != b:
-        return f"{path or 'value'}: {a} -> {b}"
-    return "?"
+        lines = [
+            line
+            for key in sorted(set(a) | set(b))
+            for line in _lookout_changes(a.get(key), b.get(key), f"{path}.{key}" if path else key)
+        ]
+        if lines:
+            return lines  # else equal, or a key that is missing in one and None in the other: the line below
+    return [f"{path or 'value'}: {a} -> {b}"] if a != b else []
 
 
 # Charging errors: listen while plugged in, or for this long after a command (2 or 3 connections of ~2 minutes).
@@ -193,7 +197,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(
             hass,
             _LOGGER,
-            name=f"{DOMAIN} {client.vin}",
+            name=f"{DOMAIN} {vin_tail(client.vin)}",
             update_interval=timedelta(seconds=idle_interval),
         )
         self._idle_interval = idle_interval
@@ -211,6 +215,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._stream_tasks: dict[str, asyncio.Task[None]] = {}
         # Set when something happens (a command, the car waking, plugging in): ends a parked reconnect wait early.
         self._stream_wake = asyncio.Event()
+        # The charging error listener's own wake (see _wait_until_errors_matter).
+        self._errors_wake = asyncio.Event()
         # Sections a live stream has delivered; a failed or empty poll keeps their value.
         self._streamed: set[str] = set()
         self.stream_policies: dict[str, StreamPolicy] = {}
@@ -323,7 +329,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         watch = self.__dict__.get("_early_stop")
         if watch is None or not watch.should_resend(time.monotonic(), self.data):
             return False
-        _LOGGER.info("Volvo %s started climate after it was asked to stop; sending the stop again", self.client.vin)
+        _LOGGER.info("Volvo %s started climate after it was asked to stop; sending the stop again", vin_tail(self.client.vin))
         self.hass.async_create_background_task(
             self._resend_climate_stop(), name=f"volvo-{self.client.vin}-climate-stop-again"
         )
@@ -667,7 +673,9 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             wake = self._stream_wake
             wake.clear()  # while driving every stream reconnects at once, so no parked wait is cut short here
             try:
-                await self._wait_for_wake(wake, DRIVING_RECHECK_SECONDS)
+                # Not _wait_for_wake: nearly every reading while driving ends this wait, and the stream is held, not
+                # parked, so it isn't a wake to count or log.
+                await asyncio.wait_for(wake.wait(), timeout=DRIVING_RECHECK_SECONDS)
             except TimeoutError:
                 pass
             await asyncio.sleep(0)
@@ -718,6 +726,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return f"usage mode {mode}, {status}" + ("" if status == "AVAILABLE" else f" ({reason})")
 
     def _wake_streams(self, reason: str = "other") -> None:
+        if (errors_wake := self.__dict__.get("_errors_wake")) is not None:
+            errors_wake.set()
         wake = self.__dict__.get("_stream_wake")
         if wake is None:
             return
@@ -853,14 +863,21 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return bool(tiers is not None and tiers.plugged_in)
 
     async def _wait_until_errors_matter(self) -> None:
-        while not self._errors_matter():
-            wake = self._stream_wake
+        """Wait until charging errors matter, re-checked on every wake and every ERRORS_RECHECK_SECONDS.
+
+        It has its own event, cleared before each wait. The streams' shared one stays set until a stream next
+        reconnects, up to 2 minutes, and waiting on an event that is already set returns at once: until 0.6.5b5 this
+        loop then kept a processor core busy, mostly in the 5 minutes after a trip.
+        """
+        wake = self.__dict__.setdefault("_errors_wake", asyncio.Event())
+        while True:
+            wake.clear()  # before the check, so a wake after it isn't lost
+            if self._errors_matter():
+                return
             try:
                 await asyncio.wait_for(wake.wait(), timeout=ERRORS_RECHECK_SECONDS)
             except TimeoutError:
                 pass
-            if wake.is_set():
-                await asyncio.sleep(0)  # let the waker finish (e.g. note_command setting _last_command_at)
 
     async def _run_error_stream(self) -> None:
         """Listen to the chronos error stream while plugged in or just after a command (see _errors_matter).
@@ -932,8 +949,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # A door, lock or the alarm changed: someone is at the car. Keep every stream live for a
             # while and reconnect the waiting ones now.
             self._activity_until = time.time() + LOOKOUT_LIVELY_SECONDS
-            self._activity_cause = _lookout_change(previous, frame)
-            self._event("lookout change: %s", self._activity_cause)
+            changes = _lookout_changes(previous, frame)
+            self._activity_cause = changes[0]  # one is enough to say why the streams are quick
+            for change in changes:
+                self._event("lookout change: %s", change)
             self._wake_streams(f"lookout: {self._activity_cause}")
         data = {**self.data, name: frame}
         self.data = data

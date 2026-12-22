@@ -136,10 +136,14 @@ def charge_minutes(snap: dict[str, Any], field: str) -> int | None:
 
 
 def charger_power_status_raw(snap: dict[str, Any]) -> Any:
-    """Volvo's charger power status, with its ``NO_POWER_AVAILABLE`` read as ``no_power``."""
+    """Volvo's charger power status, with its own names for two states read as the ones the sensor uses:
+    ``NO_POWER_AVAILABLE`` is ``no_power`` and ``POWER_AVAILABLE_BUT_NOT_ACTIVATED`` is ``available_but_inactive``
+    (an XC40 just plugged in, 22 Dec 2026)."""
     raw = _path(snap, "battery", "battery", "chargerPowerStatus")
     if isinstance(raw, str) and raw.endswith("NO_POWER_AVAILABLE"):
         return raw[: -len("_AVAILABLE")]
+    if raw == "CHARGER_POWER_STATUS_POWER_AVAILABLE_BUT_NOT_ACTIVATED":
+        return "CHARGER_POWER_STATUS_AVAILABLE_BUT_INACTIVE"
     return raw
 
 
