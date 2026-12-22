@@ -2257,3 +2257,73 @@ def test_charging_current_has_the_phases_and_the_other_readings_do_not(volvo):
 
     assert sensor("charging_current").extra_state_attributes == {"phases": 3}
     assert sensor("charging_power").extra_state_attributes is None
+
+
+def test_the_charging_error_listener_is_counted_like_a_stream(volvo, monkeypatch):
+    import asyncio
+    import importlib
+    import types
+
+    coordinator, _ = _interval_coordinator(volvo, monkeypatch)
+    coordinator.data, coordinator._live_updates, coordinator.stream_policies = None, True, {}
+    coordinator.errors_policy = volvo.coordinator.StreamPolicy()
+    applied = []
+    coordinator._apply_stream_frame = lambda name, frame: applied.append((name, frame))
+    coordinator._errors_matter = lambda: True
+    mono = [0.0]
+    monkeypatch.setattr(volvo.coordinator.time, "monotonic", lambda: mono[0])
+    connections = []
+
+    async def stream_errors():
+        connections.append(1)
+        if len(connections) == 3:
+            await asyncio.Event().wait()  # stays open
+        mono[0] += 120  # silent until the gateway closes it
+        if len(connections) == 2:
+            yield {"error": "TIMER"}
+
+    coordinator.client.stream_errors = stream_errors
+
+    async def scenario():
+        listener = asyncio.create_task(coordinator._run_error_stream())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        listing = diagnostics._stream_diagnostics(coordinator)["charging_error"]
+        listener.cancel()
+        await asyncio.gather(listener, return_exceptions=True)
+        return listing
+
+    diagnostics = importlib.import_module(f"{volvo.coordinator.__package__}.diagnostics")
+    listing = asyncio.run(scenario())
+    assert (listing["connections"], listing["lines_received"], listing["last_connection_s"]) == (3, 1, 120)
+    assert listing["connected"] is True and listing["proven"] is True and listing["snapshot_only"] is False
+    assert listing["last_line_at"] is not None
+    assert applied == [("charging_error", {"error": "TIMER"})]
+    assert coordinator.errors_policy.connected is False  # after it was cancelled
+    assert coordinator.stream_policies == {}  # polls and restarts must not see it
+    coordinator._live_updates = False
+    assert diagnostics._stream_diagnostics(coordinator) == {}
+    assert diagnostics._last_command(types.SimpleNamespace(last_command=None)) is None
+
+
+def test_diagnostics_show_the_last_command(volvo):
+    import importlib
+    import json
+    import types
+    from datetime import UTC, datetime
+
+    diagnostics = importlib.import_module(f"{volvo.coordinator.__package__}.diagnostics")
+    last = {"command": "Lock", "result": "sent", "message": "", "at": datetime(2026, 12, 23, tzinfo=UTC)}
+    shown = diagnostics._last_command(types.SimpleNamespace(last_command=last))
+    assert shown == {"command": "Lock", "result": "sent", "message": "", "at": "2026-12-23T00:00:00+00:00"}
+    json.dumps(shown)
+
+
+def test_poll_interval_changes_say_active_or_idle(volvo, monkeypatch):
+    coordinator, _ = _interval_coordinator(volvo, monkeypatch)
+    coordinator.stream_policies, coordinator._stream_tasks = {}, {}
+    charging = {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING"}}}
+    coordinator._adapt_interval(charging)
+    coordinator._adapt_interval({})
+    lines = [line.split(" ", 1)[1] for line in coordinator.events.lines() if "poll interval" in line]
+    assert lines == ["poll interval now 60 s (active)", "poll interval now 300 s (idle)"]

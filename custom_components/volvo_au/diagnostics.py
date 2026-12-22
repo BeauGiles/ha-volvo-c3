@@ -73,10 +73,24 @@ def _api_call_diagnostics(client: Any) -> dict[str, Any]:
     }
 
 
+def _stream_diagnostics(coordinator: Any) -> dict[str, Any]:
+    """Every stream's counts, the charging error listener's included once live updates have started it."""
+    policies = dict(coordinator.stream_policies)
+    if coordinator._live_updates:
+        policies["charging_error"] = coordinator.errors_policy
+    return {name: policy.summary() for name, policy in policies.items()}
+
+
+def _last_command(client: Any) -> dict[str, Any] | None:
+    """The last command sent from Home Assistant and how Volvo answered, or None before the first."""
+    last = client.last_command
+    return {**last, "at": last["at"].isoformat()} if last else None
+
+
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     coordinator = hass.data[DOMAIN][entry.entry_id]
     vin = entry.data.get(CONF_VIN)
-    streams = {name: policy.summary() for name, policy in coordinator.stream_policies.items()}
+    streams = _stream_diagnostics(coordinator)
     interval = coordinator.update_interval
     car = coordinator.car_info or {}
     secrets = tuple(
@@ -91,6 +105,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
             "entry": {"data": dict(entry.data), "options": dict(entry.options)},
             "car_record": coordinator.car_info,
             "snapshot": coordinator.data,
+            "last_command": _last_command(coordinator.client),
             "polling": {
                 "update_interval_s": interval.total_seconds() if interval else None,
                 "poll_count": getattr(coordinator, "_poll_count", 0),
