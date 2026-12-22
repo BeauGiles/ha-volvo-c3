@@ -901,6 +901,12 @@ class VolvoChargingReadingSensor(VolvoSensor, RestoreEntity):
         return RestoredExtraData({"reported": self._reported})
 
     @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.key != "charging_current":
+            return super().extra_state_attributes
+        return {"phases": getattr(self.coordinator, "charging_phases", None)}  # the current is per phase
+
+    @property
     def native_value(self) -> Any:
         value = super().native_value
         if value is not None:

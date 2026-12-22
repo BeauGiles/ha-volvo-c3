@@ -38,6 +38,7 @@ async def _extra_reads(client: Any) -> dict[str, Any]:
         "car_images": ("/visualizationprovider.ImageUrlService/GetImageUrlCollections", vin_field),
     }
     jobs: dict[str, Any] = {name: client.read_raw(path, body) for name, (path, body) in raw.items()}
+    jobs["battery_grpc"] = client.describe_battery()
     # Silent while there are no errors, so a timeout here is normal.
     jobs["chronos_errors"] = asyncio.wait_for(
         client._ndjson_first_frame("/chronos.services.v1.ErrorService/GetErrors", client._chronos_body()), 5

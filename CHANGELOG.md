@@ -8,6 +8,11 @@ Dates are 2026.
 
 Updating needs nothing: no entity IDs change.
 
+### Added
+
+- **Charging current** has a `phases` attribute: 1 or 3 while charging on AC, otherwise empty. The current is per phase, so 6 A is about 1.4 kW on one phase and 4.3 kW on three. It takes one extra request each time charging starts. Not confirmed on a Volvo yet, so please say if it is empty or doesn't match your charger (see [TESTING.md](TESTING.md)).
+- The diagnostics download includes the battery's raw fields (`battery_grpc`), with those the normal reading leaves out.
+
 ### Fixed
 
 - Home Assistant no longer uses a full processor core for minutes at a time while the car is unplugged and in use or just parked, mostly in the 5 minutes after a trip. The charging error listener was checking over and over instead of waiting. This began on 29 November.

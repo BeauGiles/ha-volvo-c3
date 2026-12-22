@@ -49,6 +49,7 @@ _AIR_QUALITY_RETRY_SECONDS = 86400.0
 
 # Seconds of silence on an open update stream before we give up on that connection and reconnect.
 STREAM_IDLE_TIMEOUT = 900.0
+_BATTERY = "/services.vehiclestates.battery.BatteryService/GetBattery"
 _PARKED_LOCATIONS = "/dtlinternet.DtlInternetService/StreamLastParkedLocations"
 
 
@@ -1080,6 +1081,20 @@ class VolvoClient:
             "/services.vehiclestates.battery.BatteryService/GetBattery",
             self._vid_body(),
         )
+
+    async def get_battery_field_32(self) -> int | None:
+        """Battery field 32, likely the number of charging phases (see chronos.battery_field_32_from_reply)."""
+        return chronos.battery_field_32_from_reply(await self._grpc_first_frame(_BATTERY, self._battery_request()))
+
+    async def describe_battery(self) -> Any:
+        """The battery as the car sends it, field by field, with what the JSON reply leaves out (for diagnostics)."""
+        reply = await self.read_raw(_BATTERY, self._battery_request())
+        return reply.get("unknown_3", "no battery in the reply") if isinstance(reply, dict) else reply
+
+    def _battery_request(self) -> bytes:
+        """VehicleRequest: 1 = id, 2 = vin."""
+        body = self._vid_body()
+        return self._pb_len_delim(1, body["id"].encode("ascii")) + self._pb_len_delim(2, body["vin"].encode("ascii"))
 
     async def get_fuel(self) -> dict[str, Any] | None:
         """Fuel amount, fuel range and average fuel consumption (petrol, diesel and plug-in hybrid cars).

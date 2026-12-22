@@ -161,3 +161,12 @@ def test_cabin_air_filter_rating():
     assert chronos.air_filter_health({"airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_UNSPECIFIED"}) is None
     assert chronos.air_filter_health({"airFilterHealthStatus": "AIR_FILTER_HEALTH_STATUS_SOMETHING_NEW"}) is None
     assert chronos.air_filter_needs_replacing(None) is None
+
+
+def test_battery_field_32_is_read_from_the_raw_reply():
+    # GetBatteryResponse: 1 id, 2 vin, 3 battery. Field 7 is the charging status.
+    battery = _f(7, 1) + _f(32, 3)
+    assert chronos.battery_field_32_from_reply(_f(1, "id") + _f(2, "MYVIN") + _f(3, battery)) == 3
+    assert chronos.battery_field_32_from_reply(_f(1, "id") + _f(3, _f(7, 1))) is None  # not sent
+    assert chronos.battery_field_32_from_reply(_f(32, 3)) is None  # not in the battery
+    assert chronos.battery_field_32_from_reply(None) is None
