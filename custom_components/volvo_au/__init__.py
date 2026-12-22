@@ -33,6 +33,7 @@ from .const import (
 from .coordinator import VolvoCoordinator
 from . import car_actions, timer_actions
 from .polltiers import migrated_interval_options
+from .redact import vin_tail
 from .volvo_api import VolvoClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -206,8 +207,8 @@ async def _migrate_model_info(
     car = next((c for c in cars if c.get("vin") == data[CONF_VIN]), None)
     if car is None:
         _LOGGER.debug(
-            "Model info migration: VIN %s not found in list_cars() response",
-            data[CONF_VIN],
+            "Model info migration: car %s not found in list_cars() response",
+            vin_tail(data[CONF_VIN]),
         )
         return data
 
@@ -220,7 +221,7 @@ async def _migrate_model_info(
     hass.config_entries.async_update_entry(entry, data=new_data)
     _LOGGER.info(
         "Backfilled model info for %s: %s %s",
-        data[CONF_VIN],
+        vin_tail(data[CONF_VIN]),
         car.get("modelName"),
         car.get("modelYear"),
     )

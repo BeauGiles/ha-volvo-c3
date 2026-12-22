@@ -592,6 +592,10 @@ def test_charge_time_and_climate_sensors_match_polestar(monkeypatch):
                                               "chargerPowerStatus": "CHARGER_POWER_STATUS_NO_POWER_AVAILABLE"}}}
     assert by_key["charging_type"].value_fn(unplugged_xc40) == "none"
     assert by_key["charger_power_status"].value_fn(unplugged_xc40) == "no_power"
+    # Just plugged in, before the charge starts (an XC40's log, 22 December).
+    just_plugged_in = {"battery": {"battery": {
+        "chargerPowerStatus": "CHARGER_POWER_STATUS_POWER_AVAILABLE_BUT_NOT_ACTIVATED"}}}
+    assert by_key["charger_power_status"].value_fn(just_plugged_in) == "available_but_inactive"
 
     def climate(**pc):
         return {"parking_climatization": {"parkingClimatization": pc}}
@@ -2086,3 +2090,81 @@ def test_a_door_or_lock_change_keeps_the_streams_live_for_3_minutes(volvo, monke
     assert coordinator._streams_lively("availability") is True
     clock[0] += 2
     assert coordinator._streams_lively("availability") is False
+
+
+def test_the_charging_error_listener_waits_quietly_while_the_streams_wake_stays_set(volvo):
+    # 22 December: the streams' wake stays set until one of them reconnects, and the listener spun on it, keeping a
+    # processor core busy after every trip.
+    import asyncio
+
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator.data = None
+    checks = []
+    matters = [False]
+
+    def errors_matter():
+        checks.append(1)
+        return matters[0]
+
+    coordinator._errors_matter = errors_matter
+
+    async def scenario():
+        coordinator._stream_wake = asyncio.Event()
+        coordinator._wake_streams("before it listens")
+        listener = asyncio.create_task(coordinator._wait_until_errors_matter())
+        await asyncio.sleep(0)
+        coordinator._wake_streams("trip just ended")
+        await asyncio.sleep(0.05)
+        assert coordinator._stream_wake.is_set()
+        assert len(checks) <= 3
+        assert not listener.done()
+        matters[0] = True
+        coordinator._wake_streams("plugged in")
+        await asyncio.wait_for(listener, 1)  # still wakes at once
+
+    asyncio.run(scenario())
+
+
+def test_readings_while_driving_are_not_counted_as_wakes(volvo):
+    import asyncio
+
+    coordinator = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    coordinator.data = None
+    driving = [True]
+    coordinator._driving = lambda: driving[0]
+
+    async def scenario():
+        coordinator._stream_wake = asyncio.Event()
+        held = asyncio.create_task(coordinator._wait_until_trip_ends())
+        for _ in range(3):
+            await asyncio.sleep(0.01)
+            coordinator._wake_streams("a reading while driving")
+        assert not held.done()
+        driving[0] = False
+        await asyncio.sleep(0.01)
+        coordinator._wake_streams("trip just ended")
+        await asyncio.wait_for(held, 1)  # the trip ending still releases it at once
+
+    asyncio.run(scenario())
+    assert coordinator.stream_pacing()["wakes"] == {}
+
+
+def test_every_door_and_lock_change_in_one_reading_is_recorded(volvo, monkeypatch):
+    before = {"exterior": {"centralLock": "LOCK_STATUS_LOCKED", "frontRightDoor": "OPEN_STATUS_CLOSED"}}
+    coordinator, _, _ = _pause_coordinator(volvo, monkeypatch, {"exterior": before})
+    coordinator._streamed, coordinator.async_update_listeners = set(), lambda: None
+    coordinator._schedule_refresh = lambda: None
+    coordinator._apply_stream_frame(
+        "exterior", {"exterior": {"centralLock": "LOCK_STATUS_UNLOCKED", "frontRightDoor": "OPEN_STATUS_OPEN"}}
+    )
+    lines = [line.split(" ", 1)[1] for line in coordinator.events.lines()]
+    assert [line for line in lines if line.startswith("lookout change")] == [
+        "lookout change: exterior.centralLock: LOCK_STATUS_LOCKED -> LOCK_STATUS_UNLOCKED",
+        "lookout change: exterior.frontRightDoor: OPEN_STATUS_CLOSED -> OPEN_STATUS_OPEN",
+    ]
+
+
+def test_a_reading_that_differs_always_names_a_change(volvo):
+    changes = volvo.coordinator._lookout_changes
+    assert changes({"hood": None}, {}) == ["value: {'hood': None} -> {}"]  # never empty when they differ
+    assert changes({"hood": "OPEN_STATUS_CLOSED"}, {"hood": "OPEN_STATUS_CLOSED"}) == []
