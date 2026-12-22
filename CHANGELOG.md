@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.5b7 (23 December)
+
+Updating needs nothing: no entity IDs change.
+
 ### Added
 
 - The diagnostics download includes the last command sent from Home Assistant (`last_command`): what it was, how Volvo answered and when.
