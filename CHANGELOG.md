@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.5b9 (23 December)
+
+Updating needs nothing: no entity IDs change.
+
 ### Changed
 
 - Commands are sent while the car is in power saving mode, or when Volvo gives no reason for it being unavailable. They used to be refused, although the car wakes for them.
