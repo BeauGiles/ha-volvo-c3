@@ -8,6 +8,7 @@ from datetime import time as dtime
 from homeassistant.components.time import TimeEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -15,7 +16,8 @@ from .const import DOMAIN
 from .button import raise_if_command_failed
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported
-from .schedule import current_schedule
+from .online import ensure_car_online
+from .schedule import NOT_READ, current_schedule
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,13 +64,11 @@ class VolvoScheduleTime(VolvoEntity, TimeEntity):
         return dtime(sched["end_h"], sched["end_m"])
 
     async def async_set_value(self, value: dtime) -> None:
-        sched = current_schedule(self.coordinator.data or {}) or {
-            "enabled": False,
-            "start_h": 0,
-            "start_m": 0,
-            "end_h": 0,
-            "end_m": 0,
-        }
+        # The command carries the whole schedule, so without the car's own the other time and on/off would be lost.
+        sched = current_schedule(self.coordinator.data or {})
+        if sched is None:
+            raise HomeAssistantError(NOT_READ)
+        ensure_car_online(self.coordinator)
         if self._kind == "start":
             sched["start_h"] = value.hour
             sched["start_m"] = value.minute

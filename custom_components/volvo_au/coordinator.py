@@ -478,6 +478,9 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except VolvoAuthError as e:
             if _is_auth_failure(e):
                 raise ConfigEntryAuthFailed(str(e)) from e
+            if self.data is not None:  # Volvo's sign-in service has a problem: keep what we have and try again
+                self._note_failed_reads({"sign-in": str(e)}, {"sign-in"})
+                return self.data
             raise UpdateFailed(f"auth: {e}") from e
         except VolvoApiError as e:
             raise UpdateFailed(f"api: {e}") from e
@@ -957,6 +960,11 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 raise
             except TimeoutError:  # includes aiohttp's read timeout: silent for the whole idle timeout
                 pass  # reconnect at once
+            except VolvoRateLimitedError:
+                pause = max(self.client.rate_limit.remaining(), BACKOFF_START)
+                self._event("charging_error stream: too many requests, waiting %.0f s", pause)
+                await asyncio.sleep(pause)
+                continue
             except Exception as err:  # noqa: BLE001 - never take the integration down
                 self._event("charging_error stream: failed (%s), retrying in %.0f s", type(err).__name__, backoff)
                 await asyncio.sleep(backoff)
@@ -969,20 +977,32 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             backoff = min(backoff * 2, BACKOFF_MAX)
 
     def _keep_streamed(self, snap: dict[str, Any]) -> dict[str, Any]:
-        """Keep streamed sections that this poll failed to read or got back empty.
+        """Keep the last value of sections this poll failed to read, and of streamed ones it got back empty.
 
         A live stream may be the only source that works for a section (the same
-        bug ericyew fixed for the Polestar odometer). Without this, a failed or
-        empty poll would wipe the streamed value until the next stream frame.
+        bug ericyew fixed for the Polestar odometer). Without this, a failed
+        poll would wipe the value until the next good read or stream frame.
         """
-        if not self.data or not self._streamed:
-            return snap
+        failed = {n: v["_error"] for n, v in snap.items() if isinstance(v, dict) and "_error" in v}
         kept = {}
-        for name in self._streamed:
-            new, old = snap.get(name), self.data.get(name)
-            if (not new or "_error" in new) and old and "_error" not in old:
+        for name in {*failed, *self._streamed}:
+            old = (self.data or {}).get(name)
+            if (name in failed or not snap.get(name)) and old and "_error" not in old:
                 kept[name] = old
+        self._note_failed_reads({n: e for n, e in failed.items() if n in kept}, {*snap, "sign-in"})
         return {**snap, **kept} if kept else snap
+
+    def _note_failed_reads(self, failed: dict[str, str], tried: set[str]) -> None:
+        """Log a section once when its last value is kept because it can't be read, and once when it can again."""
+        before = self.__dict__.setdefault("_failing_reads", set())
+        for name in sorted(failed.keys() - before):
+            _LOGGER.warning("Reading %s failed (%s); keeping the last value until it recovers", name, failed[name])
+            self._event("reading %s failed", name)
+        recovered = (before & tried) - failed.keys()
+        for name in sorted(recovered):
+            _LOGGER.info("Reading %s recovered", name)
+            self._event("reading %s recovered", name)
+        self._failing_reads = (before | failed.keys()) - recovered
 
     def _apply_stream_frame(self, name: str, frame: dict[str, Any], line: int | None = None) -> None:
         if frame:

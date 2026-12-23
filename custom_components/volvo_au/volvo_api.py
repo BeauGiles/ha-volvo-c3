@@ -616,11 +616,14 @@ class VolvoClient:
 
     # -------- access token lifecycle --------
 
+    def _token_valid(self) -> bool:
+        return bool(self._access_token) and time.time() < self._access_token_expires_at - 60
+
     async def _ensure_access_token(self) -> str:
-        if self._access_token and time.time() < self._access_token_expires_at - 60:
+        if self._token_valid():
             return self._access_token
         async with self._refresh_lock:
-            if self._access_token and time.time() < self._access_token_expires_at - 60:
+            if self._token_valid():
                 return self._access_token
             await self._refresh()
             assert self._access_token is not None
@@ -1930,20 +1933,15 @@ class VolvoClient:
             else:
                 res = self._tiers.cached(name)[1]
             results.append(res)
-        # A dead/revoked refresh token fails identically for every reader
-        # (each independently calls _ensure_access_token() -> _refresh()).
-        # Without this check that gets buried as 13 separate per-field
-        # "_error" strings and snapshot() returns normally — the
-        # coordinator never sees a failure, so it never distinguishes a
-        # real auth failure from a one-off flaky endpoint and never
-        # prompts for reauth. If literally every reader failed with
-        # VolvoAuthError, propagate one instead of swallowing it.
         if self.rate_limit.remaining() > 0:
             # Volvo answered "too many requests" during this read: keep what we had rather than show errors.
             raise VolvoRateLimitedError("too many requests")
-        auth_errors = [r for r in results if isinstance(r, VolvoAuthError)]
-        if auth_errors and len(auth_errors) == len(results) and only is None:
-            raise auth_errors[0]
+        # VolvoAuthError means the access token couldn't be renewed, so nothing can be read. Raise it, or the coordinator
+        # never asks for a new sign-in. One is enough: some readers answer from the cache or turn errors into None, so
+        # they never all fail. If a later reader did renew the token, it was only a blip.
+        auth_error = next((r for r in results if isinstance(r, VolvoAuthError)), None)
+        if auth_error is not None and only is None and not self._token_valid():
+            raise auth_error
 
         for name, res in zip(readers.keys(), results):
             if isinstance(res, Exception):
