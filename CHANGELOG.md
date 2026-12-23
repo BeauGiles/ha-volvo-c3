@@ -6,6 +6,21 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- Commands are sent while the car is in power saving mode, or when Volvo gives no reason for it being unavailable. They used to be refused, although the car wakes for them.
+- **Connection** says why the car is offline while a software update installs (`Offline: updating`), during stolen vehicle tracking (`Offline: tracking`) and in service mode (`Offline: service mode`). Commands are still refused then.
+
+### Fixed
+
+- Home Assistant asks you to sign in again when your Volvo sign-in ends. It never did: the entities just stopped updating or became unknown.
+- Changing the charging schedule before it has been read from the car is refused. It used to send midnight for the times it didn't know, replacing the car's own. The Set charging schedule action still works then if you give both times.
+- The charging schedule isn't sent while the car is offline or in use. The other commands already checked.
+- A failed read keeps the last value, with live updates off too, instead of making the entities unknown until the next good read. The log says once when a read starts failing and once when it recovers.
+- Doors, windows and other openings the car doesn't report show unknown, not closed.
+- **Address** is looked up at most once a minute, including when a lookup fails. While the address service was refusing requests it was asked again at every update.
+- The charging error listener waits out the whole pause after "too many requests", instead of retrying after 30 seconds.
+
 ## 0.6.5b8 (23 December)
 
 Updating needs nothing: no entity IDs change.

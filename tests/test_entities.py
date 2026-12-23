@@ -213,7 +213,7 @@ def test_air_purification_and_climate_attributes(monkeypatch):
 
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [("DOOR_OPEN", True), ("DOOR_CLOSED", False), ("DOOR_UNSPECIFIED", False), ("DOOR_AJAR", True), ("DOOR_SOMETHING", None), (None, None)],
+    [("DOOR_OPEN", True), ("DOOR_CLOSED", False), ("DOOR_UNSPECIFIED", None), ("DOOR_AJAR", True), ("DOOR_SOMETHING", None), (None, None)],
 )
 def test_open_status(volvo, value, expected):
     snap = {"exterior": {"exterior": {} if value is None else {"frontLeftDoor": value}}}
@@ -267,12 +267,12 @@ def test_poll_keeps_a_streamed_section_it_failed_to_read(volvo):
 def test_poll_replaces_streamed_sections_it_did_read_and_ignores_unstreamed(volvo):
     old = {"odometer": {"odometer": {"odometerMeters": "1000"}}, "weather": {"w": 1}}
     coordinator = _coordinator_with(volvo, old, {"odometer"})
-    snap = {"odometer": {"odometer": {"odometerMeters": "1010"}}, "weather": {"_error": "x"}}
+    snap = {"odometer": {"odometer": {"odometerMeters": "1010"}}, "weather": {}}
 
     kept = coordinator._keep_streamed(snap)
 
     assert kept["odometer"]["odometer"]["odometerMeters"] == "1010"
-    assert kept["weather"] == {"_error": "x"}  # not streamed: the poll's answer stands
+    assert kept["weather"] == {}  # not streamed: the poll's answer stands
 
 
 # ---- first poll with no data -------------------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Callable
@@ -962,11 +963,13 @@ class VolvoLocationAddress(VolvoEntity, SensorEntity):
 
     _attr_translation_key = "location_address"
     _attr_icon = "mdi:map-marker"
+    _MIN_SECONDS_BETWEEN_LOOKUPS = 60  # failed lookups included, so an outage isn't met with a request every update
 
     def __init__(self, coordinator: VolvoCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_location_address"
         self._last_coords: tuple[float, float] | None = None
+        self._last_lookup: float | None = None
         self._cached: str | None = None
         self._cached_attrs: dict[str, Any] = {}
 
@@ -1011,6 +1014,11 @@ class VolvoLocationAddress(VolvoEntity, SensorEntity):
             }
             self.async_write_ha_state()
             return
+
+        now = time.monotonic()
+        if self._last_lookup is not None and now - self._last_lookup < self._MIN_SECONDS_BETWEEN_LOOKUPS:
+            return
+        self._last_lookup = now
 
         from homeassistant.helpers.aiohttp_client import async_get_clientsession
 

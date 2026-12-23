@@ -16,6 +16,12 @@ def charge_timer(snap: dict[str, Any]) -> dict[str, Any] | None:
     return reply.get("pendingGlobalChargeTimer") or reply.get("globalChargeTimer") or None
 
 
+NOT_READ = (
+    "The charging schedule hasn't been read from the car yet. Nothing was sent. Try again shortly, or give both "
+    "times in the Set charging schedule action."
+)
+
+
 def current_schedule(snap: dict[str, Any]) -> dict[str, Any] | None:
     """Return {enabled, start_h, start_m, end_h, end_m} or None if not yet polled."""
     gct = charge_timer(snap)

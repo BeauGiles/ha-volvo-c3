@@ -121,7 +121,9 @@ def _require_charge_timer(coordinator: Any) -> None:
 
 async def _send_charge_timer(coordinator: Any, schedule: dict[str, Any], what: str) -> None:
     from .button import raise_if_command_failed
+    from .online import ensure_car_online
 
+    ensure_car_online(coordinator)
     res = await coordinator.client.set_global_charge_timer(
         start_hour=schedule["start_h"],
         start_minute=schedule["start_m"],

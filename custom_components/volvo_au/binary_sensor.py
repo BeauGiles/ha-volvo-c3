@@ -36,8 +36,9 @@ def _open(snap: dict[str, Any], key: str) -> bool | None:
         return None
     if v.endswith("_OPEN") or v.endswith("_AJAR"):
         return True
-    if v.endswith("_CLOSED") or v.endswith("_UNSPECIFIED"):
+    if v.endswith("_CLOSED"):
         return False
+    return None  # UNSPECIFIED: the car doesn't report this one
 
 
 _DOORS = ("frontLeftDoor", "frontRightDoor", "rearLeftDoor", "rearRightDoor")
@@ -48,7 +49,7 @@ def any_door_open(snap: dict[str, Any]) -> bool | None:
     states = [_open(snap, door) for door in _DOORS]
     if all(v is None for v in states):
         return None
-    return any(states)
+    return any(states)  # an unreported door doesn't hide an open one
 
 
 def climate_active(snap: dict[str, Any]) -> bool | None:

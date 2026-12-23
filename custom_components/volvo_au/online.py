@@ -151,13 +151,24 @@ _REASONS = {
     "POWER_SAVING_MODE": "the car is in power saving mode",
     "CAR_IN_USE": "the car is in use",
     "CAR_IN_REMOTE_USE": "the car is in use from the app",
+    "OTA_INSTALLATION_IN_PROGRESS": "a software update is installing",
+    "STOLEN_VEHICLE_TRACKING_IN_PROGRESS": "stolen vehicle tracking is active",
+    "SERVICE_MODE_ACTIVE": "the car is in service mode",
 }
+# Reasons for which a command cannot reach the car. Power saving is left out: the car wakes for a command.
+_COMMAND_BLOCKING_REASONS = frozenset(_REASONS) - {"POWER_SAVING_MODE"}
+
+
+def _reason_key(raw: dict[str, Any] | None) -> str:
+    """Volvo's unavailableReason without its prefix, or "" when there is none."""
+    key = str((raw or {}).get("unavailableReason") or "").upper().replace("UNAVAILABLE_REASON_", "")
+    return "" if key == "UNSPECIFIED" else key
 
 
 def reason_text(raw: dict[str, Any] | None) -> str:
     """Plain words for Volvo's unavailableReason, or \"\" when there is none."""
-    key = str((raw or {}).get("unavailableReason") or "").upper().replace("UNAVAILABLE_REASON_", "")
-    if not key or key == "UNSPECIFIED":
+    key = _reason_key(raw)
+    if not key:
         return ""
     return _REASONS.get(key, key.lower().replace("_", " "))
 
@@ -165,6 +176,9 @@ def reason_text(raw: dict[str, Any] | None) -> str:
 _SHORT_REASONS = {
     "NO_INTERNET": "no internet",
     "POWER_SAVING_MODE": "power saving",
+    "OTA_INSTALLATION_IN_PROGRESS": "updating",
+    "STOLEN_VEHICLE_TRACKING_IN_PROGRESS": "tracking",
+    "SERVICE_MODE_ACTIVE": "service mode",
 }
 
 
@@ -180,13 +194,12 @@ def status_text(st: CarStatus) -> str:
         return "Unknown"
     if st.online:
         return "Online"
-    key = str((st.raw or {}).get("unavailableReason") or "").upper().replace("UNAVAILABLE_REASON_", "")
+    key = _reason_key(st.raw)
     if key == "CAR_IN_USE":
         return "In use"
     if key == "CAR_IN_REMOTE_USE":
         return "In use from the app"
-    short = _SHORT_REASONS.get(key) if key and key != "UNSPECIFIED" else None
-    return f"Offline: {short or 'no connection'}"
+    return f"Offline: {_SHORT_REASONS.get(key, 'no connection')}"
 
 
 def status_detail(st: CarStatus) -> str:
@@ -196,14 +209,24 @@ def status_detail(st: CarStatus) -> str:
     if st.online:
         return "The car can receive commands."
     why = reason_text(st.raw) or "no connection to the car"
-    return f"{why[0].upper()}{why[1:]}. Commands cannot reach the car until it is online again."
+    commands = (
+        "Commands cannot reach the car until it is online again."
+        if _reason_key(st.raw) in _COMMAND_BLOCKING_REASONS or st.source == "timestamp"
+        else "Commands are still sent and may take longer."
+    )
+    return f"{why[0].upper()}{why[1:]}. {commands}"
 
 
 def ensure_car_online(coordinator: Any) -> None:
-    """Raise before a car command is sent when the car is known to be offline."""
+    """Raise before a car command is sent when Volvo gives a reason it can't reach the car.
+
+    In power saving, or with no reason given, the command is sent: the car wakes for it.
+    """
     st = car_status(getattr(coordinator, "data", None))
     if st.online is False:
-        key = str((st.raw or {}).get("unavailableReason") or "").upper().replace("UNAVAILABLE_REASON_", "")
+        key = _reason_key(st.raw)
+        if key not in _COMMAND_BLOCKING_REASONS and st.source != "timestamp":
+            return
         if key == "CAR_IN_USE":
             raise HomeAssistantError("The car is in use, so it can't take commands. Nothing was sent. Try again once it's parked.")
         if key == "CAR_IN_REMOTE_USE":

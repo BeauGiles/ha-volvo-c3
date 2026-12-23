@@ -134,7 +134,7 @@ class VolvoTailgateLock(VolvoEntity, LockEntity):
             "exterior"
         ) or {}
         v = ext.get("tailgate")
-        if v is None:
+        if v is None or v.endswith("_UNSPECIFIED"):
             return None
         return v.endswith("_OPEN") or v.endswith("_AJAR")
 
