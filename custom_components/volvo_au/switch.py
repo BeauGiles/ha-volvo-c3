@@ -167,17 +167,17 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
             return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("ClimatizationStart")
-        res = await self.coordinator.client.climatization_start(
-            self.coordinator.climate_temperature, dict(self.coordinator.climate_seats) or None
-        )
+        settings = (self.coordinator.climate_temperature, dict(self.coordinator.climate_seats) or None)
+        res = await self.coordinator.client.climatization_start(*settings)
         if not res.get("ok"):
             _LOGGER.warning("ClimatizationStart failed: %s", res)
         elif not skipped(res):
-            self.coordinator.note_climate_start()
+            self.coordinator.note_climate_start(*settings)
         self.coordinator.note_command("climatization_start", res)
         raise_if_command_failed(res, "Start climate")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.note_climate_stop_wanted()
         if self.coordinator.climate_known_off():
             skip_in_state("Stop climate", "off")
             return

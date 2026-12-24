@@ -76,7 +76,9 @@ from .polltiers import (
     unreachable,
 )
 from .climate import CLIMATE_START_LAG, EarlyStopWatch
-from .commands import skipped
+from .climate_start import ClimateStartWatch, never_started_reason
+from .commands import START_CLIMATE, skipped
+from .online import ensure_car_online
 from .climate_timers import max_timers, timers as climate_timer_list
 from . import climate as climate_state
 from .redact import vin_tail
@@ -255,6 +257,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.climate_temperature: float | None = None
         self.climate_seats: dict[str, str] = {}
         self._early_stop = EarlyStopWatch()
+        self._climate_start = ClimateStartWatch()
 
     def _apply_car_info(self, car_info: dict[str, Any] | None) -> None:
         """Take the car's own record (powertrain, capabilities) and set what the client reads from it."""
@@ -327,9 +330,70 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._command_refresh(sections), name=f"volvo-{self.client.vin}-{method or 'command'}-refresh"
         )
 
-    def note_climate_start(self) -> None:
-        """A climate start was accepted."""
+    def note_climate_start(self, temperature: float | None = None, seats: dict[str, str] | None = None) -> None:
+        """A climate start with these settings was accepted. Sent once more if the car doesn't begin it, and shown as
+        failed if that doesn't help."""
         self._early_stop.started(time.monotonic())
+        watch = self._start_watch()
+        if climate_state.starting_or_running(self.data):
+            watch.end()  # new settings for a running climate: nothing to wait for
+            return
+        start = watch.begin()
+
+        async def resend() -> bool:
+            self._event("climate start not acted on: sending it again")
+            _LOGGER.info("Volvo %s took the climate start but didn't begin; sending it again", vin_tail(self.client.vin))
+            try:
+                ensure_car_online(self)
+                res = await self.client.climatization_start(temperature, seats, repeat_ok=True)
+            except Exception as err:  # noqa: BLE001 - a background re-send must never raise into the event loop
+                self._climate_start_failed(str(err))
+                return False
+            if not res.get("ok"):
+                _LOGGER.warning("Sending the climate start again failed: %s", res)
+                return False
+            if watch.following(start):  # not stopped, or begun, while it was being sent
+                self._early_stop.started(time.monotonic())
+            self.note_command("climatization_start", res)
+            return True
+
+        def failed() -> None:
+            self._event("climate start not acted on after a second try")
+            errors = (climate_state.attributes(climate_state.record(self.data)) or {}).get("errors") or []
+            self._climate_start_failed(never_started_reason(errors))
+
+        self.hass.async_create_background_task(
+            watch.follow(start, still_off=self._climate_still_off, resend=resend, failed=failed),
+            name=f"volvo-{self.client.vin}-climate-start-check",
+        )
+
+    def note_climate_stop_wanted(self) -> None:
+        """A climate stop was asked for: don't send a start again."""
+        self._start_watch().end()
+
+    def _start_watch(self) -> ClimateStartWatch:
+        return self.__dict__.setdefault("_climate_start", ClimateStartWatch())
+
+    def _climate_start_failed(self, reason: str) -> None:
+        """Show the start as failed in Last command, unless another command was sent since."""
+        _LOGGER.warning("Volvo %s: Start climate failed: %s", vin_tail(self.client.vin), reason)
+        if (self.client.last_command or {}).get("command") == START_CLIMATE:
+            self.client.record_command_failure(START_CLIMATE, reason)
+
+    async def _climate_still_off(self) -> bool:
+        """Read the climate now: True only when that reading says off and nobody is using the car."""
+        try:
+            fresh = await self.client.snapshot(only=("parking_climatization",))
+        except Exception as err:  # noqa: BLE001 - the next poll reports it
+            _LOGGER.debug("Reading the climate after a start failed: %s", err)
+            return False
+        self._merge_sections(fresh)
+        if climate_state.running_status(climate_state.record(fresh)) != "idle":
+            return False
+        # A push during the read may be newer than it. Only the usage mode counts as in use, not air purification.
+        return not climate_state.starting_or_running(self.data) and not car_awake(
+            {"availability": (self.data or {}).get("availability")}
+        )
 
     def climate_known_off(self) -> bool:
         """The car reports the climate off (not unknown), and no start was sent from here in the last minute."""
@@ -347,6 +411,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def async_update_listeners(self) -> None:
         """Every data change (poll, section read, stream frame) passes here: check for a climate that started after
         an early stop first."""
+        if self._start_watch().waiting and climate_state.starting_or_running(self.data):
+            self._start_watch().end()
         self._check_early_stop()
         self._check_timer_climate_end()
         super().async_update_listeners()
@@ -418,7 +484,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self.data is None:
             await self.async_request_refresh()
             return
-        fresh = await self.client.snapshot(only=sections)
+        self._merge_sections(await self.client.snapshot(only=sections))
+
+    def _merge_sections(self, fresh: dict[str, Any]) -> None:
+        """Merge sections just read into the data."""
         data = merge_sections(self.data, fresh)
         if data == self.data:
             return
@@ -643,6 +712,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return tuple(name for name in names if name not in CHARGING_SECTIONS)
 
     async def async_stop_streams(self) -> None:
+        self._start_watch().end()
         tasks = list(self._stream_tasks.values())
         for task in tasks:
             task.cancel()

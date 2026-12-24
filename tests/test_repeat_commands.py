@@ -198,6 +198,7 @@ def test_climate_known_off(volvo, monkeypatch):
 def test_climate_switch_sends_no_stop_while_off(volvo):
     entity = _entity(volvo.switch.VolvoClimatizationSwitch, _climate("RUNNING_STATUS_OFF"))
     entity.coordinator.climate_known_off = lambda: True
+    entity.coordinator.note_climate_stop_wanted = lambda: None
     asyncio.run(entity.async_turn_off())
     assert entity.coordinator.client.sent == []
 

@@ -31,7 +31,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from . import air_quality, chronos, climate, discovery, images, journal, ota, timer_settings
-from .commands import LAST_COMMAND_RESULTS, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
+from .commands import LAST_COMMAND_RESULTS, START_CLIMATE, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
 from .polltiers import RateLimit, SlowTiers, call_name
 from .powertrain import CHARGING_SECTIONS
 from .const import (
@@ -843,6 +843,10 @@ class VolvoClient:
                     break
         return bytes(out)
 
+    def record_command_failure(self, what: str, reason: str) -> None:
+        """Show a command that was accepted as failed after all."""
+        self._record_command(what, {"ok": False, "error": reason}, True)
+
     def _record_command(self, what: str, res: dict[str, Any], invocation: bool) -> None:
         result, message = command_outcome(res, invocation)
         self.last_command = {"command": what, "result": result, "message": message, "at": datetime.now(UTC)}
@@ -1436,7 +1440,7 @@ class VolvoClient:
             "/invocation.InvocationService/Unlock", body
         )
 
-    @_command("Start climate")
+    @_command(START_CLIMATE)
     async def climatization_start(
         self, temperature: float | None = None, seats: dict[str, str] | None = None
     ) -> dict[str, Any]:

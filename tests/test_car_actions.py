@@ -57,7 +57,7 @@ def _car(volvo, monkeypatch, car_info=XC40, data=None):
         notes=[], started=[],
     )
     car.note_command = lambda method, res: car.notes.append(method)
-    car.note_climate_start = lambda: car.started.append(True)
+    car.note_climate_start = lambda temperature, seats: car.started.append((temperature, seats))
     devices = {"dev1": SimpleNamespace(identifiers={("volvo_au", "VIN1")})}
     monkeypatch.setattr(volvo.timer_actions.dr, "async_get", lambda hass: SimpleNamespace(async_get=devices.get),
                         raising=False)
@@ -139,7 +139,7 @@ def test_start_climate_on_the_xc40_sends_a_plain_start(volvo, monkeypatch):
     ca, hass, car, sent = _car(volvo, monkeypatch)
     _run(ca.async_start_climate(hass, {"device_id": "dev1"}))
     assert sent == [("climatization_start", None, None)]
-    assert car.notes == ["climatization_start"] and car.started == [True]
+    assert car.notes == ["climatization_start"] and car.started == [(None, None)]
 
 
 @pytest.mark.parametrize(

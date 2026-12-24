@@ -57,6 +57,7 @@ def proto_fields(buf: bytes) -> list[tuple[int, int, Any]]:
 # usually with 2, which the Polestar app calls "car offline" but which was seen on commands that worked (15 Nov 2026),
 # so anything that isn't a refusal reads as sent.
 _STATUS_RESULTS = {6: "success", 4: "delivered"}
+START_CLIMATE = "Start climate"  # the Last command name of a climate start
 LAST_COMMAND_RESULTS = ("success", "delivered", "sent", "failed")
 
 
