@@ -170,3 +170,15 @@ def test_battery_field_32_is_read_from_the_raw_reply():
     assert chronos.battery_field_32_from_reply(_f(1, "id") + _f(3, _f(7, 1))) is None  # not sent
     assert chronos.battery_field_32_from_reply(_f(32, 3)) is None  # not in the battery
     assert chronos.battery_field_32_from_reply(None) is None
+
+
+def test_target_soc_shows_a_target_the_car_has_not_confirmed():
+    reply = {
+        "targetSoc": {"batteryChargeTargetLevel": 90, "source": "mapp"},
+        "pendingTargetSoc": {"batteryChargeTargetLevel": 80, "source": "mapp"},
+    }
+    assert chronos.target_soc_attributes(reply) == {"changed_by": "mapp", "pending_target": 80}
+    assert chronos.target_soc_attributes({"targetSoc": reply["targetSoc"]}) == {"changed_by": "mapp"}
+    for pending in ({}, None, "80", {"batteryChargeTargetLevel": "x"}):
+        assert "pending_target" not in chronos.target_soc_attributes({**reply, "pendingTargetSoc": pending})
+    assert chronos.target_soc_attributes(None) == {}
