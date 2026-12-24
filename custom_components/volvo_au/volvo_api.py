@@ -400,10 +400,15 @@ def _is_charge_location_change(path: str) -> bool:
     return any(path.endswith(f".ChargeLocationService/{verb}") for verb in _CHARGE_LOCATION_CHANGES)
 
 
+def _is_charge_schedule_change(path: str) -> bool:
+    return path.endswith(".GlobalChargeTimerService/SetGlobalChargeTimer")
+
+
 def _is_chronos_command(path: str) -> bool:
     return (
         _is_charge_location_change(path)
         or ".ChargeNowService/" in path
+        or _is_charge_schedule_change(path)
         or ".AmpLimitService/Set" in path
         or ".TargetSocService/Set" in path
         or ".ParkingClimateTimerService/SetTimers" in path
@@ -424,6 +429,8 @@ def chronos_refusal(path: str, frames: list[bytes]) -> str | None:
         field, reasons = 1, CHARGE_NOW_REASONS
     elif _is_charge_location_change(path):
         field, reasons = 1, CHARGE_LOCATION_REASONS
+    elif _is_charge_schedule_change(path):
+        field, reasons = 2, CHRONOS_SET_REASONS  # {1 = id, 2 = delivery status}: this reply has no VIN
     else:
         field, reasons = 3, CHRONOS_SET_REASONS
     for frame in reversed(frames):

@@ -10,6 +10,13 @@ Dates are 2026.
 
 - A climate timer that runs once shows off within seconds of its climate ending. If a poll came in at the same moment, it could stay on until the next one, about 10 minutes later.
 - **Next climate timer** no longer jumps a week ahead when a timer that runs once has just run and the car hasn't switched it off yet. It showed that date until the timers were next read. The timer's calendar did the same.
+- A command that undoes the one just sent is no longer dropped. Unlocking within a few seconds of locking (or the reverse), or starting the climate or charging just after stopping it, was skipped because the car's last reading still showed the old state.
+- After a command, the car is read again until it reports a change, up to about two minutes. Only the first read, about 3 seconds after the command, was made, so a slower change could show late.
+- A charging schedule change that Volvo refuses shows an error. It read as sent.
+- Diagnostics no longer include the names and IDs of saved charge locations.
+- A calendar event with an end date is refused with the reason, whatever way the date is written. Most gave an unknown error.
+- Losing the connection just after signing in shows "Couldn't reach Volvo" instead of an unknown error.
+- A software update command that can't reach Volvo shows a readable error.
 
 ## 0.6.5b13 (24 December)
 

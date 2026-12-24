@@ -168,10 +168,30 @@ POST_TRIP_SECONDS = 300
 POST_TRIP_LOCATION_READS: tuple[int, ...] = (60, 180)
 
 
+# Volvo gives every message a new random ``id`` and a timestamp, so these differ with nothing about the car changed.
+_MESSAGE_KEYS = frozenset({"id", "vin", "timestamp"})
+
+
+def _without_message_keys(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            k: _without_message_keys(v)
+            for k, v in value.items()
+            if k not in _MESSAGE_KEYS and not k.endswith("Timestamp")
+        }
+    if isinstance(value, list):
+        return [_without_message_keys(v) for v in value]
+    return value
+
+
 def sections_changed(before: dict[str, Any], data: dict[str, Any] | None) -> bool:
-    """True when any section differs from what it was when the command was sent (the car has reported back)."""
+    """True when any section differs from what it was when the command was sent (the car has reported back).
+
+    A new message id or timestamp alone doesn't count: with them the first read always looked like a change, and the
+    later ones were never made.
+    """
     data = data or {}
-    return any(data.get(name) != value for name, value in before.items())
+    return any(_without_message_keys(data.get(name)) != _without_message_keys(value) for name, value in before.items())
 
 
 def merge_sections(data: dict[str, Any] | None, fresh: dict[str, Any]) -> dict[str, Any]:
