@@ -11,6 +11,8 @@ from typing import Any
 
 from dateutil.rrule import DAILY, WEEKLY, rrulestr
 
+from .one_off_timers import OneOff
+
 # One calendar and switch per timer the car allows, at most eight (the app's limit too).
 MAX_SLOTS = 8
 
@@ -212,10 +214,25 @@ def occurrences(
     return out
 
 
-def next_ready(reply: dict[str, Any] | None, now: datetime, tz: tzinfo) -> tuple[datetime, dict[str, Any]] | None:
-    """The switched-on timer that next has the car ready, and when (looks 8 days ahead, enough for a week)."""
+def one_offs(reply: dict[str, Any] | None) -> list[OneOff]:
+    """The one-off timers that are switched on."""
+    return [
+        OneOff(t["timer_id"], t["hour"], t["minute"], frozenset(d - 1 for d in t["weekdays"]))
+        for t in timers(reply) if t["activated"] and not t["repeat"]
+    ]
+
+
+def next_ready(
+    reply: dict[str, Any] | None, now: datetime, tz: tzinfo, finished: frozenset[str] = frozenset()
+) -> tuple[datetime, dict[str, Any]] | None:
+    """The switched-on timer that next has the car ready, and when (looks 8 days ahead, enough for a week).
+
+    ``finished`` are one-off timers that have run but still say they are on (see one_off_timers.py).
+    """
     best: tuple[datetime, dict[str, Any]] | None = None
     for timer in timers(reply):
+        if timer["timer_id"] in finished:
+            continue
         found = occurrences(timer, now, now + timedelta(days=8), tz, now)
         if found and (best is None or found[0] < best[0]):
             best = (found[0], timer)

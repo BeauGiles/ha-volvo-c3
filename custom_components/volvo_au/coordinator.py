@@ -79,7 +79,8 @@ from .climate import CLIMATE_START_LAG, EarlyStopWatch
 from .climate_start import ClimateStartWatch, never_started_reason
 from .commands import START_CLIMATE, skipped
 from .online import ensure_car_online
-from .climate_timers import max_timers, timers as climate_timer_list
+from .climate_timers import max_timers, one_offs
+from .one_off_timers import OneOffTimers
 from . import climate as climate_state
 from .redact import vin_tail
 from .trips import TripWatch
@@ -258,6 +259,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.climate_seats: dict[str, str] = {}
         self._early_stop = EarlyStopWatch()
         self._climate_start = ClimateStartWatch()
+        self.one_off_timers = OneOffTimers()
 
     def _apply_car_info(self, car_info: dict[str, Any] | None) -> None:
         """Take the car's own record (powertrain, capabilities) and set what the client reads from it."""
@@ -414,6 +416,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._start_watch().waiting and climate_state.starting_or_running(self.data):
             self._start_watch().end()
         self._check_early_stop()
+        if getattr(self, "climate_timers", False):
+            self._update_one_off_timers()
         self._check_timer_climate_end()
         super().async_update_listeners()
 
@@ -427,8 +431,19 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         return True
 
+    def _update_one_off_timers(self) -> datetime:
+        """Note when the one-off timers in the latest data are due. Returns the time now, in Home Assistant's zone."""
+        now = dt_util.now().astimezone(dt_util.DEFAULT_TIME_ZONE)
+        self.one_off_timers.update(one_offs((self.data or {}).get("climate_timers")), now)
+        return now
+
+    def finished_climate_timers(self) -> frozenset[str]:
+        """One-off timers that have run but still say they are on, until the car switches them off."""
+        now = self._update_one_off_timers()
+        return self.one_off_timers.finished(now)
+
     def _check_timer_climate_end(self) -> bool:
-        """When a climate a timer started ends while a one-off timer is on, read the timers again.
+        """When a climate a one-off timer started ends, read the timers until that timer shows off.
 
         The car switches a one-off timer off once it has run; without this its switch and calendar showed it on until
         the next settings read (up to 30 minutes). Returns whether a read was started.
@@ -437,20 +452,32 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if pc is None:
             return False
         was = self.__dict__.get("_timer_climate_running", False)
-        now = climate_state.running_status(pc) == "active" and climate_state.start_reason(pc) == "timer"
-        self._timer_climate_running = now
+        running = climate_state.running_status(pc) == "active" and climate_state.start_reason(pc) == "timer"
+        self._timer_climate_running = running
         if not was or climate_state.running_status(pc) == "active" or not getattr(self, "climate_timers", False):
             return False
-        reply = (self.data or {}).get("climate_timers")
-        if not any(t["activated"] and not t["repeat"] for t in climate_timer_list(reply)):
+        ran = self.one_off_timers.just_ran(self._update_one_off_timers())
+        if not ran:
             return False
         tiers = getattr(self.client, "_tiers", None)
         if tiers is not None:
             tiers.invalidate("climate_timers")
         self.hass.async_create_background_task(
-            self._command_refresh(("climate_timers",)), name=f"volvo-{self.client.vin}-climate-timers-refresh"
+            self._read_timers_until_off(ran), name=f"volvo-{self.client.vin}-climate-timers-refresh"
         )
         return True
+
+    async def _read_timers_until_off(self, timer_ids: frozenset[str]) -> None:
+        """Read the timers until none of these is on. Unlike _command_refresh, another change doesn't end it: a poll
+        in the same second, with a new "updated at" and the timer still on, did (XC40, 25 Dec 2026)."""
+        for delay in POST_COMMAND_DELAYS:
+            await asyncio.sleep(delay)
+            if timer_ids.isdisjoint(t.timer_id for t in one_offs((self.data or {}).get("climate_timers"))):
+                return
+            try:
+                await self.async_refresh_sections("climate_timers")
+            except Exception as err:  # noqa: BLE001 - a follow-up read must never raise into the event loop
+                _LOGGER.debug("Reading the climate timers after one ran failed: %s", err)
 
     async def _resend_climate_stop(self) -> None:
         try:

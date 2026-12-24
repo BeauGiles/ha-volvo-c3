@@ -6,6 +6,11 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- A climate timer that runs once shows off within seconds of its climate ending. If a poll came in at the same moment, it could stay on until the next one, about 10 minutes later.
+- **Next climate timer** no longer jumps a week ahead when a timer that runs once has just run and the car hasn't switched it off yet. It showed that date until the timers were next read. The timer's calendar did the same.
+
 ## 0.6.5b13 (24 December)
 
 Updating needs nothing: no entity IDs change.
