@@ -40,7 +40,7 @@ These two example automations give you:
 | `sensor.xc40_abc123_time_to_full` | Minutes until full (the target, not necessarily 100%) |
 | `sensor.xc40_abc123_charging_power` | Watts |
 | `number.xc40_abc123_target_soc` | Charge limit (%) |
-| `switch.xc40_abc123_climatization` | Attributes `runtime_left_minutes` and `target_temperature` |
+| `switch.xc40_abc123_climatization` | Attributes `ends_at`, `runtime_left_minutes` and `target_temperature` |
 | `sensor.xc40_abc123_climate_action` | Heating, cooling or ventilating |
 | `sensor.xc40_abc123_exterior_temperature` | Optional, outside temperature |
 | `binary_sensor.xc40_abc123_{front,rear}_{left,right}_door` | Optional, end the climate activity when a door opens |
@@ -263,10 +263,12 @@ actions:
 
 ## Climate (preconditioning)
 
-The countdown uses the `runtime_left_minutes` attribute of the climatization
-switch, which the car reports (and which is shorter when started from a timer
-in the car). If the car reports none, it falls back to the 30 minute default
-counted from when climate started.
+The countdown counts down to the `ends_at` attribute of the climatization switch,
+the time the car says the climate stops (it is only there while the climate runs,
+and is sooner when started from a timer). If the car gives none, it falls back to
+`runtime_left_minutes`, then to the 30 minute default counted from when climate
+started. The end time also tells a climate that was stopped early, which clears the
+activity at once, from one that finished.
 
 The message says what the car is doing (the **Climate action** sensor) with the
 target temperature, then the outside temperature, for example
@@ -279,9 +281,9 @@ cooling and a fan otherwise. To show what started it as well, add the switch's
 alias: Live Activity - Volvo climate
 description: >-
   Live activity (tag volvo-climate) while climatisation is running, however it
-  was started. Silent updates. Clears at once if stopped before its 30 minutes
-  are up, otherwise shows Done and clears 5 minutes after it stops, or as soon
-  as any door is opened.
+  was started. Silent updates. Clears at once if stopped before it was due to
+  end, otherwise shows Done and clears 5 minutes after it stops, or as soon as
+  any door is opened.
 mode: restart
 triggers:
   - trigger: state
@@ -341,7 +343,9 @@ actions:
             id: stop
           - condition: template
             value_template: >-
-              {{ (now() - trigger.from_state.last_changed).total_seconds() < 28 * 60 }}
+              {% set ends = as_timestamp(trigger.from_state.attributes.get('ends_at'), 0) %}
+              {{ ends - now().timestamp() > 120 if ends > 0
+                 else (now() - trigger.from_state.last_changed).total_seconds() < 28 * 60 }}
         sequence:
           - repeat:
               for_each: "{{ devices }}"
@@ -390,10 +394,11 @@ actions:
             state: "off"
         then:
           - variables:
+              ends: "{{ as_timestamp(state_attr('switch.xc40_abc123_climatization', 'ends_at'), 0) | int }}"
               mins_attr: "{{ state_attr('switch.xc40_abc123_climatization', 'runtime_left_minutes') | int(0) }}"
               elapsed: "{{ ((now() - states.switch.xc40_abc123_climatization.last_changed).total_seconds() / 60) | int }}"
               mins: "{{ mins_attr if mins_attr > 0 else ([30 - elapsed, 0] | max) }}"
-              finish: "{{ (now().timestamp() + mins * 60) | int }}"
+              finish: "{{ ends if ends > 0 else (now().timestamp() + mins * 60) | int }}"
               climate_action: "{{ states('sensor.xc40_abc123_climate_action') }}"
               target: "{{ state_attr('switch.xc40_abc123_climatization', 'target_temperature') | float(none) }}"
               doing: >-
@@ -419,7 +424,7 @@ actions:
                       tag: volvo-climate
                       live_update: true
                       critical_text: "{{ {'heating': 'Heat', 'cooling': 'Cool', 'ventilating': 'Fan'}.get(climate_action, 'A/C') }}"
-                      chronometer: "{{ mins > 0 }}"
+                      chronometer: "{{ finish > now().timestamp() }}"
                       when: "{{ finish }}"
                       when_relative: false
                       notification_icon: "{{ {'heating': 'mdi:fire', 'cooling': 'mdi:snowflake'}.get(climate_action, 'mdi:fan') }}"
