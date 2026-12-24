@@ -10,7 +10,7 @@ These two example automations give you:
 | Activity | Shows | Ends |
 | --- | --- | --- |
 | **Charging** | State of charge as a progress bar, charge power in the title, a countdown to the estimated finish, the charge target | "Charged" (audible) when finished, "Paused" (audible) if charging stops while still plugged in; cleared on unplug, or 30 min after "Charged" |
-| **Climate** (preconditioning) | A countdown of the climatisation time left, what started it, outside temperature | Cleared immediately if stopped early, otherwise "Done" and cleared 5 min later, or as soon as a door opens |
+| **Climate** (preconditioning) | A countdown of the climatisation time left, what it is doing (heating, cooling or ventilating) with a matching icon, the target temperature, outside temperature | Cleared immediately if stopped early, otherwise "Done" and cleared 5 min later, or as soon as a door opens |
 
 > [!NOTE]
 > The same payload works on **both iOS and Android**: the Companion app on each
@@ -40,7 +40,8 @@ These two example automations give you:
 | `sensor.xc40_abc123_time_to_full` | Minutes until full (the target, not necessarily 100%) |
 | `sensor.xc40_abc123_charging_power` | Watts |
 | `number.xc40_abc123_target_soc` | Charge limit (%) |
-| `switch.xc40_abc123_climatization` | Attributes `runtime_left_minutes` and `start_reason` |
+| `switch.xc40_abc123_climatization` | Attributes `runtime_left_minutes` and `target_temperature` |
+| `sensor.xc40_abc123_climate_action` | Heating, cooling or ventilating |
 | `sensor.xc40_abc123_exterior_temperature` | Optional, outside temperature |
 | `binary_sensor.xc40_abc123_{front,rear}_{left,right}_door` | Optional, end the climate activity when a door opens |
 
@@ -265,8 +266,14 @@ actions:
 The countdown uses the `runtime_left_minutes` attribute of the climatization
 switch, which the car reports (and which is shorter when started from a timer
 in the car). If the car reports none, it falls back to the 30 minute default
-counted from when climate started. `start_reason` (for example
-*Remote*, *Timer*) is shown in the message when the car provides it.
+counted from when climate started.
+
+The message says what the car is doing (the **Climate action** sensor) with the
+target temperature, then the outside temperature, for example
+`Cooling to 22°C · 31°C outside`. The icon is a flame for heating, a snowflake for
+cooling and a fan otherwise. To show what started it as well, add the switch's
+`start_reason` attribute to the message. The Climate action sensor needs Volvo C3
+0.6.0 or later; without it the message says Pre-conditioning.
 
 ```yaml
 alias: Live Activity - Volvo climate
@@ -299,6 +306,10 @@ triggers:
     from: "off"
     to: "on"
     id: clear
+  - trigger: state
+    entity_id: sensor.xc40_abc123_climate_action
+    to: [heating, cooling, ventilating]
+    id: action
   - trigger: time_pattern
     minutes: /5
     id: update
@@ -383,9 +394,16 @@ actions:
               elapsed: "{{ ((now() - states.switch.xc40_abc123_climatization.last_changed).total_seconds() / 60) | int }}"
               mins: "{{ mins_attr if mins_attr > 0 else ([30 - elapsed, 0] | max) }}"
               finish: "{{ (now().timestamp() + mins * 60) | int }}"
-              source: >-
-                {% set r = (state_attr('switch.xc40_abc123_climatization', 'start_reason') | string) | replace('START_REASON_', '') %}
-                {{ '' if r in ['UNSPECIFIED', '', 'None'] else r | replace('_', ' ') | lower | capitalize }}
+              climate_action: "{{ states('sensor.xc40_abc123_climate_action') }}"
+              target: "{{ state_attr('switch.xc40_abc123_climatization', 'target_temperature') | float(none) }}"
+              doing: >-
+                {% if climate_action in ['heating', 'cooling'] %}
+                  {{ climate_action | capitalize }}{{ ' to ' ~ (target | round(0) | int) ~ '°C' if target is not none else '' }}
+                {% elif climate_action == 'ventilating' %}
+                  Ventilating
+                {% else %}
+                  Pre-conditioning
+                {% endif %}
               outside: "{{ states('sensor.xc40_abc123_exterior_temperature') | float(none) }}"
           - repeat:
               for_each: "{{ devices }}"
@@ -394,17 +412,17 @@ actions:
                   data:
                     title: Volvo · Climate
                     message: >-
-                      {{ ['Climatization', source,
+                      {{ [doing,
                           (outside | round(0) | int ~ '°C outside') if outside is not none else '']
                          | select | join(' · ') }}
                     data:
                       tag: volvo-climate
                       live_update: true
-                      critical_text: A/C
+                      critical_text: "{{ {'heating': 'Heat', 'cooling': 'Cool', 'ventilating': 'Fan'}.get(climate_action, 'A/C') }}"
                       chronometer: "{{ mins > 0 }}"
                       when: "{{ finish }}"
                       when_relative: false
-                      notification_icon: mdi:fan
+                      notification_icon: "{{ {'heating': 'mdi:fire', 'cooling': 'mdi:snowflake'}.get(climate_action, 'mdi:fan') }}"
                       notification_icon_color: "{{ accent }}"
                       color: "{{ accent }}"
                       progress_bar_color: "{{ accent }}"
