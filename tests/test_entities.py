@@ -777,6 +777,36 @@ def test_charging_switch_reads_v2_status(volvo):
     assert state(chargingStatusV2="CHARGING_STATUS_V2_IDLE") is False
     assert state(chargingStatusV2="CHARGING_STATUS_V2_DONE") is False
     assert state(chargingStatusV2="CHARGING_STATUS_V2_UNSPECIFIED") is None
+    assert state(chargingStatus="CHARGING_STATUS_SMART_CHARGING") is True
+    assert state(chargingStatus="CHARGING_STATUS_SMART_CHARGING_PAUSED") is False
+    assert state(chargingStatusV2="CHARGING_STATUS_V2_CHARGING_TOWARDS_MIN_SOC") is True
+    # The older status decides when both are sent.
+    assert state(chargingStatusV2="CHARGING_STATUS_V2_CHARGING_IS_EN_ROUTE", chargingStatus="CHARGING_STATUS_CHARGING") is True
+
+
+def test_smart_charging_counts_as_charging_for_the_poll_interval(volvo):
+    def reason(status):
+        return volvo.polltiers.active_reason({"battery": {"battery": {"chargingStatus": status}}})
+
+    assert reason("CHARGING_STATUS_SMART_CHARGING") == reason("CHARGING_STATUS_CHARGING") == "charging"
+    assert reason("CHARGING_STATUS_SMART_CHARGING_PAUSED") is None
+
+
+def test_the_device_page_shows_the_installed_version_not_the_offered_one(volvo, monkeypatch):
+    monkeypatch.setattr(volvo.entity, "DeviceInfo", dict)
+
+    def shown(data, car_info=None):
+        coordinator = SimpleNamespace(data=data, car_info=car_info, client=SimpleNamespace(vin="VIN1"),
+                                      model_name="XC40", model_year="2023")
+        return volvo.entity.VolvoEntity.device_info.fget(SimpleNamespace(coordinator=coordinator, _vin="VIN1"))["sw_version"]
+
+    offered = {"version": "5.3.0", "status": 1}
+    assert shown({"software_info": offered, "software_installed": {"version": "5.2.16"}}) == "5.2.16"
+    assert shown({"software_info": offered}, {"consumerSoftwareVersion": "5.2.16"}) == "5.2.16"
+    assert shown({"software_info": offered}) is None
+    assert shown({"software_info": {"version": "5.2.16", "status": 9}}) == "5.2.16"
+    assert shown({"software_info": {"_error": "x"}, "software_installed": {"_error": "x"}}) is None
+    assert shown(None) is None
 
 
 def test_sunroof_buttons_send_sunroof_control(volvo):
@@ -898,14 +928,18 @@ def test_climate_timer_events_and_recurrence(volvo):
     weekly = {"timer_id": "a", "index": 0, "hour": 6, "minute": 30, "activated": True, "repeat": True,
               "weekdays": [1, 3]}
     start = datetime(2026, 11, 30, 0, 0, tzinfo=tz)  # a Monday
-    got = ct.occurrences(weekly, start, start + timedelta(days=7), tz)
+    got = ct.occurrences(weekly, start, start + timedelta(days=7), tz, start)
     assert [d.strftime("%a %H:%M") for d in got] == ["Mon 06:30", "Wed 06:30"]
     assert ct.rrule(weekly) == "FREQ=WEEKLY;BYDAY=MO,WE"
     assert ct.rrule({**weekly, "weekdays": list(range(1, 8))}) == "FREQ=DAILY"
     once = {**weekly, "repeat": False, "weekdays": [6]}
-    assert [d.strftime("%a") for d in ct.occurrences(once, start, start + timedelta(days=14), tz)] == ["Sat"]
+    assert [d.strftime("%a") for d in ct.occurrences(once, start, start + timedelta(days=14), tz, start)] == ["Sat"]
+    # It runs once, on the next Saturday from now: not in every week shown.
+    weeks = [start + timedelta(weeks=w) for w in range(-2, 3)]
+    assert [len(ct.occurrences(once, w, w + timedelta(weeks=1), tz, start)) for w in weeks] == [0, 0, 1, 0, 0]
+    assert [len(ct.occurrences(weekly, w, w + timedelta(weeks=1), tz, start)) for w in weeks] == [2] * 5
     assert ct.rrule(once) is None
-    assert ct.occurrences({**weekly, "activated": False}, start, start + timedelta(days=7), tz) == []
+    assert ct.occurrences({**weekly, "activated": False}, start, start + timedelta(days=7), tz, start) == []
 
     event_start = datetime(2026, 12, 2, 7, 15, tzinfo=tz)  # a Wednesday
     assert ct.from_event(event_start, None) == (7, 15, False, [3])
@@ -1013,7 +1047,9 @@ def test_climate_timer_names_follow_the_timer(volvo):
 
 
 def test_climate_timer_slots_are_named_after_their_timer_but_keep_their_entity_id(volvo, monkeypatch):
-    monkeypatch.setattr(volvo.calendar, "dt_util", SimpleNamespace(DEFAULT_TIME_ZONE=timezone.utc))
+    monkeypatch.setattr(volvo.calendar, "dt_util", SimpleNamespace(
+        DEFAULT_TIME_ZONE=timezone.utc, now=lambda: datetime(2026, 11, 27, tzinfo=timezone.utc)
+    ))
     monkeypatch.setattr(volvo.calendar, "CalendarEvent", lambda **kwargs: SimpleNamespace(**kwargs))
     coordinator = SimpleNamespace(data={"climate_timers": XC40_TIMERS}, client=SimpleNamespace(vin="VIN"), car_info=None)
     switch = volvo.switch.VolvoClimateTimerSwitch(coordinator, 1, 8)
@@ -1352,6 +1388,18 @@ def test_an_engine_cars_empty_first_battery_read_means_no_plug(volvo, monkeypatc
     assert coordinator.client.has_charging is True  # a failed read proves nothing
     coordinator = _first_poll(volvo, monkeypatch, {"engineType": "ELECTRIC"}, {"battery": {}})
     assert coordinator.client.has_charging is True  # never on an electric car
+
+
+def test_a_car_without_a_plug_stays_so_when_its_record_is_read_again(volvo, monkeypatch):
+    hybrid = {"engineType": "PETROL_HYBRID"}
+    coordinator = _first_poll(volvo, monkeypatch, hybrid, {"battery": {}})
+    coordinator._journal_wanted = coordinator._climate_timers_wanted = False
+    coordinator._apply_car_info(hybrid)
+    assert coordinator.client.has_charging is False
+    coordinator = _first_poll(volvo, monkeypatch, hybrid, {"battery": {"batteryChargeLevelPercentage": 60}})
+    coordinator._journal_wanted = coordinator._climate_timers_wanted = False
+    coordinator._apply_car_info(hybrid)
+    assert coordinator.client.has_charging is True
 
 
 def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo):

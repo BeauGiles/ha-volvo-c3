@@ -302,6 +302,9 @@ def _running(section: dict[str, Any] | None, key: str) -> bool:
     return bool(rs) and rs not in ("RUNNING_STATUS_OFF", "RUNNING_STATUS_UNSPECIFIED")
 
 
+_CHARGING = ("CHARGING_STATUS_CHARGING", "CHARGING_STATUS_SMART_CHARGING")
+
+
 def car_awake(snap: dict[str, Any]) -> bool:
     """Someone is using the car (by usage mode), or the climate or air purification runs."""
     try:
@@ -318,7 +321,7 @@ def active_reason(snap: dict[str, Any], *, charging_counts: bool = True) -> str 
     """Why the car counts as active (see is_active), or None when it doesn't. Shown in diagnostics."""
     try:
         batt = (snap.get("battery") or {}).get("battery") or {}
-        if charging_counts and batt.get("chargingStatus", "").startswith("CHARGING_STATUS_CHARGING"):
+        if charging_counts and batt.get("chargingStatus") in _CHARGING:
             return "charging"
 
         ext = (snap.get("exterior") or {}).get("exterior") or {}
@@ -360,7 +363,7 @@ def plugged_in(snap: dict[str, Any]) -> bool:
     batt = ((snap.get("battery") or {}).get("battery") or {}) if isinstance(snap, dict) else {}
     return (
         batt.get("chargerConnectionStatus") == "CHARGER_CONNECTION_STATUS_CONNECTED"
-        or str(batt.get("chargingStatus", "")).startswith("CHARGING_STATUS_CHARGING")
+        or batt.get("chargingStatus") in _CHARGING
     )
 
 

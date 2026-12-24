@@ -186,19 +186,26 @@ def rrule(timer: dict[str, Any]) -> str | None:
     return "FREQ=WEEKLY;BYDAY=" + ",".join(_RRULE_CODES[d - 1] for d in timer["weekdays"])
 
 
-def occurrences(timer: dict[str, Any] | None, start: datetime, end: datetime, tz: tzinfo) -> list[datetime]:
-    """When an activated timer is next ready, within [start, end]."""
+def occurrences(
+    timer: dict[str, Any] | None, start: datetime, end: datetime, tz: tzinfo, now: datetime
+) -> list[datetime]:
+    """When an activated timer has the car ready, within [start, end].
+
+    A one-off timer runs once, on the next of its days from ``now``, whatever range is asked for.
+    """
     if not timer or not timer["activated"]:
         return []
     at = dt_time(hour=timer["hour"], minute=timer["minute"], tzinfo=tz)
     days = {d - 1 for d in timer["weekdays"]}  # Python weekday numbers
     out: list[datetime] = []
-    day: date = start.astimezone(tz).date()
+    search_from = start if timer["repeat"] else now
+    day: date = search_from.astimezone(tz).date()
     last = end.astimezone(tz).date()
     while day <= last:
         when = datetime.combine(day, at)
-        if (not days or day.weekday() in days) and start <= when <= end:
-            out.append(when)
+        if (not days or day.weekday() in days) and search_from <= when <= end:
+            if when >= start:
+                out.append(when)
             if not timer["repeat"]:
                 break
         day += timedelta(days=1)
@@ -209,7 +216,7 @@ def next_ready(reply: dict[str, Any] | None, now: datetime, tz: tzinfo) -> tuple
     """The switched-on timer that next has the car ready, and when (looks 8 days ahead, enough for a week)."""
     best: tuple[datetime, dict[str, Any]] | None = None
     for timer in timers(reply):
-        found = occurrences(timer, now, now + timedelta(days=8), tz)
+        found = occurrences(timer, now, now + timedelta(days=8), tz, now)
         if found and (best is None or found[0] < best[0]):
             best = (found[0], timer)
     return best

@@ -7,6 +7,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from . import ota
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .powertrain import (
@@ -57,9 +58,10 @@ class VolvoEntity(CoordinatorEntity[VolvoCoordinator]):
         # Model + last 6 of the VIN: stable, so entity IDs never depend on the plate.
         name_parts = [model, f"({vin[-6:]})"]
 
-        sw_version = None
-        if coordinator.data:
-            sw_version = (coordinator.data.get("software_info") or {}).get("version")
+        # The installed version, not the one an update offers.
+        data = coordinator.data or {}
+        record = (data.get("software_installed") or {}).get("version")
+        sw_version = ota.installed_version(data.get("software_info"), coordinator.car_info, None, record)
 
         return DeviceInfo(
             identifiers={(DOMAIN, vin)},

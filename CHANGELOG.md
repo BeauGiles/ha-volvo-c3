@@ -11,6 +11,13 @@ Dates are 2026.
 - Starting Home Assistant while Volvo or your internet connection is down retries the setup until it works. It used to start with every reading unknown until a later poll.
 - If only the list of what your car has can't be read at startup, it is tried again at every poll, and the integration reloads once it has it. It used to wait a day.
 - Changing two parts of the charging schedule quickly, such as the start and then the stop time, keeps both. The second change used to send the old value of the first one again. The same goes for the climate timer settings (temperature, seat and steering wheel heating, battery preconditioning).
+- A live stream that drops retries after 30 seconds, as intended, rather than 60.
+- The device page shows the installed software version. It showed the one an update offers.
+- A hybrid without a charging plug stays that way when its details are read again each day. Its charging data was read again from then on.
+- Charging to the minimum level shows as charging.
+- Smart charging shows as charging, in **Charging**, the charging switch and how often updates are read. Paused smart charging still doesn't. Not seen on a real car yet.
+- A climate timer that runs once shows on its calendar only on the day it runs. It used to appear in every week.
+- An update that is downloaded or scheduled can be installed from Home Assistant, which refused because it counted as already in progress.
 
 ## 0.6.5b10 (24 December)
 

@@ -31,7 +31,8 @@ SOFTWARE_STATES: dict[int, str] = {
 }
 # The advertised version is the one already in the car in these states (nothing pending).
 INSTALLED_STATES = frozenset({0, 9, 14})
-IN_PROGRESS_STATES = frozenset({2, 3, 5, 6, 12, 13})
+# Home Assistant refuses Install while one of these. Not once the update is downloaded or scheduled: it can be then.
+IN_PROGRESS_STATES = frozenset({2, 5, 6, 13})
 
 SCHEDULE_STATUSES: dict[int, str] = {0: "unknown", 1: "idle", 2: "scheduled", 3: "install"}
 SCHEDULE_SET_BY: dict[int, str] = {0: "unknown", 1: "app", 2: "hmi", 3: "cloud"}

@@ -277,7 +277,9 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             has_combustion_engine(car_info) is not False and supports_engine_remote_start(car_info) is not False
         )
         # Battery and charging are read unless the record says the car has no plug (None = not stated, so try).
-        client.has_charging = has_charging(car_info) is not False
+        # Nor on a car whose first battery read showed it has none, which the record can't tell.
+        no_plug = NO_CHARGING in self.__dict__.get("no_data_sections", ())
+        client.has_charging = has_charging(car_info) is not False and not no_plug
 
     async def _maybe_reload_car_info(self, force: bool = False) -> None:
         """Re-read the car record once a day. A failed read keeps the old one; with none yet, every poll tries again."""
