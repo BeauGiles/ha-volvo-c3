@@ -1883,13 +1883,18 @@ def test_the_settings_check_interval_applies_while_parked_and_unplugged(volvo):
     assert tiers.ttl("weather") == 300.0  # other readers keep their own schedule
 
 
-def test_charging_errors_are_listened_for_only_while_plugged_in_or_after_a_command(volvo, monkeypatch):
+def test_charging_errors_are_listened_for_only_after_plugging_in_or_a_command(volvo, monkeypatch):
     coordinator, clock = _interval_coordinator(volvo, monkeypatch)
     coordinator._last_command_at = 0.0
     assert coordinator._errors_matter() is False  # parked, unplugged, no command
-    coordinator.client._tiers.plugged_in = True
-    assert coordinator._errors_matter() is True
-    coordinator.client._tiers.plugged_in = False
+    plugged = {"battery": {"battery": {"chargerConnectionStatus": "CHARGER_CONNECTION_STATUS_CONNECTED"}}}
+    for snap, waited, listening in (
+        (plugged, 0, True), (plugged, 200, True), (plugged, 100, False), ({}, 60, False), (plugged, 60, True),
+        (plugged, 300, False),
+    ):
+        clock[0] += waited
+        coordinator._adapt_interval(snap)
+        assert coordinator._errors_matter() is listening
     coordinator._last_command_at = clock[0] - 200
     assert coordinator._errors_matter() is True  # within 5 minutes of a command
     clock[0] += 120
@@ -1929,10 +1934,10 @@ def test_odometer_climate_and_air_purification_wait_while_driving_and_resume_whe
 def test_diagnostics_say_why_the_charging_error_stream_is_open(volvo, monkeypatch):
     coordinator, clock = _interval_coordinator(volvo, monkeypatch)
     coordinator._last_command_at = 0.0
-    assert coordinator.charging_error_listener() == {"listening": False, "reason": "waiting: unplugged and no recent command"}
-    coordinator.client._tiers.plugged_in = True
+    assert coordinator.charging_error_listener() == {"listening": False, "reason": "waiting: no plug-in or command in the last 5 min"}
+    coordinator._plugged_in_at = clock[0] - 60
     coordinator._errors_connected = True
-    assert coordinator.charging_error_listener() == {"listening": True, "reason": "plugged in"}
+    assert coordinator.charging_error_listener() == {"listening": True, "reason": "just plugged in"}
 
 
 def test_diagnostics_say_why_streams_reconnect_when_they_do(volvo, monkeypatch):

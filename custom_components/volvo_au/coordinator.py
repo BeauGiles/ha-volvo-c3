@@ -177,8 +177,8 @@ def _lookout_changes(previous: Any, current: Any, path: str = "") -> list[str]:
     return [f"{path or 'value'}: {a} -> {b}"] if a != b else []
 
 
-# Charging errors: listen while plugged in, or for this long after a command (2 or 3 connections of ~2 minutes).
-ERRORS_AFTER_COMMAND_SECONDS = 300.0
+# Charging errors: listen for this long after plugging in and after a command (2 or 3 connections of ~2 minutes).
+ERRORS_LISTEN_SECONDS = 300.0
 # Reading the charging phases when a charge starts: tries, and the wait between them.
 PHASES_READ_ATTEMPTS = 3
 PHASES_RETRY_SECONDS = 60.0
@@ -591,6 +591,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         was_plugged_in = self.client._tiers.plugged_in
         self.client._tiers.plugged_in = plugged_in(snap)
         if self.client._tiers.plugged_in and not was_plugged_in:
+            self._plugged_in_at = now
             self._wake_streams("plugged in")  # start listening for charging errors
 
         if unreachable(snap):
@@ -717,12 +718,12 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def charging_error_listener(self) -> dict[str, Any]:
         """For diagnostics: is the charging error stream open, and why (see _errors_matter)."""
-        if time.time() - getattr(self, "_last_command_at", 0.0) < ERRORS_AFTER_COMMAND_SECONDS:
+        if time.time() - getattr(self, "_last_command_at", 0.0) < ERRORS_LISTEN_SECONDS:
             reason = "after a command"
-        elif getattr(getattr(self.client, "_tiers", None), "plugged_in", False):
-            reason = "plugged in"
+        elif self._errors_matter():
+            reason = "just plugged in"
         else:
-            reason = "waiting: unplugged and no recent command"
+            reason = "waiting: no plug-in or command in the last 5 min"
         return {"listening": bool(getattr(self, "_errors_connected", False)), "reason": reason}
 
     def _stream_log(self) -> StreamLog:
@@ -923,16 +924,16 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._reconnect_pause(name, delay, healthy=policy.last_end_healthy)
 
     def _errors_matter(self) -> bool:
-        """Listen for charging errors only while plugged in or for ERRORS_AFTER_COMMAND_SECONDS after a command.
+        """Listen for charging errors only for ERRORS_LISTEN_SECONDS after plugging in or a command.
 
         Volvo sends an error only at the moment a charging or timer change fails and keeps no error state, so a poll
-        would miss it. Listening all the time cost a reconnect every few minutes for an error that can only follow
-        a change; the Volvo app shows errors from changes made there itself.
+        would miss it. Listening the whole time the car was plugged in cost a reconnect every 2 minutes (24 December: 496
+        requests in 27 hours on an XC40, and no errors) for an error that can only follow a change; the Volvo app shows
+        errors from changes made there itself.
         """
-        if time.time() - getattr(self, "_last_command_at", 0.0) < ERRORS_AFTER_COMMAND_SECONDS:
+        if time.time() - getattr(self, "_last_command_at", 0.0) < ERRORS_LISTEN_SECONDS:
             return True
-        tiers = getattr(self.client, "_tiers", None)
-        return bool(tiers is not None and tiers.plugged_in)
+        return time.time() - getattr(self, "_plugged_in_at", 0.0) < ERRORS_LISTEN_SECONDS
 
     async def _wait_until_errors_matter(self) -> None:
         """Wait until charging errors matter, re-checked on every wake and every ERRORS_RECHECK_SECONDS.
@@ -952,7 +953,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 pass
 
     async def _run_error_stream(self) -> None:
-        """Listen to the chronos error stream while plugged in or just after a command (see _errors_matter).
+        """Listen to the chronos error stream just after plugging in or a command (see _errors_matter).
 
         It's silent while all is well, so a quiet connection is normal. The gateway closes a silent connection after
         STREAM_IDLE_TIMEOUT; that is a clean end, not a failure. Each message becomes the ``charging_error``

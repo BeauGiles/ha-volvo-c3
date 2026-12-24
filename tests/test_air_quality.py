@@ -156,13 +156,13 @@ def _client(status, body, captured):
     client._count = lambda path: captured.setdefault("counted", path)
     client._check_limited = lambda *a, **k: None
 
-    def get(url, headers=None):
+    def get(url, headers=None, timeout=None):
         captured.update(url=url, headers=headers)
         return _Response(status, body)
 
     client._session = SimpleNamespace(get=get)
     client.get_air_quality.__func__.__globals__.update(
-        air_quality=aq, time=_CLOCK,
+        air_quality=aq, time=_CLOCK, READ_TIMEOUT=30,
         _AIR_QUALITY_RETRY_SECONDS=86400.0,
         VolvoApiError=type("VolvoApiError", (Exception,), {}),
         _LOGGER=SimpleNamespace(debug=lambda *a, **k: None),
