@@ -111,6 +111,20 @@ def updated_at_attributes(item: dict[str, Any] | None) -> dict[str, Any]:
     return attrs
 
 
+def target_soc_attributes(reply: dict[str, Any] | None) -> dict[str, Any]:
+    """updated_at and changed_by from a GetTargetSoc reply, and ``pending_target`` while the car hasn't confirmed a new one."""
+    reply = reply if isinstance(reply, dict) else {}
+    attrs = updated_at_attributes(reply.get("targetSoc"))
+    pending = reply.get("pendingTargetSoc")
+    try:
+        level = int((pending or {}).get("batteryChargeTargetLevel") or 0) if isinstance(pending, dict) else 0
+    except (TypeError, ValueError):
+        level = 0
+    if level > 0:
+        attrs["pending_target"] = level
+    return attrs
+
+
 def sync_attributes(metadata: dict[str, Any] | None) -> dict[str, Any]:
     """updated_at, changed_by and whether the change has reached the car, from chronos Metadata.
 

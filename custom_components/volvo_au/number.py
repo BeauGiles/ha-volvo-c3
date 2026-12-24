@@ -134,8 +134,7 @@ class VolvoTargetSoc(VolvoEntity, NumberEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        item = ((self.coordinator.data or {}).get("target_soc") or {}).get("targetSoc")
-        return chronos.updated_at_attributes(item) or None
+        return chronos.target_soc_attributes((self.coordinator.data or {}).get("target_soc")) or None
 
     async def async_set_native_value(self, value: float) -> None:
         ensure_car_online(self.coordinator)
