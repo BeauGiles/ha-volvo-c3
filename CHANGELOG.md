@@ -6,6 +6,12 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- Starting Home Assistant while Volvo or your internet connection is down retries the setup until it works. It used to start with every reading unknown until a later poll.
+- If only the list of what your car has can't be read at startup, it is tried again at every poll, and the integration reloads once it has it. It used to wait a day.
+- Changing two parts of the charging schedule quickly, such as the start and then the stop time, keeps both. The second change used to send the old value of the first one again. The same goes for the climate timer settings (temperature, seat and steering wheel heating, battery preconditioning).
+
 ## 0.6.5b10 (24 December)
 
 Updating needs nothing: no entity IDs change.

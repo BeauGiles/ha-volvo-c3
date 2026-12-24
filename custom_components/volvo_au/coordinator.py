@@ -117,6 +117,13 @@ def _is_auth_failure(err: VolvoAuthError) -> bool:
     return any(f"refresh failed: {code}" in msg for code in _AUTH_FAILURE_STATUS_CODES)
 
 
+def _nothing_read(snap: dict[str, Any]) -> str | None:
+    """An error from a poll where no section was read and at least one failed, else None."""
+    errors = [v["_error"] for v in snap.values() if isinstance(v, dict) and "_error" in v]
+    read = any(v and not (isinstance(v, dict) and "_error" in v) for v in snap.values())
+    return errors[0] if errors and not read else None
+
+
 def _without_timestamps(value: Any) -> Any:
     """A reading with its timestamps left out, so a reconnect's repeat of the same state is not a change."""
     if isinstance(value, dict):
@@ -214,7 +221,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if tiers is not None:
             tiers.settings_seconds = float(settings_minutes) * 60
         self._apply_car_info(car_info)
-        self._car_info_read_at = time.monotonic()
+        # Not read at setup (Volvo or the network was down): the first poll tries again.
+        self._car_info_read_at = time.monotonic() if car_info is not None else float("-inf")
         client.local_now = dt_util.now
         self._stream_tasks: dict[str, asyncio.Task[None]] = {}
         # Set when something happens (a command, the car waking, plugging in): ends a parked reconnect wait early.
@@ -272,19 +280,27 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         client.has_charging = has_charging(car_info) is not False
 
     async def _maybe_reload_car_info(self, force: bool = False) -> None:
-        """Re-read the car record once a day (it used to be read only at setup). A failed read keeps the old one."""
+        """Re-read the car record once a day. A failed read keeps the old one; with none yet, every poll tries again."""
         now = time.monotonic()
         if not force and now - self._car_info_read_at < CAR_INFO_REFRESH_SECONDS:
             return
-        self._car_info_read_at = now
+        never_read = self._car_info_read_at == float("-inf")
         try:
             cars = await self.client.list_cars()
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Could not re-read the car record: %s", err)
+            if not never_read:
+                self._car_info_read_at = now
             return
+        self._car_info_read_at = now
         car = next((c for c in cars or () if isinstance(c, dict) and c.get("vin") == self.client.vin), None)
-        if car is not None:
-            self._apply_car_info(car)
+        if car is None:
+            return
+        self._apply_car_info(car)
+        if never_read and self._first_poll_done:
+            # The entities were set up without knowing what the car has: set them up again now that we do.
+            _LOGGER.info("Read the car record of %s for the first time; reloading", vin_tail(self.client.vin))
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     async def async_full_refresh(self) -> None:
         """The Refresh button: read everything now, the slow readers and the car record included."""
@@ -484,6 +500,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"auth: {e}") from e
         except VolvoApiError as e:
             raise UpdateFailed(f"api: {e}") from e
+
+        if self.data is None and (error := _nothing_read(snap)):
+            # Home Assistant tries the setup again shortly, rather than starting with every entity unknown.
+            raise UpdateFailed(f"nothing could be read: {error}")
 
         self.client.rate_limit.success()
         now = time.time()

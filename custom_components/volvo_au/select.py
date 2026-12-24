@@ -22,6 +22,7 @@ from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity
 from .online import ensure_car_online
+from .sent_setting import sent_setting
 from .powertrain import capability
 
 
@@ -57,11 +58,17 @@ def current_timer_settings(coordinator: VolvoCoordinator) -> dict | None:
 
 async def async_write_timer_settings(coordinator: VolvoCoordinator, what: str, **changes) -> None:
     """Change one climate timer setting, sending the others as the car has them (the message carries them all)."""
-    current = current_timer_settings(coordinator)
-    if current is None:
-        raise HomeAssistantError("The climate timer settings haven't been read from the car yet: try again shortly")
-    ensure_car_online(coordinator)
-    res = await coordinator.client.set_climate_timer_settings(timer_settings.updated(current, **changes))
+    sent = sent_setting(coordinator, "climate_timer_settings")
+    async with sent.lock:
+        reading = current_timer_settings(coordinator)
+        current = sent.latest(reading)
+        if current is None:
+            raise HomeAssistantError("The climate timer settings haven't been read from the car yet: try again shortly")
+        ensure_car_online(coordinator)
+        settings = timer_settings.updated(current, **changes)
+        res = await coordinator.client.set_climate_timer_settings(settings)
+        if res.get("ok"):
+            sent.sent(settings, reading)
     coordinator.note_command("set_climate_timer_settings", res)
     raise_if_command_failed(res, what)
 
