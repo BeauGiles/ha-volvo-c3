@@ -1051,7 +1051,10 @@ def test_climate_timer_slots_are_named_after_their_timer_but_keep_their_entity_i
         DEFAULT_TIME_ZONE=timezone.utc, now=lambda: datetime(2026, 11, 27, tzinfo=timezone.utc)
     ))
     monkeypatch.setattr(volvo.calendar, "CalendarEvent", lambda **kwargs: SimpleNamespace(**kwargs))
-    coordinator = SimpleNamespace(data={"climate_timers": XC40_TIMERS}, client=SimpleNamespace(vin="VIN"), car_info=None)
+    coordinator = SimpleNamespace(
+        data={"climate_timers": XC40_TIMERS}, client=SimpleNamespace(vin="VIN"), car_info=None,
+        finished_climate_timers=frozenset,
+    )
     switch = volvo.switch.VolvoClimateTimerSwitch(coordinator, 1, 8)
     assert switch.name == "Climate 13:00 Sat (once)"
     assert switch.suggested_object_id == "Climate timer 2"

@@ -1296,7 +1296,9 @@ class VolvoNextClimateTimer(VolvoEntity, SensorEntity):
 
     def _next(self) -> tuple[datetime, dict[str, Any]] | None:
         reply = (self.coordinator.data or {}).get("climate_timers")
-        return ct.next_ready(reply, dt_util.now(), dt_util.DEFAULT_TIME_ZONE)
+        return ct.next_ready(
+            reply, dt_util.now(), dt_util.DEFAULT_TIME_ZONE, self.coordinator.finished_climate_timers()
+        )
 
     @property
     def native_value(self) -> datetime | None:

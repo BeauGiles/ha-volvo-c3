@@ -69,7 +69,7 @@ async def async_write_timer(
         timer_id=timer_id, index=slot, hour=hour, minute=minute, activated=activated, repeat=repeat, weekdays=weekdays,
         what=what,
     )
-    await _async_done(coordinator, res, what)
+    await _async_done(coordinator, res, what, timer_id if activated else "")
 
 
 async def async_delete_timer(coordinator: VolvoCoordinator, timer_id: str) -> None:
@@ -78,11 +78,13 @@ async def async_delete_timer(coordinator: VolvoCoordinator, timer_id: str) -> No
     await _async_done(coordinator, res, "Delete climate timer")
 
 
-async def _async_done(coordinator: VolvoCoordinator, res: Any, what: str) -> None:
+async def _async_done(coordinator: VolvoCoordinator, res: Any, what: str, set_again: str = "") -> None:
     if not isinstance(res, dict):
         res = {"ok": False, "error": f"unexpected reply {res!r}"}
     coordinator.note_command("set_climate_timer", res)
     raise_if_command_failed(res, what)
+    if set_again:
+        coordinator.one_off_timers.forget(set_again)
     if not skipped(res):
         await coordinator.async_request_refresh()
 
@@ -130,6 +132,8 @@ class VolvoParkingClimateTimerCalendar(ClimateTimerSlotEntity, VolvoEntity, Cale
 
     def _events(self, start: datetime, end: datetime) -> list[CalendarEvent]:
         timer = self.timer
+        if timer is not None and timer["timer_id"] in self.coordinator.finished_climate_timers():
+            return []  # it has run; the car hasn't switched it off yet
         summary = ct.timer_name(timer, self._slot, self._maximum)
         return [
             CalendarEvent(
