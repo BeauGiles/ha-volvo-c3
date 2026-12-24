@@ -33,12 +33,11 @@ Data that changes slowly is read less often than the poll:
 1. Under a minute of driving counts as a trip only once the odometer has moved.
 
 - **Refresh** reads all of it at once.
-- After a command, only what that command changes is re-read, at 3, 5, 10, 15, 30 and 60 seconds, stopping as soon as the car reports the change.
+- After a command, only what that command changes is read again: after 3 seconds, then up to five more times over about 2 minutes, stopping as soon as the car reports a change.
 - A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval (at most every 30 minutes).
 - If Volvo answers "too many requests", polling pauses for 5 minutes, doubling each time it happens again, up to an hour.
-- Diagnostics show, per stream, whether a connection is open, how many readings arrived and when the last one did, and count the requests made per API method since setup, with a daily rate after the first hour.
 
 > [!NOTE]
-> None of this polling wakes the car. Volvo's cloud reads cached telemetry that the car pushes opportunistically.
+> None of this polling wakes the car. It reads what Volvo's cloud already has, which the car sends when it chooses.
 
 For what one car actually did, see [Diagnostics](diagnostics.md): its event history shows each pushed change, stream failure and poll interval change, and it counts every connection.

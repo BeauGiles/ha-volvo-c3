@@ -10,7 +10,9 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 
 | Feature | How to check |
 |---|---|
-| Sign in with email and password | Use **Reconfigure**, choose **Sign in here with email and password**, and enter the emailed code. It should end with "Account updated". Also try a wrong code first: it should ask again. |
+| A command right after its opposite | Lock, then unlock within 5 seconds, and the other way round. Do the same with the Climate switch off and on. The car should end up as last asked each time. |
+| One-off climate timer | Let a timer with repeat off run. It should show off soon after its climate ends, and **Next climate timer** shouldn't show the same time a week later. |
+| Sign in with a wrong code | Use **Reconfigure**, choose **Sign in here with email and password**, and enter a wrong code. It should ask again. |
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | `pending_target` on Target SoC | While the car is asleep, change the charge limit in the app or Home Assistant, then press Refresh. The attribute should show the new limit until the car takes it, then go away. |
 | Climate action: Heating | Run the climate on a cold morning (or let a timer run). Climate action should show Heating, then Off once it stops. |
@@ -31,6 +33,8 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Start climate action with settings | Cars that take a temperature or seat heating when the climate is started remotely (not the XC40) | Call `start_climate` with a temperature and a seat level. Does the car use them, and does the app show them? |
 | Climate timer settings | Cars that set a temperature or seat heating on a climate timer in the app (the EX30 and EX90) | Turn on the climate timers option. Do the Timer target temperature, timer heating and Timer battery preconditioning entities show what the app shows? Change one: does the app follow, and does the next timer use it? |
 | Charging phases | Any, on an AC charger where you know the phase count | While charging, does the `phases` attribute of **Charging current** match the charger? If it is empty or wrong, attach the diagnostics, downloaded while charging. |
+| Battery energy available, energy gain when warm, discharge power limit | Cars that report them (not the XC40 or Polestar 2) | Attach the diagnostics from a cold and a warm battery, with the state of charge. Do the values look right for the battery's size? |
+| Cabin air filter rating and replacement alert | Cars that rate their filter (not the XC40) | Does the rating match the app, and does the alert turn on at moderate or poor? |
 | Battery thermal event | Any | Tell us if this sensor ever turns on, and what the car showed. |
 | Manual battery preconditioning | Cars that show a Start preconditioning button in the app (the EX60 after its latest update, likely the EX90) | Not built yet ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153)). Download the diagnostics and tell us what `supportsRemoteManualFastChargingBatteryPreconditioning` says in the car record, and whether the app shows the button. |
 | 12V battery level | An EX30 or EX90 | Not built yet ([#157](https://github.com/BeauGiles/ha-volvo-c3/issues/157)). Attach the diagnostics download and say what the app or another tool shows for the 12V battery at the same time. |
@@ -40,7 +44,7 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 A Volvo ID made in the US, Canada or another country Volvo lists under "Americas" can't be used yet. Volvo's sign-in now asks "Choose where to sign in", and the integration always chooses "All other countries". We need someone with an Americas account and car to help add it. What we don't know:
 
 - **Sign-in:** which pages and addresses follow after choosing "Americas" (Volvo calls it "Volvo ID Americas"), and whether they ask for an emailed code.
-- **Car data:** which server the Volvo Cars app uses for cars there. The integration only uses the one for Asia-Pacific (`cepmobtoken.kr.prod.c3.volvocars.com`).
+- **Car data:** which server the Volvo Cars app uses for cars there. The integration asks Volvo's server lookup and uses its answer, or the Asia-Pacific one if that fails. We don't know what it answers for an Americas account.
 
 If you can help, [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues) with your country and car model. Don't post your password, one-time codes, VIN, or any full address from the sign-in, as these can contain private codes.
 
@@ -48,6 +52,7 @@ If you can help, [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues
 
 Features move here, with the car and month, once confirmed. Then their 🧪 comes off in the README.
 
+- Sign in with email, password and the emailed code: XC40, Dec 2026
 - Boot open and close: XC40, Nov 2026
 - Sunroof open and close, windows, flash lights: XC40, Nov 2026
 - Weather condition, outside air quality and pollen: XC40, Dec 2026

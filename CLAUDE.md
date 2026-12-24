@@ -15,8 +15,8 @@ When a change touches any of these, make the same change in Polestar C3, or say 
 When a change needs both repos, give the branches the same name in each: the check then compares against the
 other repo's branch instead of its main branch. Add a new shared file or key to the script's lists in both repos.
 
-Features only one brand's cars or servers have don't need copying: engine start and the driving journal (Volvo),
-car pictures and the connected-car contract (Volvo's servers only).
+Features only one brand's cars or servers have don't need copying: engine start, fuel, the sunroof and the driving
+journal (Volvo); the service plan and the live location stream (Polestar).
 
 ## Changelog
 

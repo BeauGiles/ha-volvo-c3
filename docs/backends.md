@@ -1,37 +1,36 @@
-# Backends: C3, and why there's no PCCS for Volvo
+# Backends and services
 
-This integration speaks **C3**, Volvo Cars' connected-car platform. Volvo uses C3 for its entire fleet — there is no second backend. This note records that finding and explains **PCCS**, the separate backend that exists only on the Polestar side, for context (and because the [shared-C3 library design](design-shared-c3-library.md) spans both brands).
+Volvo C3 talks to **C3**, Volvo Cars' connected-car platform. It is the only backend the Volvo Cars app uses, for every model including the EX30 and EX90, so there is nothing to choose between. Polestar also has a second one, **PCCS**, which Volvo doesn't use: see [Polestar C3's page](https://github.com/BeauGiles/ha-polestar-c3/blob/main/docs/backends.md).
 
-> **Source:** static analysis of the Volvo Cars app (onCall 7.6.0) and, for comparison, the Polestar app (5.16.0) — string tables, SwiftProtobuf reflection metadata, and the gRPC service paths both apps embed. Not from live captures. Service paths and host names are verbatim.
+None of this is documented by Volvo. The code is the reference: `custom_components/volvo_au/volvo_api.py`.
 
-## Volvo is C3-only
+## Finding the server
 
-Everything in the Volvo Cars app points to a single backend:
+The integration asks `cnepmob.volvocars.com` which C3 server the account belongs to, and uses its answer. If that fails it uses `cepmobtoken.kr.prod.c3.volvocars.com`. Diagnostics show which one is in use.
 
-- **Discovery:** `cnepmob.volvocars.com` (content type `application/volvo.cloud.cnepmob.v2+json`) returns the per-car gRPC endpoint (`grpcHost`/`grpcPort`) at runtime.
-- **gRPC hosts:** C3 hosts such as `cepotel.eu.prod.c3.volvocars.com` (`…c3.volvocars.com`).
-- **Services:** `invocation.*`, `car_information.*`, `services.vehiclestates.*`, `chronos.services.v1/v2.*`, `dtlinternet.*`, `weather.*`, `ota_mobcache.*` — the same package paths this integration already uses.
-- **No backend selector.** The app has no `remoteControlType` / platform enum — there's only one backend, so there's nothing to route between.
-- **No PCCS anywhere.** The strings `pccs` and `plstr.io` do not appear in the binary at all.
-- **Newest EVs included.** `EX30` and `EX90` are supported models reached over the same C3 discovery. (`EX60` isn't referenced in 7.6.0 — it hadn't shipped. The EX30 additionally has a separate companion "EX30 app" for some features, but its remote commands still run over C3.)
+## Services
 
-So for a Volvo integration there is no backend ambiguity: all cars are C3.
+| Service | What for |
+| --- | --- |
+| `services.vehiclestates.*` | Battery, availability, exterior, climate, odometer, health, air purification, fuel, engine remote start |
+| `invocation.InvocationService` | Commands: lock, climate, windows, boot, horn and lights, sunroof, engine start |
+| `chronos.services.v1.*` | Target SoC, amp limit, charge now, charge locations, climate timers, charging errors |
+| `chronos.services.v2.GlobalChargeTimerService` | Charging schedule |
+| `car_information.CarInformation` | The car's record: what it is and what it supports |
+| `dtlinternet.DtlInternetService` | Parked location |
+| `weather.WeatherService` | Weather at the car |
+| `ota_mobcache.*` | Software updates: what is offered, schedule, install, cancel |
+| `userServices.PrivacySettings` | Whether data sharing is on |
+| `visualizationprovider.ImageUrlService` | Pictures of the car |
+| `/car-information/car`, `/air-quality/…` | The car's record and outside air quality, as plain web requests |
+| `tripmanager.*`, `/journallog-trip-api/…` | Driving journal |
 
-## What PCCS is (Polestar only)
+## Replies
 
-Polestar runs **two** backends. C3 is the one shared with Volvo; **PCCS** (Polestar Cloud Connectivity Service) is Polestar's own newer platform, on a different domain (`plstr.io`). Volvo has no equivalent in its app.
+- A command is answered with a status. `command_refusal` and `chronos_refusal` in `volvo_api.py` list what each means, and which ones count as refused.
+- Volvo's server answers a command with HTTP 200 even when the car is offline, so the integration checks first.
+- Zeros are left out of a reply, so a missing number can mean 0.
 
-| | **C3** (this integration) | **PCCS** (Polestar only) |
-|---|---|---|
-| Owner | Shared Volvo/Polestar platform | Polestar-only |
-| Discovery | `cnepmob.volvocars.com` → runtime gRPC host | Static `api.pccs-prod.plstr.io` |
-| gRPC packages | `invocation.*`, `car_information.*`, `chronos.services.v1/v2.*`, `services.vehiclestates.*` | the same services under `pccs.*` with a `.v1`/`.v2` segment |
-| Auth | Volvo ID / Polestar ID OAuth, DPoP | Polestar ID, DPoP |
+## Where this comes from
 
-The two expose the **same logical services** with identical message shapes; only the package path differs (e.g. `/invocation.InvocationService` vs `/pccs.invocation.v1.InvocationService`). On the Polestar side a car is routed to one backend **per VIN** by a server-set `remoteControlType` (`classic` / `icup` / `huanfu` / `pccs` / …); only `pccs` goes to PCCS, everything else to C3. The Polestar fork [ha-polestar-c3](https://github.com/BeauGiles/ha-polestar-c3) removed the PCCS profile and targets C3 only — see its `docs/backends.md`.
-
-## What this means for this integration
-
-- No PCCS work is needed: Volvo cars are entirely on C3.
-- The C3 service paths, codec and status handling here are the same ones the Polestar C3 fork uses, which is the basis for the [shared-C3 library](design-shared-c3-library.md).
-- Side note useful for both repos: the Volvo app carries `invocation.ManualBatteryPreconditioningStart/Stop` on **C3**, confirming manual battery preconditioning is a C3 invocation command, not PCCS-only.
+Reading the Volvo Cars app 7.6.0 (November 2026) and replies from an XC40. Versions 7.7.1 and 7.7.2 (December 2026) added no new services.

@@ -4,7 +4,9 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
-## Unreleased
+## 0.6.5b14 (25 December)
+
+Updating needs nothing: no entity IDs change.
 
 ### Fixed
 
@@ -17,6 +19,11 @@ Dates are 2026.
 - A calendar event with an end date is refused with the reason, whatever way the date is written. Most gave an unknown error.
 - Losing the connection just after signing in shows "Couldn't reach Volvo" instead of an unknown error.
 - A software update command that can't reach Volvo shows a readable error.
+- The example Live Activity automations and the AI assistant guide use the entity IDs a new install gets.
+
+### Changed
+
+- The documents are shorter and up to date. [Backends and services](docs/backends.md) now lists the services the integration calls.
 
 ## 0.6.5b13 (24 December)
 

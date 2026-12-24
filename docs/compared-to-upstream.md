@@ -1,8 +1,8 @@
 # Volvo C3 compared to upstream
 
-How Volvo C3 **0.6.3** (7 December 2026) differs from the project it was forked from, [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) **0.2.0** ([`8fb9ea4`](https://github.com/seiken27/ha-volvo-au/tree/8fb9ea4), 24 August 2026).
+How Volvo C3 **0.6.5** (December 2026) differs from the project it was forked from, [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) **0.2.0** (24 August 2026, its latest release).
 
-Both are Home Assistant integrations with the domain `volvo_au`, and both use the C3 services the Volvo Cars app uses. Upstream is written for Australian Volvo EVs and worked out the sign-in and the services this builds on. The [README](../README.md#features) has the full feature list, including what is still experimental, and the [changelog](../CHANGELOG.md) has the detail for each version.
+Both use the domain `volvo_au` and the services the Volvo Cars app uses. Upstream is written for Australian Volvo EVs, and worked out the sign-in and the services this builds on. The [README](../README.md#features) has the full feature list, including what is still experimental.
 
 ## Added
 
@@ -10,7 +10,8 @@ Both are Home Assistant integrations with the domain `volvo_au`, and both use th
 - **Petrol, diesel and plug-in hybrid cars:** fuel sensors, and engine remote start where the car supports it (experimental).
 - **Controls:** open and close windows, sunroof and boot, lock with reduced alarm, a separate horn, start and stop charging, and software update install and scheduling.
 - **Climate:** parking climate timers (an option), and target temperature and seat and steering wheel heating on cars that support them.
-- **Sensors:** alarm, connection and online status, last command, last charging error, climate action and time remaining, tyre pressures on cars that report them, weather with air quality and pollen, and car images.
+- **Sensors:** alarm, connection and online status, last command, last charging error, climate action and time remaining, tyre pressures on cars that report them, weather with air quality and pollen, cabin air filter, when the software was installed, and car images.
+- **Actions** to start the climate with settings, set the charging schedule, manage climate timers and saved charge locations, and list trips.
 - **Driving journal** (an option): last trip, and trips and distance this month.
 - **Live updates** streamed from Volvo's cloud.
 - **Entities hidden** for features your car says it doesn't have.
@@ -36,7 +37,7 @@ These behave differently in upstream 0.2.0:
 
 ## From an upstream pull request
 
-Some of the differences above started as John White's [pull request to upstream](https://github.com/seiken27/ha-volvo-au/pull/7), still open on 11 December 2026: opening and closing the windows and boot, start and stop charging, lock with reduced alarm, engine remote start, the Online and Connection sensors, and errors when a command fails.
+Some of the differences above started as John White's [pull request to upstream](https://github.com/seiken27/ha-volvo-au/pull/7), still open on 25 December 2026: opening and closing the windows and boot, start and stop charging, lock with reduced alarm, engine remote start, the Online and Connection sensors, and errors when a command fails.
 
 ## Removed
 

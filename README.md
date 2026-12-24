@@ -1,4 +1,4 @@
-# Volvo C3 — Home Assistant integration
+# Volvo C3 for Home Assistant
 
 [![Open your Home Assistant instance and open this repository in the Marketplace (HACS on 2026.10 or older).](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BeauGiles&repository=ha-volvo-c3&category=integration)
 [![Open your Home Assistant instance and start setting up this integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=volvo_au)
@@ -22,7 +22,7 @@ For a dashboard, use [Volvo Car Card](https://github.com/BeauGiles/ha-volvo-card
 
 Built and tested on an **Australian Volvo XC40 Recharge (2023)**. The integration uses Volvo's C3 platform, the same one the Volvo Cars app uses, so other Volvo cars on that platform should work, but features differ between models and not every model has been tested. The integration asks the car which features it supports and hides the rest, so a missing entity usually means the car doesn't offer it. For example, the XC40 reports no tyre pressures and no climate settings.
 
-Petrol, diesel and plug-in hybrid cars get fuel sensors and, where the car supports it, engine remote start. A car is taken to have no charging plug (petrol, diesel or mild hybrid) when its record says plain petrol or diesel, or an engine with a battery capacity of 0, or when its first battery read at start-up has no charge level. Its battery and charging entities are then hidden and they aren't read. None of these has been tested on a real car yet, so a report from an owner is especially welcome.
+Petrol, diesel and plug-in hybrid cars get fuel sensors and, where the car supports it, engine remote start. Cars without a charging plug have their battery and charging entities hidden. None of these has been tested on a real car yet, so a report from an owner is especially welcome.
 
 **Volvo IDs from the Americas (the US, Canada and others) aren't supported yet.** They use a separate sign-in that we can't test. If you have one and can help, see [TESTING.md](TESTING.md#help-wanted-volvo-ids-from-the-americas).
 
@@ -141,29 +141,33 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 > [!CAUTION]
 > Commands act on a real car. You are responsible for how you use them and for any automations you build on them.
 
-Every command shows an error in Home Assistant when Volvo refuses it or does not answer, and is refused before it is sent while Volvo reports the car offline. (Volvo's server answers HTTP 200 to a command even when the car is offline, so without this check a command could silently do nothing.)
+A command is refused before it is sent while Volvo reports the car offline, because Volvo's server accepts it anyway and nothing would happen.
 
 ## Entities
 
-| Platform | Examples |
-| --- | --- |
-| Sensor | State of charge, range, charging status, charger connection, charging type, charger power status, cold battery status, charging power, time to charge for trip and to minimum SoC, climate running status, request type, action and time remaining, engine remote start status and refusal reason (cars with an engine), odometer, trip meters, average speed (manual and auto), fuel amount, fuel level, fuel range and average fuel consumption (cars with an engine), unavailable reason, service sensors, tyre pressures, software version, Software installed, Connection, Vehicle info, VIN, Car images, Last charging error, Last command, Air purification last cycle, Cabin air filter |
-| Binary sensor | Online, In use, Any door open, Climate active, Engine coolant low, Plugged in, Charging, Charging schedule overridden, Alarm triggered, Tyre warning, Service required, 12V battery status, Brake fluid, Washer fluid, Cabin air filter replacement, Light status, Battery thermal event, At charge location (once a charge location is saved in the app), doors, windows, bonnet, boot, sunroof, charge port (not on an electric XC40 or C40; called Fuel filler flap on cars with an engine) |
-| Device tracker | Location: where the car was parked. Volvo doesn't stream the car's position, so it is polled every 30 minutes, and 1 and 3 minutes after a trip ends. |
-| Update | Software update (install now; `schedule_ota` and `cancel_ota` services) |
-| Lock | Lock, Boot lock |
-| Switch | Climate, Charging, Charging schedule, Air purification, Climate timer 1 to 8 (climate timers option) |
-| Number | Target SoC, Charging amp limit, Climate target temperature, Engine remote start run time, Timer target temperature (climate timers option, cars with timer settings) |
-| Select | Seat and steering wheel heating, Target SoC mode (cars with presets, not the XC40), timer heating and battery preconditioning (climate timers option, cars with timer settings) |
-| Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Open and Close windows, Open and Close sunroof, Open and Close boot, Engine remote start and stop, Refresh |
-| Time | Charging schedule start and end |
-| Calendar | Parking climate timer slots, up to eight (climate timers option; in the Configuration category) |
+The [features](#features) tables list what is read and controlled. By platform:
 
-Entity IDs come from the device name when the car is first added: the model and the last 6 characters of the VIN, for example `sensor.xc40_123456_state_of_charge`. They never depend on the registration plate, which is shown on the Vehicle info sensor. Which entities appear depends on what the car supports. The **Online** sensor says whether the car can receive commands now, and **Connection** reads "Online", "In use" while the car is being driven (as the Volvo app shows), or a short "Offline: reason", with the full explanation and the time the car went offline as attributes.
+| Platform | Entities |
+| --- | --- |
+| Sensor | Charge, range and charging; climate; odometer, trips and consumption; fuel (cars with an engine); service, tyres and cabin air filter; software; connection; weather; vehicle info, VIN and car images; last command and last charging error |
+| Binary sensor | Online, In use, Climate active, Plugged in, Charging, Charging schedule overridden, At charge location, doors, windows, sunroof, bonnet, boot, charge port or fuel filler flap, and one for each warning |
+| Device tracker | Location: where the car was parked, read every 30 minutes and after each trip |
+| Lock | Lock, Boot lock |
+| Switch | Climate, Charging, Charging schedule, Air purification, Climate timer 1 to 8¹⁵ |
+| Number | Target SoC, Charging amp limit, Climate target temperature, Engine remote start run time, Timer target temperature¹⁵ |
+| Select | Seat and steering wheel heating, Target SoC mode, timer heating and battery preconditioning¹⁵ |
+| Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Refresh, and open and close for windows, sunroof and boot, and engine remote start and stop |
+| Time | Charging schedule start and end |
+| Calendar | Parking climate timers, up to eight¹⁵ |
+| Update | Software update |
+
+15. With the [climate timers](#climate-timers) option on.
+
+Entity IDs come from the model and the last 6 characters of the VIN, for example `sensor.xc40_123456_state_of_charge`. They never contain the registration plate. An entity keeps the ID it was first given, so an older install can have different ones.
+
+**Online** says whether the car can receive commands now. **Connection** reads "Online", "In use" while the car is being driven, or "Offline: reason", with the full explanation in its attributes.
 
 ## Install
-
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BeauGiles&repository=ha-volvo-c3&category=integration)
 
 ### Home Assistant 2026.11 or newer (Marketplace)
 
@@ -234,9 +238,7 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 | Climate timers | Off | The car's parking climate timers. See [Climate timers](#climate-timers). |
 | Registration plate | Empty | Shown on the device. Volvo normally supplies it; fill it in only to override it. |
 
-Before 0.5.14 the poll defaults were 300 and 60 seconds; a value you saved yourself is kept.
-
-The car counts as active while charging (unless a battery stream already pushes the charge level), with the climate on, while in use (usage mode Convenience, Active, Driving, Engine on or Engine off), and for 5 minutes after a trip. Being unlocked, plugged in, left with a door, window, bonnet or boot open, or Inactive (which both cars report while charging) does not count.
+The car counts as active while charging (unless a battery stream already pushes the charge level), with the climate on, while in use, and for 5 minutes after a trip. Being unlocked, plugged in, or left with something open does not count.
 
 ### Climate timers
 
@@ -244,7 +246,7 @@ The option adds a switch and a calendar for each of the car's parking climate ti
 
 ### How updates work
 
-Battery, doors and locks, the car's usage mode, climate and the odometer are streamed in real time, so polling mainly covers the rest. **In use** and **Connection** follow the usage mode stream, so they change within seconds of the car being unlocked or driven. If Volvo only ever sends one reading for a service, that service falls back to polling by itself. Once a stream has actually pushed an update (`pushes_updates` in diagnostics), what it delivers is polled only every 30 minutes as a safety net.
+Battery, doors and locks, the car's usage mode, climate and the odometer are streamed in real time, so polling mainly covers the rest. **In use** and **Connection** follow the usage mode stream, so they change within seconds of the car being unlocked or driven. What a working stream delivers is polled only every 30 minutes, as a safety net.
 
 More: [How updates work](docs/how-updates-work.md), with when streams reconnect and how often slow-changing data is read.
 
@@ -254,25 +256,24 @@ The integration adds actions for what doesn't fit a single entity. Fields are in
 
 | Action | What it does | Target |
 | --- | --- | --- |
-| `volvo_au.start_climate`¹⁵ | Start the climate now. Temperature and seat and steering wheel heating are only for cars that take them when the climate is started remotely¹⁶; anything left out uses the car's climate settings in Home Assistant, and a setting the car doesn't take is refused. Unlike the **Climate** switch it is sent while the climate runs too, so it can change the settings. | The car or any of its entities |
-| `volvo_au.set_charge_timer`¹⁵ | Set the charging schedule in one call: start, stop and on or off. Only the fields you give change. | The car or any of its entities |
-| `volvo_au.clear_charge_timer`¹⁵ | Switch the charging schedule off, so the car charges whenever it's plugged in. The car keeps the times. | The car or any of its entities |
-| `volvo_au.create_charge_location`¹⁵ | Save the car's current position as a charge location with its own charging settings: name, current limit, minimum charge level and optimised charging. | The car or any of its entities |
-| `volvo_au.update_charge_location`¹⁵ | Change a saved charge location. Only the fields you give change. The id is in the **At charge location** sensor's `locations` attribute, and an id the car doesn't have is refused. | The car or any of its entities |
-| `volvo_au.delete_charge_location`¹⁵ | Delete a saved charge location, by id. An id the car doesn't have is refused. | The car or any of its entities |
-| `volvo_au.schedule_ota` | Schedule the waiting software update to install after a delay in minutes. | **Software update** |
-| `volvo_au.cancel_ota` | Cancel a scheduled software update. | **Software update** |
-| `volvo_au.get_trips` | List trips for a period, optionally with coordinates. Needs the driving journal option. | One of the integration's sensors |
-| `volvo_au.get_trips_summary` | Totals for a period. Needs the driving journal option. | One of the integration's sensors |
-| `volvo_au.set_climate_timer` | Add a new timer: ready time (when you plan to leave; the car is ready by then), days, repeat weekly (off runs it once, on the next of the days) and on or off. It always adds, in the car's first empty slot, and says so when all slots are in use. | The car or any of its entities |
-| `volvo_au.change_climate_timer` | Change a timer in place. Give only what changes. On a car with one timer slot this is how its timer changes, as `set_climate_timer` only adds. | A **Climate timer** switch or timer calendar |
-| `volvo_au.delete_climate_timer` | Delete a timer.¹⁷ | A **Climate timer** switch |
+| `volvo_au.start_climate`¹⁶ | Start the climate, with a temperature and seat and steering wheel heating on cars that take them (not the XC40). Also changes the settings of a climate that is running. | The car or any of its entities |
+| `volvo_au.set_charge_timer`¹⁶ | Set the charging schedule's start, stop and on or off. Only the fields you give change. | The car or any of its entities |
+| `volvo_au.clear_charge_timer`¹⁶ | Switch the charging schedule off, so the car charges whenever it's plugged in. The car keeps the times. | The car or any of its entities |
+| `volvo_au.create_charge_location`¹⁶ | Save the car's current position as a charge location with its own charging settings. | The car or any of its entities |
+| `volvo_au.update_charge_location`¹⁶ | Change a saved charge location. Only the fields you give change. | The car or any of its entities |
+| `volvo_au.delete_charge_location`¹⁶ | Delete a saved charge location. | The car or any of its entities |
+| `volvo_au.schedule_ota`¹⁶ | Install the waiting software update after a delay in minutes. | **Software update** |
+| `volvo_au.cancel_ota`¹⁶ | Cancel a scheduled software update. | **Software update** |
+| `volvo_au.get_trips` | List trips for a period, optionally with coordinates. | One of the integration's sensors |
+| `volvo_au.get_trips_summary` | Totals for a period. | One of the integration's sensors |
+| `volvo_au.set_climate_timer` | Add a timer in the car's first empty slot. | The car or any of its entities |
+| `volvo_au.change_climate_timer` | Change a timer in place. Give only what changes. | A **Climate timer** switch or timer calendar |
+| `volvo_au.delete_climate_timer` | Delete a timer. Later timers then [move down a slot](docs/climate-timers.md#actions). | A **Climate timer** switch |
 
-15. Experimental.
-16. Not the XC40.
-17. Volvo then moves the later timers down a slot to close the gap, so the timer that was in `climate_timer_3` is in `climate_timer_2` afterwards. An automation that names a timer switch by entity ID can end up pointing at a different timer, or an empty slot.
+16. Experimental.
 
-The three climate timer actions need the climate timers option turned on. The three charge location actions are refused until the car has a saved charge location, since the car record doesn't say whether it supports them: save the first one in the Volvo Cars app. Update and delete also refuse an id the car doesn't have.
+- **Trips** need the driving journal option, and **climate timers** the climate timers option.
+- **Charge locations** need one saved in the Volvo Cars app first, as the car's record doesn't say whether it supports them. The ids are in the **At charge location** sensor's `locations` attribute.
 
 Using Claude, Gemini or Home Assistant Assist with the timers and climate: see [Using with an AI assistant](docs/ai-assistant.md), with a prompt to paste and an example script.
 
@@ -284,7 +285,7 @@ Using Claude, Gemini or Home Assistant Assist with the timers and climate: see [
 
 ## Notifications and Live Activities
 
-Example automations for a charging and a climate (preconditioning) Live Activity on iOS and Android: see [docs/live-activities.md](docs/live-activities.md).
+[Example automations](docs/live-activities.md) show charging and climate as a Live Activity on iOS or a live update on Android.
 
 ## FAQ
 
@@ -322,7 +323,9 @@ Download diagnostics from **Settings → Devices & Services → Volvo C3 → ⋮
 
 ## For developers
 
-The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_api.py`. It talks to the same backend the Volvo Cars iOS app uses. Run `uv run --with pytest --with voluptuous --with python-dateutil pytest -q` for the tests. A design for sharing the backend code with Polestar C3 is in [docs/design-shared-c3-library.md](docs/design-shared-c3-library.md). [docs/backends.md](docs/backends.md) covers the C3 backend and why Volvo has no PCCS.
+The code that speaks to Volvo's servers is in `custom_components/volvo_au/volvo_api.py`. [Backends and services](docs/backends.md) lists what it calls. Run the tests with `uv run --with pytest --with voluptuous --with python-dateutil pytest -q`.
+
+Planned work is in the [open issues](https://github.com/BeauGiles/ha-volvo-c3/issues), and what still needs trying on a car is in [TESTING.md](TESTING.md). There is also a [proposal](docs/design-shared-c3-library.md) for sharing the server code with Polestar C3.
 
 ## Credits
 
@@ -348,14 +351,7 @@ MIT: see [LICENSE](./LICENSE). The sign-in code adapted from volvo2mqtt keeps it
 
 This project is independent. It is not affiliated with, authorised by, endorsed by or supported by Volvo Cars or any of its subsidiaries. "Volvo" and related names and logos are trademarks of their owners and are used only to say which cars this works with.
 
-> [!WARNING]
-> **Unofficial access.** It was built by reverse engineering how the Volvo Cars app talks to Volvo's servers. It does not use Volvo's published API. Volvo can change that at any time, with no warning and no migration path.
-
-- **Terms of service.** Using it may breach the Volvo Cars terms of service in some regions, and could lead to your account being limited or blocked. Consider using a secondary account that has been given access to your car, not your main one.
-- **It controls a real car.** Commands such as lock, unlock, start climate and start charging act on your actual vehicle. You are responsible for how you use them, and for automations you build on them. Do not rely on this for anything safety critical.
-- **Your credentials.** Sign-in tokens are stored in your Home Assistant configuration. Protect your Home Assistant backups and access accordingly.
-- **No warranty and no support from Volvo.** Use it at your own risk. It is provided as is, as set out in the licence. The authors are not responsible for any consequences of using it, including vehicle malfunctions, warranty implications or account restrictions. **Please do not contact Volvo Cars or your dealer for help with this integration**; open an issue here instead.
-
-### Official options
-
-If you live in a region supported by Volvo's official API, the built-in Home Assistant [Volvo integration](https://www.home-assistant.io/integrations/volvo/) is the supported way to connect your car. Check the [supported locations](https://developer.volvocars.com/terms-and-conditions/apis-supported-locations/). This integration exists for people outside those regions, or who need something the official one doesn't provide.
+- **Terms of service.** Using it may breach the Volvo Cars terms of service in some regions, and could lead to your account being limited or blocked. Consider using a secondary account that has been given access to your car.
+- **It controls a real car.** You are responsible for the commands you send and the automations you build. Do not rely on this for anything safety critical.
+- **Your credentials.** Sign-in tokens are stored in your Home Assistant configuration. Protect your backups and access accordingly.
+- **No warranty.** It is provided as is, as set out in the licence. The authors are not responsible for any consequences of using it, including vehicle malfunctions, warranty implications or account restrictions. **Please do not contact Volvo Cars or your dealer for help with this integration**; open an issue here instead.
