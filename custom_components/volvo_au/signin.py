@@ -24,8 +24,9 @@
 
 """Sign in to Volvo ID with an email, password and emailed code, without a browser.
 
-Follows the same pages a browser would: the authorize URL forwards to a Keycloak login page, which takes the
-password, then the one-time code, and redirects back to the app's callback URL with the OAuth code.
+Follows the same pages a browser would: the authorize URL forwards to a Keycloak page that asks for the region
+of the Volvo ID (since December 2026), then the login page, which takes the password, then the one-time code,
+and redirects back to the app's callback URL with the OAuth code.
 
 The password and code are only sent to https://*.volvocars.com and are never stored or logged. If Volvo shows
 a page this doesn't know (or blocks the request), it gives up, and the browser sign-in can be used instead.
@@ -48,6 +49,8 @@ _LOGGER = logging.getLogger(__name__)
 
 _HEADERS = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}
 _MAX_REDIRECTS = 15
+# The "All other countries" button on the region page. "federated" is the Americas.
+_REGION = "local"
 
 
 class SignInError(Exception):
@@ -110,6 +113,10 @@ class VolvoSignIn:
         page = await self._request("GET", self._authorize_url)
         if page.get("code"):
             return page["code"]
+        if page["id"] == "region-select" and page["action"]:
+            page = await self._request("POST", page["action"], {"region": _REGION})
+            if page.get("code"):
+                return page["code"]
         if page["id"] != "login" or not page["action"]:
             raise SignInError("signin_unexpected", f"expected the login page, got {page['id']!r}")
         page = await self._request(

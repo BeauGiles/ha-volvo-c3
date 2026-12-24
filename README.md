@@ -24,6 +24,8 @@ Built and tested on an **Australian Volvo XC40 Recharge (2023)**. The integratio
 
 Petrol, diesel and plug-in hybrid cars get fuel sensors and, where the car supports it, engine remote start. A car is taken to have no charging plug (petrol, diesel or mild hybrid) when its record says plain petrol or diesel, or an engine with a battery capacity of 0, or when its first battery read at start-up has no charge level. Its battery and charging entities are then hidden and they aren't read. None of these has been tested on a real car yet, so a report from an owner is especially welcome.
 
+**Volvo IDs from the Americas (the US, Canada and others) aren't supported yet.** They use a separate sign-in that we can't test. If you have one and can help, see [TESTING.md](TESTING.md#help-wanted-volvo-ids-from-the-americas).
+
 Reports of what works and what doesn't on your model are welcome. Please [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues).
 
 ## Features
@@ -205,7 +207,7 @@ Before you start, add the car to your Volvo ID in the Volvo Cars app.
 > **Use a second Volvo ID if you can.** Invite it to the car as a key user from the owner's app (it's paired with a QR code), and use it only for Home Assistant. That keeps Home Assistant's sign-in apart from the one on your phone.
 
 1. When setup asks how to sign in, choose **Sign in here with email and password**.
-2. Enter your Volvo ID email and password. The password is sent only to Volvo, and isn't saved.
+2. Enter your Volvo ID email and password (a Volvo ID from the Americas [won't work yet](TESTING.md#help-wanted-volvo-ids-from-the-americas)). The password is sent only to Volvo, and isn't saved.
 3. Enter the one-time code Volvo emails you.
 4. If the account has more than one car, choose which to add. To add another later, run setup again.
 

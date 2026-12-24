@@ -35,6 +35,15 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Manual battery preconditioning | Cars that show a Start preconditioning button in the app (the EX60 after its latest update, likely the EX90) | Not built yet ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153)). Download the diagnostics and tell us what `supportsRemoteManualFastChargingBatteryPreconditioning` says in the car record, and whether the app shows the button. |
 | 12V battery level | An EX30 or EX90 | Not built yet ([#157](https://github.com/BeauGiles/ha-volvo-c3/issues/157)). Attach the diagnostics download and say what the app or another tool shows for the 12V battery at the same time. |
 
+## Help wanted: Volvo IDs from the Americas
+
+A Volvo ID made in the US, Canada or another country Volvo lists under "Americas" can't be used yet. Volvo's sign-in now asks "Choose where to sign in", and the integration always chooses "All other countries". We need someone with an Americas account and car to help add it. What we don't know:
+
+- **Sign-in:** which pages and addresses follow after choosing "Americas" (Volvo calls it "Volvo ID Americas"), and whether they ask for an emailed code.
+- **Car data:** which server the Volvo Cars app uses for cars there. The integration only uses the one for Asia-Pacific (`cepmobtoken.kr.prod.c3.volvocars.com`).
+
+If you can help, [open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues) with your country and car model. Don't post your password, one-time codes, VIN, or any full address from the sign-in, as these can contain private codes.
+
 ## Confirmed
 
 Features move here, with the car and month, once confirmed. Then their 🧪 comes off in the README.

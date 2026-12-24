@@ -95,6 +95,28 @@ def test_password_then_code(signin):
     assert sum(d is not None for _, _, d in session.sent) == 2
 
 
+def test_region_page_is_answered_before_the_login(signin):
+    _, session, submit = password(
+        signin,
+        go(302, f"{AUTH}/auth"),
+        page("region-select", f"{AUTH}/region?a=1&b=2"),
+        page("login", f"{AUTH}/login"),
+        page("login-otp-email"),
+    )
+    assert submit() is None
+    assert session.sent[2] == ("POST", f"{AUTH}/region?a=1&b=2", {"region": "local"})
+    assert session.sent[3][:2] == ("POST", f"{AUTH}/login")
+    assert session.sent[3][2]["password"] == "pw"
+
+
+def test_region_page_can_redirect_to_the_login(signin):
+    _, session, submit = password(
+        signin, page("region-select"), go(302, f"{AUTH}/login"), page("login"), page("login-otp-email")
+    )
+    assert submit() is None
+    assert session.sent[2] == ("GET", f"{AUTH}/login", None)
+
+
 def test_no_code_wanted(signin):
     _, _, submit = password(signin, page("login"), go(302, CALLBACK))
     assert submit() == "THECODE"
@@ -133,6 +155,8 @@ def test_expired_code(signin, page_id):
         ("signin_blocked", [page("login"), Response(429)]),
         ("signin_unexpected", [Response(200, body="<html>new page</html>")]),
         ("signin_unexpected", [page("login"), page("terms")]),
+        ("signin_unexpected", [page("region-select"), page("region-select")]),
+        ("signin_unexpected", [page("region-select", "https://evil.example/act")]),
         ("signin_unexpected", [page("login"), go(302, None)]),
         ("signin_unexpected", [go(302, f"{AUTH}/loop")] * 20),
         ("oauth_error", [page("login"), go(302, "volvooncall://auth/callback?error=access_denied&state=S")]),
