@@ -315,6 +315,17 @@ triggers:
   - trigger: time_pattern
     minutes: /5
     id: update
+conditions:
+  - alias: Skip the refresh while the climate is off, so it can't cut off a stop or clear
+    condition: or
+    conditions:
+      - condition: not
+        conditions:
+          - condition: trigger
+            id: update
+      - condition: state
+        entity_id: switch.xc40_abc123_climatization
+        state: "on"
 variables:
   devices:
     - notify.mobile_app_my_phone

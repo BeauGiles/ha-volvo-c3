@@ -13,6 +13,7 @@ Dates are 2026.
 ### Fixed
 
 - The climate Live Activity example shows "Climate finished" after a run shorter than 28 minutes, such as one from a timer. It took any short run as stopped early and cleared the activity. It now counts down to the time the car says the climate ends.
+- The 5 minute refresh in the climate Live Activity example no longer runs while the climate is off. If it landed just as the climate stopped, it could cut off the "Climate finished" message or leave the activity showing.
 
 ## 0.6.5b9 (23 December)
 
