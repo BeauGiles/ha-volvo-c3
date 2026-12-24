@@ -52,6 +52,8 @@ def test_states():
     assert ota.state_name({"status": 99}) == "unknown"
     assert ota.state_name({}) is None
     assert ota.is_in_progress({"status": 6}) and not ota.is_in_progress({"status": 1})
+    # Home Assistant refuses Install while in progress, and a downloaded or scheduled update can be installed.
+    assert not ota.is_in_progress({"status": 3}) and not ota.is_in_progress({"status": 12})
 
 
 def test_release_notes_markup_becomes_markdown():

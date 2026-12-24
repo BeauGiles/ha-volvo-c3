@@ -44,6 +44,14 @@ def test_backoff_is_capped_and_resets_after_a_healthy_session():
     assert policy.connection_ended(lines=10, seconds=600) == livestream.BACKOFF_START  # start over
 
 
+def test_the_first_failure_after_a_healthy_session_waits_the_shortest_time():
+    policy = livestream.StreamPolicy()
+    for _ in range(3):  # Volvo ends a healthy connection about every 2 minutes
+        assert policy.connection_ended(lines=1, seconds=120) == livestream.BACKOFF_START
+    assert policy.connection_failed() == livestream.BACKOFF_START
+    assert policy.connection_failed() == livestream.BACKOFF_START * 2
+
+
 def test_a_quiet_timeout_after_data_reconnects_at_once():
     policy = livestream.StreamPolicy()
     policy.connection_failed()

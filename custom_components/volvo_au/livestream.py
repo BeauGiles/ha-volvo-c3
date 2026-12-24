@@ -134,8 +134,9 @@ class StreamPolicy:
         self.last_end_healthy = lines >= 2 or seconds >= PROVEN_AFTER_SECONDS
         if self.last_end_healthy:
             self.proven = True
-            self._backoff = BACKOFF_START  # a healthy session: start the backoff over
-        elif not self.proven and lines <= 1 and seconds < SNAPSHOT_ONLY_BELOW_SECONDS:
+            self._backoff = BACKOFF_START  # a healthy session: start the backoff over, and don't count this end
+            return BACKOFF_START
+        if not self.proven and lines <= 1 and seconds < SNAPSHOT_ONLY_BELOW_SECONDS:
             self.snapshot_only = True
             return None
         delay = self._backoff

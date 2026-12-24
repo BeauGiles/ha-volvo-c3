@@ -391,11 +391,15 @@ def tyre_grade(warning: Any) -> str | None:
     return None
 
 
+# Taking charge. Not smart_charging_paused.
+_CHARGING_STATUSES = frozenset({"CHARGING", "CHARGING_TOWARDS_MIN_SOC", "SMART_CHARGING"})
+
+
 def is_charging(snap: dict[str, Any] | None) -> bool | None:
     """Is the car charging? None when it doesn't say."""
     batt = ((snap or {}).get("battery") or {}).get("battery") or {}
-    status = batt.get("chargingStatusV2") or batt.get("chargingStatus")
-    if not isinstance(status, str) or status.endswith(("_UNSPECIFIED", "_UNKNOWN")):
-        return None
-    # chargingStatusV2 is CHARGING_STATUS_V2_CHARGING, the older field CHARGING_STATUS_CHARGING.
-    return status.removeprefix("CHARGING_STATUS_").removeprefix("V2_") == "CHARGING"
+    # The detailed status (CHARGING_STATUS_V2_CHARGING) decides only without the older one (CHARGING_STATUS_CHARGING).
+    for status in (batt.get("chargingStatus"), batt.get("chargingStatusV2")):
+        if isinstance(status, str) and status and not status.endswith(("_UNSPECIFIED", "_UNKNOWN")):
+            return status.removeprefix("CHARGING_STATUS_").removeprefix("V2_") in _CHARGING_STATUSES
+    return None

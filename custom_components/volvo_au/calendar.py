@@ -135,7 +135,7 @@ class VolvoParkingClimateTimerCalendar(ClimateTimerSlotEntity, VolvoEntity, Cale
             CalendarEvent(
                 summary=summary, start=when, end=when + timedelta(minutes=1), uid=timer["timer_id"], rrule=ct.rrule(timer)
             )
-            for when in ct.occurrences(timer, start, end, dt_util.DEFAULT_TIME_ZONE)
+            for when in ct.occurrences(timer, start, end, dt_util.DEFAULT_TIME_ZONE, dt_util.now())
         ]
 
     async def async_create_event(self, **kwargs: Any) -> None:
