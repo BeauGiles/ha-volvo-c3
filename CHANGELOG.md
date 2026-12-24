@@ -9,6 +9,7 @@ Dates are 2026.
 ### Changed
 
 - The climate [Live Activity](docs/live-activities.md) example shows what the car is doing and the target temperature (`Cooling to 22°C`) with a flame, snowflake or fan to match, and refreshes when that changes. It no longer shows what started the climate.
+- The climate Live Activity example says "Starting climate" until the car reports what it is doing, and its short text has the target temperature (`Cool 22°C`), because the iOS lock screen hides the message during a countdown.
 
 ### Fixed
 
