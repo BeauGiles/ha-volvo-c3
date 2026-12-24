@@ -204,7 +204,7 @@ async def async_start_climate(hass: HomeAssistant, data: dict[str, Any]) -> None
     ensure_car_online(coordinator)
     res = await coordinator.client.climatization_start(temperature, seats or None)
     if res.get("ok") and not res.get("skipped"):
-        coordinator.note_climate_start()
+        coordinator.note_climate_start(temperature, seats or None)
     coordinator.note_command("climatization_start", res)
     raise_if_command_failed(res, "Start climate")
 

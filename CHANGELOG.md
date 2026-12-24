@@ -6,6 +6,14 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.5b12 (24 December)
+
+Updating needs nothing: no entity IDs change.
+
+### Fixed
+
+- A climate start that the car takes but never acts on is sent once more, 20 seconds later. If the climate still hasn't started after another 100 seconds, **Last command** shows `failed` with the reason and any error the car reports. It used to stay on `sent` or `success` with the climate off. Seen on a Polestar 2 and an XC40 when the start follows a charging schedule change by about 3 seconds. Stopping the climate cancels the second try.
+
 ## 0.6.5b11 (24 December)
 
 Updating needs nothing: no entity IDs change.

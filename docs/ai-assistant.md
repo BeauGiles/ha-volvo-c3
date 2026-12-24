@@ -9,7 +9,7 @@ Entity IDs follow your car's name (`switch.garage_xc40_climate_timer_1` here for
 | What | Entity |
 |---|---|
 | Is the climate running, and what is it doing | **Climate** switch (`on` while it runs). Its attributes `action` (heating, cooling or ventilating), `start_reason`, `started_at`, `ends_at`, `target_temperature` and `runtime_left_minutes` describe the run, and are left out while it is off. **Climate action** sensor says the same: off, heating, cooling or ventilating. |
-| Why a climate didn't start | The Climate switch's `errors` and `warnings` attributes (for example `battery_low`, `not_connected_to_power`) and **Last command**. |
+| Why a climate didn't start | The Climate switch's `errors` and `warnings` attributes (for example `battery_low`, `not_connected_to_power`) and **Last command**, which turns to `failed` about 2 minutes after a start the car never acted on. |
 | The climate timers | One **Climate timer** switch per slot. A slot that holds a timer is named after it (**Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**); an empty slot is **Climate timer 3 (empty)**. Attributes: ready time, days, repeat and `sync_status`. |
 | When the car is next ready | **Next climate timer** sensor: a time, with that timer's details as attributes. |
 | Whether a change reached the car | `sync_status` on the timer switch: `synced`, or `pending` until the car has the change. **Last command** shows how the car answered the last command sent from Home Assistant: Done, Delivered, Sent or Failed, with the command and, when it failed, the reason. Changes made in the Volvo app don't show there. |
@@ -25,7 +25,7 @@ The **Climate timers** option (Settings, Devices & services, Volvo C3, Configure
 | `volvo_au.change_climate_timer` | Changes a timer in place. Target a Climate timer switch. Give only what changes: `ready_at`, `weekdays`, `repeat` or `activated`. Use this, not delete and set, to move a timer. |
 | `volvo_au.delete_climate_timer` | Deletes the timer of a Climate timer switch. |
 | `switch.turn_on` / `switch.turn_off` on a **Climate timer** switch | Switches a timer on or off without changing it. |
-| `switch.turn_on` / `switch.turn_off` on the **Climate** switch | Starts or stops the climate now. A stop sent just after a start is sent again if the car starts anyway. |
+| `switch.turn_on` / `switch.turn_off` on the **Climate** switch | Starts or stops the climate now. A stop sent just after a start is sent again if the car starts anyway, and a start the car doesn't act on is sent once more after 20 seconds. |
 
 A Polestar 2 and an XC40 always use 22°C and can't be given a temperature or seat heating from Home Assistant. Cars that allow it have a **Climate target temperature** number and seat and steering wheel heating selects, which an assistant can set before starting the climate. A one-off timer (`repeat` off) is switched off by the car once it has run, and it can take a minute or so for Home Assistant to show it.
 

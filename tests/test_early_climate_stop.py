@@ -87,6 +87,7 @@ def test_coordinator_resends_stop(volvo, monkeypatch):
 
     coord.data = _snap("RUNNING_STATUS_OFF")
     coord.note_climate_start()
+    tasks.pop().close()  # the check that the car begins: see test_climate_start_retry.py
     now[0] = 107.0
     coord.note_climate_stop(coord.data)
     now[0] = 110.0
