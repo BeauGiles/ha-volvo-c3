@@ -8,7 +8,7 @@ With the option on, each timer slot¹ gets a **Climate timer** switch and a **Pa
 - Each switch and calendar is named after its timer, as the app lists them (**Climate 07:00 Mon–Fri**, **Climate 16:00 Sun (once)**), and the name follows the timer when it changes. Entity IDs stay `climate_timer_1` and so on.
 - Empty slots (**Climate timer 3 (empty)**) are hidden, and show again when a timer is added to them, from the app or with `set_climate_timer`.
 - Timer temperature, seat and steering wheel heating and battery preconditioning (**Timer target temperature**, **Timer front left seat heating** and so on) appear only on cars whose record says they have timer settings². They are experimental, as no such Volvo has tried them yet.
-- The timers are not read at all while the option is off. If you used a timer calendar before 0.5.16b6, the option was turned on for you.
+- The timers are not read at all while the option is off.
 
 1. As many as the car allows, up to eight. The XC40 allows eight; three if the car doesn't say; none on a car without timers.
 2. Not the XC40: it always uses 22°C, and turns seat and steering wheel heating on by itself for a timer when it's cold outside (as the Volvo app's timer info says).

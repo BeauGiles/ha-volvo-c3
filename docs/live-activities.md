@@ -10,7 +10,7 @@ These two example automations give you:
 | Activity | Shows | Ends |
 | --- | --- | --- |
 | **Charging** | State of charge as a progress bar, charge power in the title, a countdown to the estimated finish, the charge target | "Charged" (audible) when finished, "Paused" (audible) if charging stops while still plugged in; cleared on unplug, or 30 min after "Charged" |
-| **Climate** (preconditioning) | A countdown of the climatisation time left, what it is doing (heating, cooling or ventilating) with a matching icon, the target temperature, outside temperature | Cleared immediately if stopped early, otherwise "Done" and cleared 5 min later, or as soon as a door opens |
+| **Climate** (preconditioning) | A countdown of the climate time left, what it is doing (heating, cooling or ventilating) with a matching icon, the target temperature, outside temperature | Cleared immediately if stopped early, otherwise "Done" and cleared 5 min later, or as soon as a door opens |
 
 > [!NOTE]
 > The same payload works on **both iOS and Android**: the Companion app on each
@@ -29,20 +29,21 @@ These two example automations give you:
   for all apps* (developer options) for the status-bar chip to appear.
 - A `notify.mobile_app_<device>` service for each phone you want to notify
   (*Developer tools → Actions*, search `notify.mobile_app`).
-- These entities from the integration (your entity IDs will contain your own
-  car's name and registration, shown here as `xc40_abc123`):
+- These entities from the integration (yours start with the model and the
+  last 6 characters of the VIN, shown here as `xc40_abc123`; an older install can have
+  different IDs, so check them under *Developer tools → States*):
 
 | Entity | Used for |
 | --- | --- |
 | `sensor.xc40_abc123_charging_status` | `charging`, `idle`, `done`, ... |
 | `sensor.xc40_abc123_charger_connection` | `connected` / `disconnected` |
-| `sensor.xc40_abc123_battery` | State of charge (%) |
-| `sensor.xc40_abc123_time_to_full` | Minutes until full (the target, not necessarily 100%) |
+| `sensor.xc40_abc123_state_of_charge` | State of charge (%) |
+| `sensor.xc40_abc123_time_to_full_charge` | Minutes until full (the target, not necessarily 100%) |
 | `sensor.xc40_abc123_charging_power` | Watts |
 | `number.xc40_abc123_target_soc` | Charge limit (%) |
-| `switch.xc40_abc123_climatization` | Attributes `ends_at`, `runtime_left_minutes` and `target_temperature` |
+| `switch.xc40_abc123_climate` | Attributes `ends_at`, `runtime_left_minutes` and `target_temperature` |
 | `sensor.xc40_abc123_climate_action` | Heating, cooling or ventilating |
-| `sensor.xc40_abc123_exterior_temperature` | Optional, outside temperature |
+| `sensor.xc40_abc123_outside_temperature` | Optional, outside temperature |
 | `binary_sensor.xc40_abc123_{front,rear}_{left,right}_door` | Optional, end the climate activity when a door opens |
 
 > [!IMPORTANT]
@@ -106,8 +107,8 @@ triggers:
     id: update
   - trigger: state
     entity_id:
-      - sensor.xc40_abc123_battery
-      - sensor.xc40_abc123_time_to_full
+      - sensor.xc40_abc123_state_of_charge
+      - sensor.xc40_abc123_time_to_full_charge
     id: soc
 variables:
   # Every phone that should get the activity.
@@ -142,7 +143,7 @@ actions:
             state: done
         sequence:
           - variables:
-              soc: "{{ states('sensor.xc40_abc123_battery') | float(0) | round(0) | int }}"
+              soc: "{{ states('sensor.xc40_abc123_state_of_charge') | float(0) | round(0) | int }}"
           - repeat:
               for_each: "{{ devices }}"
               sequence:
@@ -175,7 +176,7 @@ actions:
             state: connected
         sequence:
           - variables:
-              soc: "{{ states('sensor.xc40_abc123_battery') | float(0) | round(0) | int }}"
+              soc: "{{ states('sensor.xc40_abc123_state_of_charge') | float(0) | round(0) | int }}"
               target: "{{ states('number.xc40_abc123_target_soc') | float(100) | round(0) | int }}"
           - repeat:
               for_each: "{{ devices }}"
@@ -200,8 +201,8 @@ actions:
       - alias: Let SoC, ETA and status settle together
         delay: "00:00:05"
       - variables:
-          soc: "{{ states('sensor.xc40_abc123_battery') | float(0) | round(0) | int }}"
-          eta: "{{ states('sensor.xc40_abc123_time_to_full') | int(0) }}"
+          soc: "{{ states('sensor.xc40_abc123_state_of_charge') | float(0) | round(0) | int }}"
+          eta: "{{ states('sensor.xc40_abc123_time_to_full_charge') | int(0) }}"
           finish: "{{ ((now().timestamp() + eta * 60) | int) if eta > 0 else 0 }}"
           kw: "{{ (states('sensor.xc40_abc123_charging_power') | float(0) / 1000) | round(1) }}"
           target: "{{ states('number.xc40_abc123_target_soc') | float(100) | round(0) | int }}"
@@ -263,7 +264,7 @@ actions:
 
 ## Climate (preconditioning)
 
-The countdown counts down to the `ends_at` attribute of the climatization switch,
+The countdown counts down to the `ends_at` attribute of the Climate switch,
 the time the car says the climate stops (it is only there while the climate runs,
 and is sooner when started from a timer). If the car gives none, it falls back to
 `runtime_left_minutes`, then to the 30 minute default counted from when climate
@@ -277,28 +278,27 @@ cooling and a fan otherwise. Until the car says what it is doing, which can take
 15 seconds or so, it says `Starting climate` with no countdown. On the iOS lock
 screen the countdown takes the place of the message, so `critical_text` has the
 target temperature too (`Heat 22°C`). To show what started it as well, add the switch's
-`start_reason` attribute to the message. The Climate action sensor needs Volvo C3
-0.6.0 or later; without it the message says Pre-conditioning.
+`start_reason` attribute to the message.
 
 ```yaml
 alias: Live Activity - Volvo climate
 description: >-
-  Live activity (tag volvo-climate) while climatisation is running, however it
+  Live activity (tag volvo-climate) while the climate is running, however it
   was started. Silent updates. Clears at once if stopped before it was due to
   end, otherwise shows Done and clears 5 minutes after it stops, or as soon as
   any door is opened.
 mode: restart
 triggers:
   - trigger: state
-    entity_id: switch.xc40_abc123_climatization
+    entity_id: switch.xc40_abc123_climate
     to: "on"
     id: start
   - trigger: state
-    entity_id: switch.xc40_abc123_climatization
+    entity_id: switch.xc40_abc123_climate
     to: "off"
     id: stop
   - trigger: state
-    entity_id: switch.xc40_abc123_climatization
+    entity_id: switch.xc40_abc123_climate
     to: "off"
     for: "00:05:00"
     id: clear
@@ -327,7 +327,7 @@ conditions:
           - condition: trigger
             id: update
       - condition: state
-        entity_id: switch.xc40_abc123_climatization
+        entity_id: switch.xc40_abc123_climate
         state: "on"
 variables:
   devices:
@@ -397,7 +397,7 @@ actions:
       - alias: Only while running and no door is open
         if:
           - condition: state
-            entity_id: switch.xc40_abc123_climatization
+            entity_id: switch.xc40_abc123_climate
             state: "on"
           - condition: state
             entity_id:
@@ -408,16 +408,16 @@ actions:
             state: "off"
         then:
           - variables:
-              ends: "{{ as_timestamp(state_attr('switch.xc40_abc123_climatization', 'ends_at'), 0) | int }}"
-              mins_attr: "{{ state_attr('switch.xc40_abc123_climatization', 'runtime_left_minutes') | int(0) }}"
-              elapsed: "{{ ((now() - states.switch.xc40_abc123_climatization.last_changed).total_seconds() / 60) | int }}"
+              ends: "{{ as_timestamp(state_attr('switch.xc40_abc123_climate', 'ends_at'), 0) | int }}"
+              mins_attr: "{{ state_attr('switch.xc40_abc123_climate', 'runtime_left_minutes') | int(0) }}"
+              elapsed: "{{ ((now() - states.switch.xc40_abc123_climate.last_changed).total_seconds() / 60) | int }}"
               mins: "{{ mins_attr if mins_attr > 0 else ([30 - elapsed, 0] | max) }}"
               finish: "{{ ends if ends > 0 else (now().timestamp() + mins * 60) | int }}"
               climate_action: "{{ states('sensor.xc40_abc123_climate_action') }}"
-              target: "{{ state_attr('switch.xc40_abc123_climatization', 'target_temperature') | float(none) }}"
+              target: "{{ state_attr('switch.xc40_abc123_climate', 'target_temperature') | float(none) }}"
               starting: >-
                 {{ ends == 0 and climate_action not in ['heating', 'cooling', 'ventilating']
-                   and (now() - states.switch.xc40_abc123_climatization.last_changed).total_seconds() < 120 }}
+                   and (now() - states.switch.xc40_abc123_climate.last_changed).total_seconds() < 120 }}
               doing: >-
                 {% if climate_action in ['heating', 'cooling'] %}
                   {{ climate_action | capitalize }}{{ ' to ' ~ (target | round(0) | int) ~ '°C' if target is not none else '' }}
@@ -434,7 +434,7 @@ actions:
                 {% else %}
                   {{ {'heating': 'Heat', 'cooling': 'Cool', 'ventilating': 'Fan'}.get(climate_action, 'A/C') }}{{ ' ' ~ (target | round(0) | int) ~ '°C' if climate_action in ['heating', 'cooling'] and target is not none else '' }}
                 {% endif %}
-              outside: "{{ states('sensor.xc40_abc123_exterior_temperature') | float(none) }}"
+              outside: "{{ states('sensor.xc40_abc123_outside_temperature') | float(none) }}"
           - repeat:
               for_each: "{{ devices }}"
               sequence:
@@ -496,7 +496,7 @@ Based on the [Companion app Live Activities docs](https://companion.home-assista
 
 - **Nothing appears:** check notification permission, that the device's notify
   service name is right, and (iOS) that Live Activities are enabled for the app.
-- **Countdown missing or wrong:** `time_to_full` is `unknown` when the car isn't
+- **Countdown missing or wrong:** `time_to_full_charge` is `unknown` when the car isn't
   actively charging, so `chronometer` is false and the card shows progress only.
 - **Card stays after unplugging:** the tag in the clear action must match the
   tag used to create it.

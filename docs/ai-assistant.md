@@ -2,7 +2,7 @@
 
 This page is for Claude, Gemini, Home Assistant Assist or any other assistant that can read your entities and call actions. It says which entities to read, which actions to call and what the answers mean, so the assistant doesn't guess. Paste the block under [A prompt to paste](#a-prompt-to-paste) into the assistant's instructions.
 
-Entity IDs follow your car's name (`switch.garage_xc40_climate_timer_1` here for a car called XC40) and are not the same on every install. Ask the assistant to look them up (the integration's entities all belong to one device) rather than typing them from this page.
+Entity IDs follow your car's name (`switch.xc40_123456_climate_timer_1` for an XC40) and are not the same on every install. Ask the assistant to look them up (the integration's entities all belong to one device) rather than typing them from this page.
 
 ## What to read
 
@@ -22,7 +22,7 @@ The **Climate timers** option (Settings, Devices & services, Volvo C3, Configure
 | Action | Does |
 |---|---|
 | `volvo_au.set_climate_timer` | Adds a new timer in the car's first empty slot. Target the car or any of its entities (the Climate switch is a good one). Fields: `ready_at` (when you plan to leave; the car is ready by then), `weekdays` (list, for example `[monday, friday]`), `repeat` (default off: it runs once, on the next of those days) and `activated` (default on). It always adds. When all slots are in use it says so, and a timer has to be deleted first. |
-| `volvo_au.change_climate_timer` | Changes a timer in place. Target a Climate timer switch. Give only what changes: `ready_at`, `weekdays`, `repeat` or `activated`. Use this, not delete and set, to move a timer. |
+| `volvo_au.change_climate_timer` | Changes a timer in place. Target a Climate timer switch or timer calendar. Give only what changes: `ready_at`, `weekdays`, `repeat` or `activated`. Use this, not delete and set, to move a timer. |
 | `volvo_au.delete_climate_timer` | Deletes the timer of a Climate timer switch. |
 | `switch.turn_on` / `switch.turn_off` on a **Climate timer** switch | Switches a timer on or off without changing it. |
 | `switch.turn_on` / `switch.turn_off` on the **Climate** switch | Starts or stops the climate now. A stop sent just after a start is sent again if the car starts anyway, and a start the car doesn't act on is sent once more after 20 seconds. |
@@ -33,7 +33,7 @@ Commands go to a real car. An assistant should say what it is about to start, ch
 
 ## Deleting a timer renumbers the others
 
-Volvo closes the gap when a timer is deleted: the timer that was in `climate_timer_3` is in `climate_timer_2` afterwards. An assistant that remembers an entity ID from before a delete can end up changing a different timer, or an empty slot. Read the switches again after every delete, and never delete two timers in one go by entity ID, delete the highest slot first.
+Volvo closes the gap when a timer is deleted: the timer in `climate_timer_3` moves to `climate_timer_2`. Read the switches again after every delete. To delete several, start with the highest slot.
 
 ## Checking a change
 
@@ -89,7 +89,7 @@ script:
     sequence:
       - action: volvo_au.set_climate_timer
         target:
-          entity_id: switch.xc40_climatization
+          entity_id: switch.xc40_123456_climate
         data:
           ready_at: "{{ ready_at }}"
           weekdays: "{{ weekdays }}"
