@@ -25,7 +25,7 @@ from .button import raise_if_command_failed
 from .online import ensure_car_online
 from .powertrain import is_charging
 from . import climate
-from .schedule import NOT_READ, charge_timer, current_schedule
+from .schedule import async_change_schedule, changed, charge_timer, current_schedule
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -131,22 +131,7 @@ class VolvoChargeScheduleSwitch(VolvoEntity, SwitchEntity):
         await self._apply(enabled=False)
 
     async def _apply(self, *, enabled: bool) -> None:
-        # The command carries the times too, so without the car's own they would be lost.
-        sched = current_schedule(self.coordinator.data or {})
-        if sched is None:
-            raise HomeAssistantError(NOT_READ)
-        ensure_car_online(self.coordinator)
-        res = await self.coordinator.client.set_global_charge_timer(
-            start_hour=sched["start_h"],
-            start_minute=sched["start_m"],
-            end_hour=sched["end_h"],
-            end_minute=sched["end_m"],
-            enabled=enabled,
-        )
-        if not res.get("ok"):
-            _LOGGER.warning("SetGlobalChargeTimer failed: %s", res)
-        self.coordinator.note_command("set_global_charge_timer", res)
-        raise_if_command_failed(res, "Charging schedule")
+        await async_change_schedule(self.coordinator, "Charging schedule", lambda now: changed(now, enabled=enabled))
 
 
 class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):

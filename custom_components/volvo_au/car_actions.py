@@ -19,7 +19,7 @@ from homeassistant.helpers import config_validation as cv
 from . import climate
 from .const import DOMAIN
 from .powertrain import capability
-from .schedule import current_schedule
+from .schedule import async_change_schedule
 from .timer_actions import _target_car
 
 SET_CHARGE_TIMER = "set_charge_timer"
@@ -119,51 +119,41 @@ def _require_charge_timer(coordinator: Any) -> None:
         raise ServiceValidationError("This car says it has no charging schedule")
 
 
-async def _send_charge_timer(coordinator: Any, schedule: dict[str, Any], what: str) -> None:
-    from .button import raise_if_command_failed
-    from .online import ensure_car_online
-
-    ensure_car_online(coordinator)
-    res = await coordinator.client.set_global_charge_timer(
-        start_hour=schedule["start_h"],
-        start_minute=schedule["start_m"],
-        end_hour=schedule["end_h"],
-        end_minute=schedule["end_m"],
-        enabled=schedule["enabled"],
-    )
-    coordinator.note_command("set_global_charge_timer", res)
-    raise_if_command_failed(res, what)
-
-
 async def async_set_charge_timer(hass: HomeAssistant, data: dict[str, Any]) -> None:
     """Set the daily charging window: start, stop and on or off in one call, keeping whatever is not given."""
     coordinator = _target_car(hass, data)
     _require_charge_timer(coordinator)
     if all(data.get(field) is None for field in ("start_time", "stop_time", "enabled")):
         raise ServiceValidationError("Give at least one of start_time, stop_time or enabled")
-    current = current_schedule(coordinator.data or {})
-    if current is None and (data.get("start_time") is None or data.get("stop_time") is None):
-        raise ServiceValidationError(
-            "The charging schedule hasn't been read from the car yet: give both start_time and stop_time"
-        )
-    schedule = dict(current or {"enabled": True})
-    if (start := data.get("start_time")) is not None:
-        schedule["start_h"], schedule["start_m"] = start.hour, start.minute
-    if (stop := data.get("stop_time")) is not None:
-        schedule["end_h"], schedule["end_m"] = stop.hour, stop.minute
-    if data.get("enabled") is not None:
-        schedule["enabled"] = bool(data["enabled"])
-    await _send_charge_timer(coordinator, schedule, "Set charging schedule")
+
+    def change(current: dict[str, Any] | None) -> dict[str, Any]:
+        if current is None and (data.get("start_time") is None or data.get("stop_time") is None):
+            raise ServiceValidationError(
+                "The charging schedule hasn't been read from the car yet: give both start_time and stop_time"
+            )
+        schedule = dict(current or {"enabled": True})
+        if (start := data.get("start_time")) is not None:
+            schedule["start_h"], schedule["start_m"] = start.hour, start.minute
+        if (stop := data.get("stop_time")) is not None:
+            schedule["end_h"], schedule["end_m"] = stop.hour, stop.minute
+        if data.get("enabled") is not None:
+            schedule["enabled"] = bool(data["enabled"])
+        return schedule
+
+    await async_change_schedule(coordinator, "Set charging schedule", change)
 
 
 async def async_clear_charge_timer(hass: HomeAssistant, data: dict[str, Any]) -> None:
     """Switch the charging schedule off. The car keeps the times, as the app does."""
     coordinator = _target_car(hass, data)
     _require_charge_timer(coordinator)
-    current = current_schedule(coordinator.data or {})
-    if current is None:
-        raise ServiceValidationError("The charging schedule hasn't been read from the car yet: try again shortly")
-    await _send_charge_timer(coordinator, {**current, "enabled": False}, "Clear charging schedule")
+
+    def change(current: dict[str, Any] | None) -> dict[str, Any]:
+        if current is None:
+            raise ServiceValidationError("The charging schedule hasn't been read from the car yet: try again shortly")
+        return {**current, "enabled": False}
+
+    await async_change_schedule(coordinator, "Clear charging schedule", change)
 
 
 # ----- start climate -----

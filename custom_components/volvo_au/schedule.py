@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from typing import Any
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def charge_timer(snap: dict[str, Any]) -> dict[str, Any] | None:
@@ -36,3 +40,44 @@ def current_schedule(snap: dict[str, Any]) -> dict[str, Any] | None:
         "end_h": int(stop.get("hour", 0) or 0),
         "end_m": int(stop.get("minute", 0) or 0),
     }
+
+
+async def async_change_schedule(
+    coordinator: Any, what: str, change: Callable[[dict[str, Any] | None], dict[str, Any]]
+) -> None:
+    """Send the schedule with one or more things changed. ``what`` names the command in an error.
+
+    The command carries the whole schedule, so ``change`` is given the latest one (None until it has been read) and
+    returns what to send, or raises.
+    """
+    from .button import raise_if_command_failed
+    from .online import ensure_car_online
+    from .sent_setting import sent_setting
+
+    sent = sent_setting(coordinator, "charge_schedule")
+    async with sent.lock:
+        reading = current_schedule(coordinator.data or {})
+        schedule = change(sent.latest(reading))
+        ensure_car_online(coordinator)
+        res = await coordinator.client.set_global_charge_timer(
+            start_hour=schedule["start_h"],
+            start_minute=schedule["start_m"],
+            end_hour=schedule["end_h"],
+            end_minute=schedule["end_m"],
+            enabled=schedule["enabled"],
+        )
+        if res.get("ok"):
+            sent.sent(schedule, reading)
+        else:
+            _LOGGER.warning("SetGlobalChargeTimer failed: %s", res)
+    coordinator.note_command("set_global_charge_timer", res)
+    raise_if_command_failed(res, what)
+
+
+def changed(current: dict[str, Any] | None, **changes: Any) -> dict[str, Any]:
+    """The current schedule with some of it changed; raises while it hasn't been read, as the rest would be lost."""
+    if current is None:
+        from homeassistant.exceptions import HomeAssistantError
+
+        raise HomeAssistantError(NOT_READ)
+    return {**current, **changes}

@@ -106,6 +106,69 @@ def test_only_a_refused_sign_in_asks_for_a_new_one(volvo, monkeypatch, status, k
             asyncio.run(coordinator._async_update_data())
 
 
+# ---- starting without a connection --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("snap", "starts"),
+    [
+        ({"battery": {"_error": "offline"}, "fuel": None, "last_trip": None}, False),
+        ({"battery": {"_error": "HTTP 503"}, "odometer": {"odometer": {"odometerMeters": "1000"}}}, True),
+        ({"battery": {}, "fuel": None}, True),  # answered, with nothing in it
+    ],
+)
+def test_the_first_poll_needs_something_to_have_been_read(volvo, snap, starts):
+    error = volvo.coordinator._nothing_read(snap)
+    assert error is None if starts else error == "offline"
+
+
+def test_starting_offline_fails_the_setup_and_a_later_outage_does_not(volvo, monkeypatch):
+    failed = type("UpdateFailed", (Exception,), {})
+    monkeypatch.setattr(volvo.coordinator, "UpdateFailed", failed)
+    snap = {"battery": {"_error": "offline"}}
+
+    async def snapshot(**kwargs):
+        return dict(snap)
+
+    async def no_car_record():
+        return None
+
+    coordinator = _coordinator(volvo, None)
+    coordinator._streamed_sections_to_skip = lambda: frozenset()
+    coordinator.client = SimpleNamespace(snapshot=snapshot, rate_limit=SimpleNamespace(success=lambda: None))
+    with pytest.raises(failed, match="offline"):
+        asyncio.run(coordinator._async_update_data())
+
+    coordinator.data = {"battery": {"battery": {"batteryChargeLevelPercentage": 84}}}
+    coordinator._first_poll_done = True
+    coordinator._note_software_state = coordinator._adapt_interval = lambda snap: None
+    coordinator._maybe_reload_car_info, coordinator._restart_dead_streams = no_car_record, lambda: None
+    assert asyncio.run(coordinator._async_update_data()) == coordinator.data
+
+
+@pytest.mark.parametrize("first_poll_done", [False, True])
+def test_a_car_record_missed_at_setup_is_read_at_the_next_poll(volvo, first_poll_done):
+    coordinator = _coordinator(volvo, {})
+    coordinator._car_info_read_at, coordinator._first_poll_done = float("-inf"), first_poll_done
+    answers = [OSError("offline"), [{"vin": "VIN1"}], AssertionError("read again within the day")]
+    applied, reloads = [], []
+
+    async def list_cars():
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    coordinator.client = SimpleNamespace(vin="VIN1", list_cars=list_cars)
+    coordinator._apply_car_info = applied.append
+    coordinator.config_entry = SimpleNamespace(entry_id="entry")
+    coordinator.hass = SimpleNamespace(config_entries=SimpleNamespace(async_schedule_reload=reloads.append))
+    for _ in range(3):
+        asyncio.run(coordinator._maybe_reload_car_info())
+    assert applied == [{"vin": "VIN1"}] and len(answers) == 1
+    assert reloads == (["entry"] if first_poll_done else [])  # the entities were set up without the record
+
+
 # ---- failed reads -------------------------------------------------------------------------------------------------
 
 
@@ -177,8 +240,44 @@ def test_the_schedule_action_checks_the_car_is_online(volvo):
     coordinator, sent = _car(_unavailable("NO_INTERNET"))
     schedule = {"start_h": 1, "start_m": 0, "end_h": 2, "end_m": 0, "enabled": True}
     with pytest.raises(Exception, match="offline"):
-        asyncio.run(volvo.car_actions._send_charge_timer(coordinator, schedule, "Set charging schedule"))
+        asyncio.run(volvo.schedule.async_change_schedule(coordinator, "Set charging schedule", lambda now: schedule))
     assert sent == []
+
+
+def test_quick_schedule_changes_build_on_each_other(volvo):
+    coordinator, sent = _car({"global_charge_timer": SCHEDULE})
+    start, _, turn_off = _schedule_commands(volvo, coordinator)
+    stop = volvo.time.VolvoScheduleTime.__new__(volvo.time.VolvoScheduleTime)
+    stop.coordinator, stop._kind = coordinator, "stop"
+
+    async def quickly():  # nothing has been read back in between
+        await asyncio.gather(start(), stop.async_set_value(dt_time(14, 30)), turn_off())
+
+    asyncio.run(quickly())
+    assert [(s["start_hour"], s["end_hour"], s["end_minute"], s["enabled"]) for s in sent] == [
+        (7, 2, 0, True), (7, 14, 30, True), (7, 14, 30, False),
+    ]
+
+    in_app = {"start": {"hour": 20}, "stop": {"hour": 23}, "activated": True}
+    coordinator.data = {"global_charge_timer": {"globalChargeTimer": in_app}}
+    asyncio.run(start())
+    assert (sent[-1]["start_hour"], sent[-1]["end_hour"], sent[-1]["enabled"]) == (7, 23, True)
+
+
+def test_a_refused_schedule_change_is_not_built_on(volvo):
+    coordinator, sent = _car({"global_charge_timer": SCHEDULE})
+    accept = coordinator.client.set_global_charge_timer
+
+    async def refused(**kwargs):
+        return {"ok": False, "error": "no"}
+
+    coordinator.client.set_global_charge_timer = refused
+    start, turn_on, _ = _schedule_commands(volvo, coordinator)
+    with pytest.raises(Exception, match="failed"):
+        asyncio.run(start())
+    coordinator.client.set_global_charge_timer = accept
+    asyncio.run(turn_on())
+    assert sent[0]["start_hour"] == 1
 
 
 @pytest.mark.parametrize("reason", ["POWER_SAVING_MODE", "UNSPECIFIED", "SOMETHING_NEW"])

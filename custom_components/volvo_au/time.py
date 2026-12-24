@@ -2,24 +2,18 @@
 
 from __future__ import annotations
 
-import logging
 from datetime import time as dtime
 
 from homeassistant.components.time import TimeEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-from .button import raise_if_command_failed
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported
-from .online import ensure_car_online
-from .schedule import NOT_READ, current_schedule
-
-_LOGGER = logging.getLogger(__name__)
+from .schedule import async_change_schedule, changed, current_schedule
 
 
 async def async_setup_entry(
@@ -64,26 +58,6 @@ class VolvoScheduleTime(VolvoEntity, TimeEntity):
         return dtime(sched["end_h"], sched["end_m"])
 
     async def async_set_value(self, value: dtime) -> None:
-        # The command carries the whole schedule, so without the car's own the other time and on/off would be lost.
-        sched = current_schedule(self.coordinator.data or {})
-        if sched is None:
-            raise HomeAssistantError(NOT_READ)
-        ensure_car_online(self.coordinator)
-        if self._kind == "start":
-            sched["start_h"] = value.hour
-            sched["start_m"] = value.minute
-        else:
-            sched["end_h"] = value.hour
-            sched["end_m"] = value.minute
-
-        res = await self.coordinator.client.set_global_charge_timer(
-            start_hour=sched["start_h"],
-            start_minute=sched["start_m"],
-            end_hour=sched["end_h"],
-            end_minute=sched["end_m"],
-            enabled=sched["enabled"],
-        )
-        if not res.get("ok"):
-            _LOGGER.warning("SetGlobalChargeTimer failed: %s", res)
-        self.coordinator.note_command("set_global_charge_timer", res)
-        raise_if_command_failed(res, "Charging schedule")
+        fields = ("start_h", "start_m") if self._kind == "start" else ("end_h", "end_m")
+        times = dict(zip(fields, (value.hour, value.minute)))
+        await async_change_schedule(self.coordinator, "Charging schedule", lambda now: changed(now, **times))

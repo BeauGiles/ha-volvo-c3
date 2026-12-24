@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 # Files copied between the two integrations: change both together.
-SHARED_FILES = ("events.py", "trips.py")
+SHARED_FILES = ("events.py", "sent_setting.py", "trips.py")
 
 # Diagnostics keys both integrations report (anywhere in the component's Python), so car reports read the same.
 SHARED_DIAGNOSTICS_KEYS = (

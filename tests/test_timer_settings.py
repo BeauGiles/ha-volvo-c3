@@ -162,6 +162,15 @@ def test_the_temperature_is_unknown_until_one_is_asked_for(volvo, monkeypatch):
     assert sent[0]["temperature"] == 20.0 and sent[0]["temperature_requested"] is True
 
 
+def test_quick_changes_build_on_each_other(volvo, monkeypatch):
+    monkeypatch.setattr(volvo.select, "ensure_car_online", lambda c: None)
+    coordinator, sent = _coordinator()
+    seat = volvo.select.VolvoTimerHeating(coordinator, "front_left_seat", "x")
+    asyncio.run(volvo.number.VolvoTimerTemperature(coordinator).async_set_native_value(20))
+    asyncio.run(seat.async_select_option("off"))  # the reading still has 21.5
+    assert sent[-1]["temperature"] == 20.0 and sent[-1]["front_left_seat"] == "off"
+
+
 def test_nothing_is_sent_before_the_settings_are_read(volvo, monkeypatch):
     monkeypatch.setattr(volvo.select, "ensure_car_online", lambda c: None)
     coordinator, sent = _coordinator(data={})
