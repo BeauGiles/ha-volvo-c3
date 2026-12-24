@@ -6,6 +6,11 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- Fewer requests while plugged in: charging errors are listened for during the 5 minutes after plugging in and after a command from Home Assistant, not the whole time the car is plugged in. **Last charging error** may miss an error from a change made in the app later in a charge.
+- A read that gets no answer is given up on after 30 seconds and keeps its last value. It could hold up an update for 5 minutes.
+
 ### Fixed
 
 - Starting Home Assistant while Volvo or your internet connection is down retries the setup until it works. It used to start with every reading unknown until a later poll.

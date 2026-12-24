@@ -49,6 +49,8 @@ _AIR_QUALITY_RETRY_SECONDS = 86400.0
 
 # Seconds of silence on an open update stream before we give up on that connection and reconnect.
 STREAM_IDLE_TIMEOUT = 900.0
+# The most a read or a token refresh may take (Home Assistant's session allows 5 minutes, which held up the whole poll).
+READ_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _BATTERY = "/services.vehiclestates.battery.BatteryService/GetBattery"
 _PARKED_LOCATIONS = "/dtlinternet.DtlInternetService/StreamLastParkedLocations"
 
@@ -590,6 +592,7 @@ class VolvoClient:
 
         # CPU work serialised so we don't hammer the executor
         self._refresh_lock = asyncio.Lock()
+        self._refresh_timed_out_at = float("-inf")
 
     def set_token_updated_callback(self, cb) -> None:
         """cb(refresh_token: str) -> None; called when refresh token rotates."""
@@ -622,10 +625,18 @@ class VolvoClient:
     async def _ensure_access_token(self) -> str:
         if self._token_valid():
             return self._access_token
+        asked = time.monotonic()
         async with self._refresh_lock:
             if self._token_valid():
                 return self._access_token
-            await self._refresh()
+            if self._refresh_timed_out_at >= asked:
+                # Another read's refresh timed out while this one waited for it: don't wait as long again for each.
+                raise TimeoutError("Volvo's sign-in service did not answer")
+            try:
+                await self._refresh()
+            except TimeoutError:
+                self._refresh_timed_out_at = time.monotonic()
+                raise
             assert self._access_token is not None
             return self._access_token
 
@@ -645,7 +656,7 @@ class VolvoClient:
             {"grant_type": "refresh_token", "refresh_token": self._refresh_token}
         )
         self._count("token refresh")
-        async with self._session.post(TOKEN_URL, headers=headers, data=body) as r:
+        async with self._session.post(TOKEN_URL, headers=headers, data=body, timeout=READ_TIMEOUT) as r:
             text = await r.text()
             if r.status != 200:
                 # DPoP nonce dance
@@ -659,7 +670,7 @@ class VolvoClient:
                     )
                     headers["DPoP"] = dpop2
                     async with self._session.post(
-                        TOKEN_URL, headers=headers, data=body
+                        TOKEN_URL, headers=headers, data=body, timeout=READ_TIMEOUT
                     ) as r2:
                         text = await r2.text()
                         if r2.status != 200:
@@ -704,7 +715,7 @@ class VolvoClient:
         if with_vin:
             headers["vin"] = self.vin
         self._count(path)
-        async with self._session.get(await self._base() + path, headers=headers) as r:
+        async with self._session.get(await self._base() + path, headers=headers, timeout=READ_TIMEOUT) as r:
             if r.status != 200:
                 self._check_limited(path, r.status, headers=r.headers)
                 raise VolvoApiError(f"GET {path}: {r.status} {await r.text()}")
@@ -721,7 +732,7 @@ class VolvoClient:
         )
         self._count(path)
         async with self._session.post(
-            await self._base() + path, headers=headers, data=json.dumps(body)
+            await self._base() + path, headers=headers, data=json.dumps(body), timeout=READ_TIMEOUT
         ) as r:
             if r.status != 200:
                 self._check_limited(path, r.status, headers=r.headers)
@@ -1332,7 +1343,8 @@ class VolvoClient:
         headers = await self._auth_headers()
         headers.update({"Accept": "application/json", "Accept-Language": "en", "vin": self.vin})
         self._count(air_quality.PATH)
-        async with self._session.get(await self._base() + air_quality.PATH.format(vin=self.vin), headers=headers) as r:
+        url = await self._base() + air_quality.PATH.format(vin=self.vin)
+        async with self._session.get(url, headers=headers, timeout=READ_TIMEOUT) as r:
             if r.status in (403, 404):
                 _LOGGER.debug("air quality not offered for this car (%s); asking again in a day", r.status)
                 self._air_quality_off_until = time.monotonic() + _AIR_QUALITY_RETRY_SECONDS
