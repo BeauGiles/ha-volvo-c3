@@ -559,6 +559,10 @@ def test_chronos_charging_refusal_is_read_from_the_reply():
         assert "error" in refusal(path, [ack + bytes([0x18, 6])])
         assert "error" in refusal(path, [ack + bytes([0x18, 7])])
         assert refusal(path, [ack]) is None
+    # The charging schedule's reply has no VIN, so its status is field 2
+    schedule = "/chronos.services.v2.GlobalChargeTimerService/SetGlobalChargeTimer"
+    assert refusal(schedule, [b"\x0a\x02id\x10\x01"]) is None
+    assert "offline" in refusal(schedule, [b"\x0a\x02id\x10\x05"])
     # Other paths are not checked here
     assert refusal("/chronos.services.v1.AmpLimitService/GetAmpLimit", [ack + b"\x18\x07"]) is None
     assert refusal("/invocation.InvocationService/Lock", [b"\x08\x02"]) is None

@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .commands import skip_in_state
+from .commands import skip_in_state, undone_by
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported
@@ -66,7 +66,7 @@ class VolvoLock(VolvoEntity, LockEntity):
         return None
 
     async def async_lock(self, **kwargs: Any) -> None:
-        if self.is_locked is True:
+        if self.is_locked is True and not undone_by(self.coordinator.client, "lock", "unlock", "unlock_tailgate"):
             skip_in_state("Lock", "locked")
             return
         ensure_car_online(self.coordinator)
@@ -78,7 +78,7 @@ class VolvoLock(VolvoEntity, LockEntity):
         _raise_if_failed(res, "Lock")
 
     async def async_unlock(self, **kwargs: Any) -> None:
-        if self.is_locked is False:
+        if self.is_locked is False and not undone_by(self.coordinator.client, "unlock", "lock"):
             skip_in_state("Unlock", "unlocked")
             return
         ensure_car_online(self.coordinator)
@@ -174,7 +174,7 @@ class VolvoTailgateLock(VolvoEntity, LockEntity):
         super()._handle_coordinator_update()
 
     async def async_lock(self, **kwargs: Any) -> None:
-        if self.is_locked is True:
+        if self.is_locked is True and not undone_by(self.coordinator.client, "lock", "unlock", "unlock_tailgate"):
             skip_in_state("Lock", "locked")
             return
         ensure_car_online(self.coordinator)
@@ -189,7 +189,7 @@ class VolvoTailgateLock(VolvoEntity, LockEntity):
         _raise_if_failed(res, "Lock")
 
     async def async_unlock(self, **kwargs: Any) -> None:
-        if self.is_locked is False:
+        if self.is_locked is False and not undone_by(self.coordinator.client, "unlock_tailgate", "lock"):
             skip_in_state("Unlock boot", "unlocked")
             return
         ensure_car_online(self.coordinator)

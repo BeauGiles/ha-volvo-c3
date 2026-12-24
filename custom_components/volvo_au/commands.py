@@ -98,6 +98,8 @@ def command_outcome(res: dict[str, Any], invocation: bool = True) -> tuple[str, 
 # has to act on. A command is skipped while the same one is being sent, and for REPEAT_COOLDOWN_SECONDS after it worked
 # unless another command was sent since. A failed command can be sent again at once.
 REPEAT_COOLDOWN_SECONDS = 10.0
+# How long after a command the car's reading may still be from before it: as long as the reads after a command go on.
+OPPOSITE_COMMAND_SECONDS = 130.0
 
 
 class CommandGuard:
@@ -110,6 +112,7 @@ class CommandGuard:
         self._clock = clock
         self._in_flight: set[Hashable] = set()
         self._worked_at: dict[Hashable, float] = {}
+        self._sent_at: dict[Hashable, float] = {}  # by command name, whatever its values and however it went
 
     def skip_reason(self, key: Hashable) -> str | None:
         """Why the command with ``key`` shouldn't be sent now, or None to send it."""
@@ -127,6 +130,16 @@ class CommandGuard:
         # Another command in between (stop after start, say) means a repeat is meant, not a double tap.
         self._worked_at = {k: at for k, at in self._worked_at.items() if k == key}
         self._in_flight.add(key)
+        self._sent_at[key[0] if isinstance(key, tuple) else key] = self._clock()
+
+    def undone_by(self, command: Hashable, *opposites: Hashable) -> bool:
+        """Whether one of ``opposites`` was sent lately, after ``command`` was last sent. The car may not have reported
+        it yet, so a reading that says it is already in the state ``command`` asks for can't be trusted."""
+        last = max((self._sent_at[o] for o in opposites if o in self._sent_at), default=None)
+        if last is None or self._clock() - last >= OPPOSITE_COMMAND_SECONDS:
+            return False
+        own = self._sent_at.get(command)
+        return own is None or own <= last
 
     def finish(self, key: Hashable, worked: bool) -> None:
         self._in_flight.discard(key)
@@ -179,6 +192,11 @@ def _command(name: str | Callable[..., str], invocation: bool = True):
         return run
 
     return wrap
+
+
+def undone_by(client: Any, command: str, *opposites: str) -> bool:
+    """Whether an opposite command (client method names) was sent lately, after ``command`` was (see CommandGuard)."""
+    return command_guard(client).undone_by(command, *opposites)
 
 
 def skip_in_state(what: str, state: str) -> None:

@@ -300,9 +300,12 @@ class VolvoC3ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         client._access_token_expires_at = time.time() + int(self._tokens.get("expires_in", 1800))
         try:
             self._cars = await client.list_cars()
-        except VolvoApiError as e:
+        except (VolvoApiError, VolvoAuthError) as e:
             _LOGGER.warning("list_cars failed after login: %s", e)
             return None, "list_cars_failed"
+        except (aiohttp.ClientError, TimeoutError) as e:
+            _LOGGER.warning("Could not reach Volvo to list the cars: %s", type(e).__name__)
+            return None, "cannot_connect"
 
         if self._reauth_entry is not None:
             return await self._async_relogin()

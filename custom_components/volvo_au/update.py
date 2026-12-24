@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+import aiohttp
+import httpx
 import voluptuous as vol
 
 from homeassistant.components.update import UpdateDeviceClass, UpdateEntity, UpdateEntityFeature
@@ -20,7 +22,7 @@ from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity
 from .powertrain import capability
-from .volvo_api import VolvoApiError
+from .volvo_api import VolvoApiError, VolvoAuthError
 
 PARALLEL_UPDATES = 1
 
@@ -144,8 +146,8 @@ class VolvoSoftwareUpdate(VolvoEntity, UpdateEntity, RestoreEntity):
     async def _run(self, what: str, call) -> None:
         try:
             await call
-        except (VolvoApiError, OSError) as err:
-            raise HomeAssistantError(f"{what} failed: {err}") from err
+        except (VolvoApiError, VolvoAuthError, httpx.HTTPError, aiohttp.ClientError, OSError) as err:
+            raise HomeAssistantError(f"{what} failed: {str(err) or type(err).__name__}") from err
         await self.coordinator.async_request_refresh()
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:

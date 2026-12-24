@@ -8,7 +8,7 @@ When a change touches any of these, make the same change in Polestar C3, or say 
 
 - Streams and polling: which data is streamed or polled, stream pacing, rate-limit handling.
 - Diagnostics: the keys reported, the event history, what is redacted.
-- Files copied between the two (`climate_start.py`, `events.py`, `sent_setting.py`, `trips.py`): change both copies together.
+- Files copied between the two (`climate_start.py`, `events.py`, `one_off_timers.py`, `sent_setting.py`, `trips.py`): change both copies together.
 - Setup wording, entry titles and device naming.
 
 `scripts/check_parity.py` checks the copied files and the shared diagnostics keys, and runs in CI (`Parity`).

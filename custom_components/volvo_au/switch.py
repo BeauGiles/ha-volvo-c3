@@ -16,7 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import chronos
 from . import climate_timers as ct
 from .calendar import async_delete_timer, async_write_timer, slot_empty
-from .commands import skip_in_state, skipped
+from .commands import skip_in_state, skipped, undone_by
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import ClimateTimerSlotEntity, VolvoEntity, async_gate_unsupported
@@ -78,7 +78,7 @@ class VolvoChargingSwitch(VolvoEntity, SwitchEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         if _connected(self.coordinator.data or {}) is False:
             raise HomeAssistantError("The car is not plugged in, so it cannot start charging. Nothing was sent.")
-        if self.is_on is True:
+        if self.is_on is True and not undone_by(self.coordinator.client, "charge_start", "charge_stop"):
             skip_in_state("Start charging", "charging")
             return
         await self._send("charge_start", "Start charging")
@@ -162,7 +162,9 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         return climate.attributes(climate.record(self.coordinator.data))
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if climate.starting_or_running(self.coordinator.data):
+        if climate.starting_or_running(self.coordinator.data) and not undone_by(
+            self.coordinator.client, "climatization_start", "climatization_stop"
+        ):
             skip_in_state("Start climate", "running the climate")
             return
         ensure_car_online(self.coordinator)

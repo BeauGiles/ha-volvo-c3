@@ -245,10 +245,12 @@ def from_event(start: Any, rrule_text: str | None) -> tuple[int, int, bool, list
         raise TimerError("A climate timer needs a start time, not an all-day event")
     if not rrule_text:
         return start.hour, start.minute, False, [start.weekday() + 1]
+    if "UNTIL=" in rrule_text.upper():  # before parsing: dateutil refuses an end date that isn't in UTC
+        raise TimerError("Climate timers can't have an end date or a number of repeats")
     rule = rrulestr(rrule_text, dtstart=start)
     if getattr(rule, "_interval", 1) != 1:
         raise TimerError("Only timers that repeat every day or every week are supported")
-    if getattr(rule, "_until", None) is not None or getattr(rule, "_count", None) not in (None, 0, 1):
+    if getattr(rule, "_count", None) not in (None, 0, 1):
         raise TimerError("Climate timers can't have an end date or a number of repeats")
     if getattr(rule, "_count", None) == 1:
         return start.hour, start.minute, False, [start.weekday() + 1]
