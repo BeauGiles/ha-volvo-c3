@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.5b13 (24 December)
+
+Updating needs nothing: no entity IDs change.
+
 ### Fixed
 
 - Signing in with an email and password works again. Volvo now asks "Choose where to sign in" first, which stopped the sign-in with an unexpected page error. "All other countries" is chosen for you; a Volvo ID made in the Americas isn't supported.
