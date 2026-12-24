@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Changed
+
+- The climate [Live Activity](docs/live-activities.md) example shows what the car is doing and the target temperature (`Cooling to 22°C`) with a flame, snowflake or fan to match, and refreshes when that changes. It no longer shows what started the climate.
+
 ## 0.6.5b9 (23 December)
 
 Updating needs nothing: no entity IDs change.
