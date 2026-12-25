@@ -141,6 +141,11 @@ class CommandGuard:
         own = self._sent_at.get(command)
         return own is None or own <= last
 
+    def sent_lately(self, command: Hashable) -> bool:
+        """Whether ``command`` was sent so recently that the car's reading may still be from before it."""
+        at = self._sent_at.get(command)
+        return at is not None and self._clock() - at < OPPOSITE_COMMAND_SECONDS
+
     def finish(self, key: Hashable, worked: bool) -> None:
         self._in_flight.discard(key)
         if worked:

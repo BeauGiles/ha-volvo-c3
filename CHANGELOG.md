@@ -4,6 +4,12 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+### Fixed
+
+- A climate start sent just after a stop is followed even if the car hasn't reported the stop yet, so it is sent again, or shown as `failed`, when the car doesn't act on it. It could be lost with **Last command** still on `sent` or `success`. Seen on a Polestar 2 with a start 2 seconds after a stop.
+
 ## 0.6.5b14 (25 December)
 
 Updating needs nothing: no entity IDs change.
