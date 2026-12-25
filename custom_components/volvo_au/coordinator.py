@@ -410,6 +410,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def note_climate_stop(self, snap_before: dict[str, Any] | None) -> None:
         """A climate stop was accepted; ``snap_before`` is the data from just before it was sent."""
         self._early_stop.stopped(time.monotonic(), snap_before)
+        self._check_early_stop()  # the car may have reported while the stop was being sent
 
     def async_update_listeners(self) -> None:
         """Every data change (poll, section read, stream frame) passes here: check for a climate that started after

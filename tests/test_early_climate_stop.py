@@ -24,13 +24,32 @@ def test_starting_or_running(volvo):
     assert not sor(_snap(None)) and not sor(None)
 
 
-def test_early_stop_resent_once_when_car_starts(volvo):
+def test_early_stop_resent_when_car_starts_and_again_when_it_runs(volvo):
+    """25 Dec 2026: a Polestar 2 ignored a stop 2 s after a start and the one sent again at "start attempt"."""
     watch = volvo.climate.EarlyStopWatch()
     watch.started(100.0)
     watch.stopped(107.0, _snap("RUNNING_STATUS_OFF"))
     assert not watch.should_resend(108.0, _snap("RUNNING_STATUS_OFF"))
     assert watch.should_resend(110.0, _snap("RUNNING_STATUS_PENDING"))
-    assert not watch.should_resend(115.0, _snap("RUNNING_STATUS_ON"))  # only once
+    assert not watch.should_resend(112.0, _snap("RUNNING_STATUS_PENDING"))  # once while it starts
+    assert watch.should_resend(115.0, _snap("RUNNING_STATUS_ON"))
+    assert not watch.should_resend(116.0, _snap("RUNNING_STATUS_ON"))  # and once when it runs
+
+
+def test_stop_while_starting_is_resent_when_it_runs(volvo):
+    watch = volvo.climate.EarlyStopWatch()
+    watch.stopped(100.0, _snap("RUNNING_STATUS_PENDING"))
+    assert not watch.should_resend(101.0, _snap("RUNNING_STATUS_PENDING"))
+    assert watch.should_resend(105.0, _snap("RUNNING_STATUS_ON"))
+
+
+def test_stop_that_worked_leaves_a_later_start_alone(volvo):
+    watch = volvo.climate.EarlyStopWatch()
+    watch.started(100.0)
+    watch.stopped(102.0, _snap("RUNNING_STATUS_OFF"))
+    readings = ("OFF", "PENDING", "OFF", "PENDING", "ON")  # the second start is from the app
+    assert [watch.should_resend(105.0, _snap(f"RUNNING_STATUS_{r}")) for r in readings] == [
+        False, True, False, False, False]
 
 
 def test_stop_after_car_started_is_not_watched(volvo):
@@ -95,4 +114,22 @@ def test_coordinator_resends_stop(volvo, monkeypatch):
     assert coord._check_early_stop()
     asyncio.run(tasks.pop())
     assert stops == [1] and commands == ["climatization_stop"]
-    assert not coord._check_early_stop()  # not again
+    assert not coord._check_early_stop()  # not again while it starts
+    coord.data = _snap("RUNNING_STATUS_ON")
+    assert coord._check_early_stop()  # the car ignored that one too
+    asyncio.run(tasks.pop())
+    assert stops == [1, 1]
+    assert not coord._check_early_stop()
+
+
+def test_climate_that_runs_while_the_stop_is_sent_is_stopped_again(volvo):
+    coord = volvo.coordinator.VolvoCoordinator.__new__(volvo.coordinator.VolvoCoordinator)
+    tasks = []
+    coord.client = SimpleNamespace(vin="VIN")
+    coord.hass = SimpleNamespace(async_create_background_task=lambda coro, name: tasks.append(coro))
+    coord._early_stop = volvo.climate.EarlyStopWatch()
+    coord._early_stop.started(volvo.coordinator.time.monotonic())
+    coord.data = _snap("RUNNING_STATUS_ON")
+    coord.note_climate_stop(_snap("RUNNING_STATUS_OFF"))
+    assert len(tasks) == 1
+    tasks.pop().close()
