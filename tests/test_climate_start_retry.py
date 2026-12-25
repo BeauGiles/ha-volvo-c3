@@ -189,3 +189,25 @@ def test_the_switch_passes_on_its_settings_and_cancels_on_stop(volvo):
     asyncio.run(entity.async_turn_on())
     asyncio.run(entity.async_turn_off())
     assert noted == [(21.5, {"steering_wheel": "level2"}), "stop"]
+
+
+def _restarted_before_the_stop_is_reported(volvo, monkeypatch, then):
+    run = Run(volvo, monkeypatch, waits=(then, _reads("ON")))
+    run.car.data = {**run.car.data, **_climate("ON")}
+    guard = volvo.coordinator.command_guard(run.car.client)
+    for key in ("climatization_stop", "climatization_start"):
+        guard.start(key)
+        guard.finish(key, True)
+    run.follow(22.0, None)
+    return run
+
+
+def test_a_start_before_the_car_reports_a_stop_is_followed(volvo, monkeypatch):
+    """25 Dec 2026: a Polestar 2 dropped a start sent 2 s after a stop, while its last reading still said running."""
+    run = _restarted_before_the_stop_is_reported(volvo, monkeypatch, _reads("OFF"))
+    assert run.sent == [(22.0, None)] and run.failures == []
+
+
+def test_a_restart_the_car_begins_is_not_sent_again(volvo, monkeypatch):
+    run = _restarted_before_the_stop_is_reported(volvo, monkeypatch, _reads("ON"))
+    assert run.sent == [] and run.failures == []

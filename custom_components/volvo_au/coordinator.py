@@ -77,7 +77,7 @@ from .polltiers import (
 )
 from .climate import CLIMATE_START_LAG, EarlyStopWatch
 from .climate_start import ClimateStartWatch, never_started_reason
-from .commands import START_CLIMATE, skipped
+from .commands import START_CLIMATE, command_guard, skipped
 from .online import ensure_car_online
 from .climate_timers import max_timers, one_offs
 from .one_off_timers import OneOffTimers
@@ -337,7 +337,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         failed if that doesn't help."""
         self._early_stop.started(time.monotonic())
         watch = self._start_watch()
-        if climate_state.starting_or_running(self.data):
+        # Just after a stop, "running" may be the reading from before it, and the car can drop a start sent this soon.
+        if climate_state.starting_or_running(self.data) and not command_guard(self.client).sent_lately("climatization_stop"):
             watch.end()  # new settings for a running climate: nothing to wait for
             return
         start = watch.begin()
