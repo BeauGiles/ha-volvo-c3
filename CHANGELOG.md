@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Fixed
+
+- Turning the climate off a few seconds after turning it on no longer leaves it running. The car can ignore a stop while the climate is starting, so the stop is now sent again once the climate runs. Seen on a Polestar 2 with a stop 2 seconds after a start.
+
 ## 0.6.5b15 (25 December)
 
 Updating needs nothing: no entity IDs change.

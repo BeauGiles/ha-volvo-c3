@@ -86,25 +86,32 @@ def running_temperature(snap: dict[str, Any] | None) -> float | None:
 
 # A stop sent while the car has not yet begun a just-sent start is accepted, but the car can then start anyway: seen on
 # a Polestar 2 on the same backend, 30 Nov 2026 (stop 7 s after start, the car went "start attempt" 3 s later and ran).
-# Such a stop is sent once more if the car reports the climate starting or running within EARLY_STOP_WATCH of it.
+# Such a stop is sent again if the car reports the climate starting within EARLY_STOP_WATCH of it. That car ignored a stop
+# while it was starting too (25 Dec 2026: stop 2 s after start and again at "start attempt", and it ran), so the stop is
+# sent again once the climate runs.
 CLIMATE_START_LAG = 60.0
 EARLY_STOP_WATCH = 90.0
 _NOT_RUNNING = ("RUNNING_STATUS_OFF", "RUNNING_STATUS_UNSPECIFIED")
 
 
+def _status(snap: dict[str, Any] | None) -> str | None:
+    pc = ((snap or {}).get("parking_climatization") or {}).get("parkingClimatization") or {}
+    return pc.get("runningStatus")
+
+
 def starting_or_running(snap: dict[str, Any] | None) -> bool:
     """The car reports the climate starting (PENDING) or running."""
-    pc = ((snap or {}).get("parking_climatization") or {}).get("parkingClimatization") or {}
-    status = pc.get("runningStatus")
+    status = _status(snap)
     return bool(status) and status not in _NOT_RUNNING
 
 
 class EarlyStopWatch:
-    """Remembers a climate stop sent before the car began a just-sent start, to send it again if the car starts."""
+    """Remembers a climate stop sent before the car was running a just-sent start, to send it again if it runs."""
 
     def __init__(self) -> None:
         self.started_at: float | None = None
         self.stop_at: float | None = None
+        self.seen_starting = False  # a stop was sent while the car reported it starting
 
     def started(self, now: float) -> None:
         self.started_at = now
@@ -113,12 +120,14 @@ class EarlyStopWatch:
     def stopped(self, now: float, snap: dict[str, Any] | None) -> None:
         """A stop was accepted. ``snap`` is the data as it was when the stop was sent."""
         started = self.started_at
-        early = started is not None and now - started < CLIMATE_START_LAG and not starting_or_running(snap)
+        self.seen_starting = _status(snap) == "RUNNING_STATUS_PENDING"
+        not_begun = started is not None and now - started < CLIMATE_START_LAG and not starting_or_running(snap)
         self.started_at = None
-        self.stop_at = now if early else None
+        self.stop_at = now if self.seen_starting or not_begun else None
 
     def should_resend(self, now: float, snap: dict[str, Any] | None) -> bool:
-        """True (once) when the car reports the climate starting or running soon after an early stop."""
+        """True when the car reports the climate starting soon after an early stop, and again when it reports it
+        running (once each)."""
         at = self.stop_at
         if at is None:
             return False
@@ -126,8 +135,15 @@ class EarlyStopWatch:
             self.stop_at = None
             return False
         if not starting_or_running(snap):
+            if self.seen_starting and _status(snap) == "RUNNING_STATUS_OFF":
+                self.stop_at = None  # the stop worked: a later start is someone else's
             return False
-        self.stop_at = None
+        if _status(snap) == "RUNNING_STATUS_PENDING":
+            if self.seen_starting:
+                return False
+            self.seen_starting = True
+        else:
+            self.stop_at = None
         return True
 
 
