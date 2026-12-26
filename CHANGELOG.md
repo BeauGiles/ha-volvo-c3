@@ -6,31 +6,55 @@ Dates are 2026.
 
 ## Unreleased
 
-## 0.6.5b16 (25 December)
+## 0.6.5 (26 December)
 
-Updating needs nothing: no entity IDs change.
+Everything since 0.6.4, gathered from the 0.6.5 betas. Updating needs nothing: no entity IDs change.
+
+### Added
+
+- **Charging** diagnostic binary sensor, on while the car is charging. Home Assistant uses it to show the car's battery icon as charging, for example at the top of the device page, which a switch can't do. The **Charging** switch stays as it is.
+- **Charging current** has a `phases` attribute: 1 or 3 while charging on AC, otherwise empty. The current is per phase, so 6 A is about 1.4 kW on one phase and 4.3 kW on three. It takes one extra request each time charging starts. Confirmed on an XC40 (2023) against the charger's own reading of each phase. On another model, please say if it is empty or doesn't match your charger (see [TESTING.md](TESTING.md)).
+- **Target SoC** has a `pending_target` attribute while the car hasn't confirmed a new target yet. It is left out the rest of the time. Not seen on a real car yet.
+- The diagnostics download includes the last command sent from Home Assistant (`last_command`): what it was, how Volvo answered and when.
+- `streams` in the diagnostics includes the charging error listener (`charging_error`): how often it has connected, how long the last connection lasted and when an error last arrived.
+- Poll interval changes in the event history say whether the car is `active` or `idle`.
+- The diagnostics download includes the battery's raw fields (`battery_grpc`), with those the normal reading leaves out.
+- **`create_charge_location`, `update_charge_location` and `delete_charge_location` actions** (#165), experimental: save the car's current position as a charge location with its own name, current limit, minimum charge level and optimised charging, change any of those, or delete it. Update and delete take the location's id, now listed in the **At charge location** sensor's `locations` attribute, and refuse an id the car doesn't have, so a typo can't change or delete another location.
+- The charge location actions are refused until the car has a saved charge location: save the first one in the Volvo Cars app. The car record doesn't say whether a car supports charge locations, so a saved one is the only sure sign.
+
+### Changed
+
+- **Climate** started from the Volvo Cars app or by a timer shows sooner. While parked, the climate stream now reconnects after 1 minute instead of 5. This is about 275 more requests a day.
+- **Charger connection** and **Charging status** show sooner after plugging in a parked car. The battery stream now reconnects after 30 seconds instead of 5 minutes while parked, as plugging in doesn't show on the doors and locks stream. This is about 370 more requests a day.
+- Commands are sent while the car is in power saving mode, or when Volvo gives no reason for it being unavailable. They used to be refused, although the car wakes for them.
+- **Connection** says why the car is offline while a software update installs (`Offline: updating`), during stolen vehicle tracking (`Offline: tracking`) and in service mode (`Offline: service mode`). Commands are still refused then.
+- Fewer requests while plugged in: charging errors are listened for during the 5 minutes after plugging in and after a command from Home Assistant, not the whole time the car is plugged in. **Last charging error** may miss an error from a change made in the app later in a charge.
+- The climate [Live Activity](docs/live-activities.md) example shows what the car is doing and the target temperature (`Cooling to 22°C`, or `Cool 22°C` in its short text) with a flame, snowflake or fan to match, and refreshes when that changes. It says "Starting climate" until the car reports what it is doing, and no longer shows what started the climate.
+- The documents are shorter and up to date. [Backends and services](docs/backends.md) now lists the services the integration calls.
+- A read that gets no answer is given up on after 30 seconds and keeps its last value. It could hold up an update for 5 minutes.
+- A door, window, sunroof, bonnet or boot left open no longer counts as the car being active, so a parked car keeps its slower updates. On 21 December a window left open for 2 hours kept every stream reconnecting every 2 minutes, about twice the usual number of connections. Opening or closing something still shows as before, and keeps the streams quick for 3 minutes.
+- While parked, the odometer and air purification streams reconnect after 15 minutes instead of 5. A trip ending or climate starting still wakes them at once.
+- A door or lock change keeps the streams quick for 3 minutes instead of 5.
+- The parked location is read every 30 minutes, instead of every 15 while parked and on every poll while in use. During a drive it is still the previous spot. It is still read 1 and 3 minutes after a trip.
+- **Time to charge for trip** and **Time to minimum SoC** show as unknown instead of 0 when the car gives no time, which is whenever no trip needs a charge or no minimum SoC applies.
+- The diagnostics download keeps the car's visual id and its picture links whole.
+- The diagnostics event history leaves out routine stream reconnects, which happen every 2 minutes or so and filled most of its 5,000 lines, so it covers a full day. The first connection, early closes, failures and recoveries are still listed.
+- The event history also shows when a field nobody has mapped yet appears, changes or goes away.
+- When the car reports driving for under a minute, it counts as a trip only once the odometer has moved. Getting in or opening a door can report driving for a few seconds, and each time set off 5 minutes of quick updates and two reads of the parked location.
+- `sections_without_data` in diagnostics leaves out the sections the car doesn't support, which are already in `unsupported_fetches`, so it lists only what the car supports but hasn't given yet (#204).
+- The README says that **Location** is where the car was parked, polled rather than streamed (#207).
+- `wakes` in the diagnostics counts only what cut a stream's wait short, and no longer every reading during a drive.
 
 ### Fixed
 
-- Turning the climate off a few seconds after turning it on no longer leaves it running. The car can ignore a stop while the climate is starting, so the stop is now sent again once the climate runs. Seen on a Polestar 2 with a stop 2 seconds after a start.
-
-## 0.6.5b15 (25 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
-- A climate start sent just after a stop is followed even if the car hasn't reported the stop yet, so it is sent again, or shown as `failed`, when the car doesn't act on it. It could be lost with **Last command** still on `sent` or `success`. Seen on a Polestar 2 with a start 2 seconds after a stop.
-
-## 0.6.5b14 (25 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
+- Signing in with an email and password works again. Volvo now asks "Choose where to sign in" first, which stopped the sign-in with an unexpected page error. "All other countries" is chosen for you; a Volvo ID made in the Americas isn't supported.
+- Home Assistant asks you to sign in again when your Volvo sign-in ends. It never did: the entities just stopped updating or became unknown.
+- Home Assistant no longer uses a full processor core for minutes at a time while the car is unplugged and in use or just parked, mostly in the 5 minutes after a trip. The charging error listener was checking over and over instead of waiting. This began on 29 November.
+- Climate starts and stops the car ignores are followed up. A start the car takes but never acts on is sent once more, 20 seconds later, including one sent just after a stop. If the climate still hasn't started after another 100 seconds, **Last command** shows `failed` with the reason and any error the car reports. It used to stay on `sent` or `success` with the climate off. Stopping the climate cancels the second try, and a stop sent while the climate is starting is sent again once it runs, so turning it off a few seconds after turning it on no longer leaves it running.
+- A command that undoes the one just sent is no longer dropped. Unlocking within a few seconds of locking (or the reverse), or starting the climate or charging just after stopping it, was skipped because the car's last reading still showed the old state.
+- **Charging status** changes from `charging` to `idle` 15 seconds after charging stops, as intended. Home Assistant rejected that update and logged a thread error, so the sensor kept showing `charging` until the car's next update. This began on 30 November.
 - A climate timer that runs once shows off within seconds of its climate ending. If a poll came in at the same moment, it could stay on until the next one, about 10 minutes later.
 - **Next climate timer** no longer jumps a week ahead when a timer that runs once has just run and the car hasn't switched it off yet. It showed that date until the timers were next read. The timer's calendar did the same.
-- A command that undoes the one just sent is no longer dropped. Unlocking within a few seconds of locking (or the reverse), or starting the climate or charging just after stopping it, was skipped because the car's last reading still showed the old state.
 - After a command, the car is read again until it reports a change, up to about two minutes. Only the first read, about 3 seconds after the command, was made, so a slower change could show late.
 - A charging schedule change that Volvo refuses shows an error. It read as sent.
 - Diagnostics no longer include the names and IDs of saved charge locations.
@@ -38,44 +62,6 @@ Updating needs nothing: no entity IDs change.
 - Losing the connection just after signing in shows "Couldn't reach Volvo" instead of an unknown error.
 - A software update command that can't reach Volvo shows a readable error.
 - The example Live Activity automations and the AI assistant guide use the entity IDs a new install gets.
-
-### Changed
-
-- The documents are shorter and up to date. [Backends and services](docs/backends.md) now lists the services the integration calls.
-
-## 0.6.5b13 (24 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
-- Signing in with an email and password works again. Volvo now asks "Choose where to sign in" first, which stopped the sign-in with an unexpected page error. "All other countries" is chosen for you; a Volvo ID made in the Americas isn't supported.
-
-## 0.6.5b12 (24 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
-- A climate start that the car takes but never acts on is sent once more, 20 seconds later. If the climate still hasn't started after another 100 seconds, **Last command** shows `failed` with the reason and any error the car reports. It used to stay on `sent` or `success` with the climate off. Seen on a Polestar 2 and an XC40 when the start follows a charging schedule change by about 3 seconds. Stopping the climate cancels the second try.
-
-## 0.6.5b11 (24 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- **Target SoC** has a `pending_target` attribute while the car hasn't confirmed a new target yet. It is left out the rest of the time. Not seen on a real car yet.
-
-### Changed
-
-- Fewer requests while plugged in: charging errors are listened for during the 5 minutes after plugging in and after a command from Home Assistant, not the whole time the car is plugged in. **Last charging error** may miss an error from a change made in the app later in a charge.
-- A read that gets no answer is given up on after 30 seconds and keeps its last value. It could hold up an update for 5 minutes.
-- The climate [Live Activity](docs/live-activities.md) example shows what the car is doing and the target temperature (`Cooling to 22°C`) with a flame, snowflake or fan to match, and refreshes when that changes. It no longer shows what started the climate.
-- The climate Live Activity example says "Starting climate" until the car reports what it is doing, and its short text has the target temperature (`Cool 22°C`), because the iOS lock screen hides the message during a countdown.
-
-### Fixed
-
 - Starting Home Assistant while Volvo or your internet connection is down retries the setup until it works. It used to start with every reading unknown until a later poll.
 - If only the list of what your car has can't be read at startup, it is tried again at every poll, and the integration reloads once it has it. It used to wait a day.
 - Changing two parts of the charging schedule quickly, such as the start and then the stop time, keeps both. The second change used to send the old value of the first one again. The same goes for the climate timer settings (temperature, seat and steering wheel heating, battery preconditioning).
@@ -88,128 +74,18 @@ Updating needs nothing: no entity IDs change.
 - An update that is downloaded or scheduled can be installed from Home Assistant, which refused because it counted as already in progress.
 - The climate Live Activity example shows "Climate finished" after a run shorter than 28 minutes, such as one from a timer. It took any short run as stopped early and cleared the activity. It now counts down to the time the car says the climate ends.
 - The 5 minute refresh in the climate Live Activity example no longer runs while the climate is off. If it landed just as the climate stopped, it could cut off the "Climate finished" message or leave the activity showing.
-
-## 0.6.5b9 (23 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Changed
-
-- Commands are sent while the car is in power saving mode, or when Volvo gives no reason for it being unavailable. They used to be refused, although the car wakes for them.
-- **Connection** says why the car is offline while a software update installs (`Offline: updating`), during stolen vehicle tracking (`Offline: tracking`) and in service mode (`Offline: service mode`). Commands are still refused then.
-
-### Fixed
-
-- Home Assistant asks you to sign in again when your Volvo sign-in ends. It never did: the entities just stopped updating or became unknown.
 - Changing the charging schedule before it has been read from the car is refused. It used to send midnight for the times it didn't know, replacing the car's own. The Set charging schedule action still works then if you give both times.
 - The charging schedule isn't sent while the car is offline or in use. The other commands already checked.
 - A failed read keeps the last value, with live updates off too, instead of making the entities unknown until the next good read. The log says once when a read starts failing and once when it recovers.
 - Doors, windows and other openings the car doesn't report show unknown, not closed.
 - **Address** is looked up at most once a minute, including when a lookup fails. While the address service was refusing requests it was asked again at every update.
 - The charging error listener waits out the whole pause after "too many requests", instead of retrying after 30 seconds.
-
-## 0.6.5b8 (23 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
-- **Charging status** changes from `charging` to `idle` 15 seconds after charging stops, as intended. Home Assistant rejected that update and logged a thread error, so the sensor kept showing `charging` until the car's next update. This began on 30 November.
-
-## 0.6.5b7 (23 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- The diagnostics download includes the last command sent from Home Assistant (`last_command`): what it was, how Volvo answered and when.
-- `streams` in the diagnostics includes the charging error listener (`charging_error`): how often it has connected, how long the last connection lasted and when an error last arrived.
-- Poll interval changes in the event history say whether the car is `active` or `idle`.
-
-## 0.6.5b6 (22 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- **Charging current** has a `phases` attribute: 1 or 3 while charging on AC, otherwise empty. The current is per phase, so 6 A is about 1.4 kW on one phase and 4.3 kW on three. It takes one extra request each time charging starts. Confirmed on an XC40 (2023) against the charger's own reading of each phase. On another model, please say if it is empty or doesn't match your charger (see [TESTING.md](TESTING.md)).
-- The diagnostics download includes the battery's raw fields (`battery_grpc`), with those the normal reading leaves out.
-
-### Fixed
-
-- Home Assistant no longer uses a full processor core for minutes at a time while the car is unplugged and in use or just parked, mostly in the 5 minutes after a trip. The charging error listener was checking over and over instead of waiting. This began on 29 November.
 - **Charger power status** shows **Available but inactive**, instead of unknown, just after plugging in. Volvo calls it "power available but not activated".
-- `wakes` in the diagnostics, and the matching event history lines, no longer count every reading during a drive. The streams held until the trip ends were counted as waiting.
 - The event history records every door, window and lock change in a reading. When several came at once, only the first was recorded, so a door could close without having opened.
 - Logs name the car by the last 6 characters of its VIN, as its device name does, instead of the whole VIN.
-
-## 0.6.5b5 (21 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Changed
-
-- A door, window, sunroof, bonnet or boot left open no longer counts as the car being active, so a parked car keeps its slower updates. On 21 December a window left open for 2 hours kept every stream reconnecting every 2 minutes, about twice the usual number of connections. Opening or closing something still shows as before, and keeps the streams quick for 3 minutes.
-- While parked, the odometer and air purification streams reconnect after 15 minutes instead of 5. A trip ending or climate starting still wakes them at once.
-- A door or lock change keeps the streams quick for 3 minutes instead of 5.
-- The parked location is read every 30 minutes, instead of every 15 while parked and on every poll while in use. During a drive it is still the previous spot. It is still read 1 and 3 minutes after a trip.
-- **Time to charge for trip** and **Time to minimum SoC** show as unknown instead of 0 when the car gives no time, which is whenever no trip needs a charge or no minimum SoC applies.
-- The diagnostics download keeps the car's visual id and its picture links whole.
-- The diagnostics event history leaves out routine stream reconnects, which happen every 2 minutes or so and filled most of its 5,000 lines, so it covers a full day. The first connection, early closes, failures and recoveries are still listed.
-- `wakes` in the diagnostics counts only what cut a stream's wait short.
-- The event history also shows when a field nobody has mapped yet appears, changes or goes away.
-- When the car reports driving for under a minute, it counts as a trip only once the odometer has moved. Getting in or opening a door can report driving for a few seconds, and each time set off 5 minutes of quick updates and two reads of the parked location.
-
-### Fixed
-
 - Diagnostics no longer hide the names of pollutants and pollen types.
 - **Charging power**, **Charging current** and **Charging voltage** show as unknown, instead of 0, on a car that is charging but never reports them. Cars that do report them still show 0 while charging is paused or stopped, so their history has no gaps.
-
-## 0.6.5b4 (19 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
 - While the car charges, only the battery, charging error and climate streams stay live. Each battery update also woke the usage mode, air purification, odometer and doors and locks streams, so they reconnected every 2 minutes instead of waiting as they do while parked. This saves about 70 requests per hour of charging. Plugging in, unlocking, driving, climate and commands still wake them.
-
-## 0.6.5b3 (19 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Changed
-
-- **Climate** started from the Volvo Cars app or by a timer shows sooner. While parked, the climate stream now reconnects after 1 minute instead of 5. This is about 275 more requests a day.
-
-## 0.6.5b2 (19 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- **Charging** diagnostic binary sensor, on while the car is charging. Home Assistant uses it to show the car's battery icon as charging, for example at the top of the device page, which a switch can't do. The **Charging** switch stays as it is.
-
-### Changed
-
-- **Charger connection** and **Charging status** show sooner after plugging in a parked car. The battery stream now reconnects after 30 seconds instead of 5 minutes while parked, as plugging in doesn't show on the doors and locks stream. This is about 370 more requests a day.
-
-### Fixed
-
-- The car's visual id (its exact build) is now removed from the raw car record in the diagnostics download.
-
-## 0.6.5b1 (18 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- **`create_charge_location`, `update_charge_location` and `delete_charge_location` actions** (#165), experimental: save the car's current position as a charge location with its own name, current limit, minimum charge level and optimised charging, change any of those, or delete it. Update and delete take the location's id, now listed in the **At charge location** sensor's `locations` attribute, and refuse an id the car doesn't have, so a typo can't change or delete another location.
-- The charge location actions are refused until the car has a saved charge location: save the first one in the Volvo Cars app. The car record doesn't say whether a car supports charge locations, so a saved one is the only sure sign.
-
-### Changed
-
-- `sections_without_data` in diagnostics leaves out the sections the car doesn't support, which are already in `unsupported_fetches`, so it lists only what the car supports but hasn't given yet (#204).
-- The README says that **Location** is where the car was parked, polled rather than streamed (#207).
 
 ## 0.6.4 (18 December)
 
