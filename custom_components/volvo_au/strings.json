@@ -255,8 +255,8 @@
       }
     },
     "device_tracker": {
-      "location": {
-        "name": "Location"
+      "parked_location": {
+        "name": "Parked location"
       }
     },
     "lock": {

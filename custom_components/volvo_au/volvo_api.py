@@ -31,6 +31,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from . import air_quality, chronos, climate, discovery, images, journal, ota, timer_settings
+from .live_location import describe as describe_known_location
 from .commands import LAST_COMMAND_RESULTS, START_CLIMATE, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
 from .polltiers import RateLimit, SlowTiers, call_name
 from .powertrain import CHARGING_SECTIONS
@@ -53,6 +54,8 @@ STREAM_IDLE_TIMEOUT = 900.0
 READ_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _BATTERY = "/services.vehiclestates.battery.BatteryService/GetBattery"
 _PARKED_LOCATIONS = "/dtlinternet.DtlInternetService/StreamLastParkedLocations"
+# Where the car is now, not where it parked. Only asked for diagnostics, to learn which cars answer it.
+_LAST_KNOWN_LOCATION = "/dtlinternet.DtlInternetService/GetLastKnownLocation"
 
 
 def _parse_parked_location_frame(frame: bytes) -> dict[str, Any] | None:
@@ -1196,6 +1199,11 @@ class VolvoClient:
 
         # Decode {1: vin, 2: {1: lon double, 2: lat double, 3: {1: secs, 2: nanos}}}
         return _parse_parked_location_frame(frame)
+
+    async def probe_last_known_location(self, parked: dict[str, Any] | None) -> dict[str, Any]:
+        """Whether the car answers with its live position, for diagnostics. Never returns the position itself."""
+        frame = await self._grpc_first_frame(_LAST_KNOWN_LOCATION, self._pb_len_delim(1, self.vin.encode("ascii")))
+        return describe_known_location(frame, parked, time.time())
 
     async def get_software_info(self) -> dict[str, Any] | None:
         """Read OTA software info (server-streaming gRPC, first frame only).

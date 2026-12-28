@@ -54,6 +54,21 @@ PLATFORMS: list[Platform] = [
 ]
 
 
+def _migrate_parked_location_tracker(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """The Location tracker became Parked location. Keep its history and settings, and move an unchanged entity ID."""
+    registry = er.async_get(hass)
+    prefix = f"{DOMAIN}_{entry.data.get(CONF_VIN)}_"
+    entity_id = registry.async_get_entity_id("device_tracker", DOMAIN, f"{prefix}location")
+    if entity_id is None:
+        return
+    changes: dict[str, str] = {"new_unique_id": f"{prefix}parked_location", "translation_key": "parked_location"}
+    if entity_id.endswith("_location") and not entity_id.endswith("_parked_location"):
+        new_entity_id = f"{entity_id.removesuffix('_location')}_parked_location"
+        if registry.async_get(new_entity_id) is None:
+            changes["new_entity_id"] = new_entity_id
+    registry.async_update_entity(entity_id, **changes)
+
+
 def _migrate_old_default_intervals(hass: HomeAssistant, entry: ConfigEntry) -> None:
     options = migrated_interval_options(dict(entry.options), POLL_IDLE, POLL_ACTIVE)
     if options is None:
@@ -127,6 +142,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data = await _migrate_model_info(hass, entry, client, data)
 
     _migrate_old_default_intervals(hass, entry)
+    _migrate_parked_location_tracker(hass, entry)
     _migrate_climate_timers_option(hass, entry)
     _enable_climate_timer_slots(hass, entry)
 

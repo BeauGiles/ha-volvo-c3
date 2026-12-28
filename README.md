@@ -49,7 +49,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Last command (how the car or Volvo answered the last command sent from Home Assistant: sent or failed with the reason; done or delivered when the reply says so) | ✅ | ✅ |
 | Saved charge locations, "at charge location" | 🧪 ◐ | 🧪 ◐ |
 | Location, with address | ✅ | ✅ |
-| Parked location, as a tracker of its own (Volvo C3's Location is the parked location: Volvo doesn't stream the position) | ➖ | ✅ |
+| Parked location, as a tracker of its own (Volvo C3 has no live Location tracker) | ✅ | ✅ |
 | Altitude, heading, speed⁵ | ➖ | ◐ |
 | Doors (and any door open), windows, bonnet, boot | ✅ | ✅ |
 | Sunroof | ◐ | ➖ |
@@ -151,7 +151,7 @@ The [features](#features) tables list what is read and controlled. By platform:
 | --- | --- |
 | Sensor | Charge, range and charging; climate; odometer, trips and consumption; fuel (cars with an engine); service, tyres and cabin air filter; software; connection; weather; vehicle info, VIN and car images; last command and last charging error |
 | Binary sensor | Online, In use, Climate active, Plugged in, Charging, Charging schedule overridden, At charge location, doors, windows, sunroof, bonnet, boot, charge port or fuel filler flap, and one for each warning |
-| Device tracker | Location: where the car was parked, read every 30 minutes and after each trip |
+| Device tracker | Parked location: where the car was parked, read every 30 minutes and after each trip |
 | Lock | Lock, Boot lock |
 | Switch | Climate, Charging, Charging schedule, Air purification, Climate timer 1 to 8¹⁵ |
 | Number | Target SoC, Charging amp limit, Climate target temperature, Engine remote start run time, Timer target temperature¹⁵ |

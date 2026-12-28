@@ -18,7 +18,7 @@ from .redact import redact
 _SECRET_KEYS = ("batteryPackSerialNumber", "plugAndChargePcid", "registrationPlate")
 
 
-async def _extra_reads(client: Any) -> dict[str, Any]:
+async def _extra_reads(client: Any, parked: dict[str, Any] | None = None) -> dict[str, Any]:
     """Read-only calls the integration doesn't poll, made once when diagnostics are downloaded.
 
     Raw gRPC replies are shown by field number (unknown_<n>). The gRPC car record is included because it carries
@@ -39,6 +39,7 @@ async def _extra_reads(client: Any) -> dict[str, Any]:
     }
     jobs: dict[str, Any] = {name: client.read_raw(path, body) for name, (path, body) in raw.items()}
     jobs["battery_grpc"] = client.describe_battery()
+    jobs["live_location"] = client.probe_last_known_location(parked)
     # Silent while there are no errors, so a timeout here is normal.
     jobs["chronos_errors"] = asyncio.wait_for(
         client._ndjson_first_frame("/chronos.services.v1.ErrorService/GetErrors", client._chronos_body()), 5
@@ -97,7 +98,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         s for s in (*(car.get(k) for k in _SECRET_KEYS), coordinator.registration_plate) if isinstance(s, str)
     )
     try:
-        extra = await _extra_reads(coordinator.client)
+        extra = await _extra_reads(coordinator.client, (coordinator.data or {}).get("location"))
     except Exception as err:  # noqa: BLE001 - diagnostics must still download
         extra = {"_error": f"{type(err).__name__}: {err}"}
     return redact(
