@@ -89,7 +89,8 @@
           "live_updates": "Live updates",
           "driving_journal": "Driving journal (trips)",
           "climate_timers": "Climate timers",
-          "registration_plate": "Registration plate (optional)"
+          "registration_plate": "Registration plate (optional)",
+          "zone_only": "Zone only location"
         },
         "data_description": {
           "idle_interval": "Default 600 (10 minutes). Between 60 and 86400.",
@@ -98,7 +99,8 @@
           "live_updates": "On by default. Keeps a connection open to Volvo so changes arrive as they happen. A service Volvo doesn't push updates for falls back to polling by itself. Turn off to poll only.",
           "driving_journal": "Read your trips from the Volvo driving journal: adds a Last trip sensor and the get_trips and get_trips_summary services. Off by default because trips include where you drove. The journal must be turned on in the Volvo app.",
           "climate_timers": "Read and set the car's parking climate timers: adds a switch per timer slot to turn each timer on or off, a calendar per slot, a Next climate timer sensor and the set_climate_timer, change_climate_timer and delete_climate_timer actions. Off by default. Timers have no temperature or seat heating settings: the XC40 uses 22°C and turns seat and steering wheel heating on by itself when it's cold outside.",
-          "registration_plate": "Shown in the device name. Volvo normally supplies this itself; only fill it in to override it. Leave blank to use the plate Volvo reports."
+          "registration_plate": "Shown in the device name. Volvo normally supplies this itself; only fill it in to override it. Leave blank to use the plate Volvo reports.",
+          "zone_only": "Report only which Home Assistant zone the car is in, never where it is: location trackers and attributes have no latitude or longitude, trips have no places, the Location address sensor shows the zone's name or Away, and no address is looked up. The car is then not on the map. Needs Home Assistant 2026.6 or newer. Volvo still receives the car's position, and history recorded before turning this on stays until Home Assistant purges it. Off by default."
         },
         "description": "How often to ask Volvo for updates. Live updates bring most changes as they happen; polling fills in the rest. Idle is used while the car is parked, including while plugged in but not charging. Active is used while it is charging, in use or running its climate, and for 5 minutes after a trip. A command always triggers quick checks for a minute or so."
       }

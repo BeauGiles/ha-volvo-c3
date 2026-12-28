@@ -207,6 +207,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         driving_journal: bool = False,
         climate_timers: bool = False,
         settings_minutes: int = DEFAULT_SETTINGS_MINUTES,
+        zone_only: bool = False,
     ) -> None:
         super().__init__(
             hass,
@@ -218,6 +219,7 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._live_updates = live_updates
         self._journal_wanted = driving_journal
         self._climate_timers_wanted = climate_timers
+        self.zone_only = zone_only
         self.client = client
         client.on_command = self.async_update_listeners  # the Last command sensor
         tiers = getattr(client, "_tiers", None)

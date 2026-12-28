@@ -236,9 +236,20 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 | Live updates | On | Keep streams open so changes arrive as they happen. Off polls only. |
 | Driving journal | Off | Adds **Last trip**, **Trips this month** and **Distance this month**, and the `get_trips` and `get_trips_summary` actions. Off by default because trips include where you drove. The journal must also be turned on in the Volvo app. |
 | Climate timers | Off | The car's parking climate timers. See [Climate timers](#climate-timers). |
+| Zone only location | Off | Reports only which Home Assistant zone the car is in. See [Zone only location](#zone-only-location). |
 | Registration plate | Empty | Shown on the device. Volvo normally supplies it; fill it in only to override it. |
 
 The car counts as active while charging (unless a battery stream already pushes the charge level), with the climate on, while in use, and for 5 minutes after a trip. Being unlocked, plugged in, or left with something open does not count.
+
+### Zone only location
+
+With this on, Home Assistant is told which zone the car is in and never where it is:
+
+- The location tracker shows Home, the zone's name or Away, with no latitude or longitude. The car is not on the map.
+- **Location address** shows the zone's name or Away. Nothing is sent to OpenStreetMap.
+- Trips (the **Last trip** sensor and `get_trips`) have no places or coordinates.
+
+It needs Home Assistant 2026.6 or newer; on an older one the tracker shows Unknown. It only changes what Home Assistant holds: Volvo still receives the car's position. History recorded before you turned it on stays until Home Assistant purges it.
 
 ### Climate timers
 

@@ -66,6 +66,7 @@ from .volvo_api import (
     load_dpop_key,
     make_dpop_proof,
 )
+from .zone_only import CONF_ZONE_ONLY
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,6 +97,7 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
                 CONF_LIVE_UPDATES: user_input.get(CONF_LIVE_UPDATES, True),
                 CONF_DRIVING_JOURNAL: user_input.get(CONF_DRIVING_JOURNAL, False),
                 CONF_CLIMATE_TIMERS: user_input.get(CONF_CLIMATE_TIMERS, False),
+                CONF_ZONE_ONLY: user_input.get(CONF_ZONE_ONLY, False),
             }
             # A blank plate removes the override, so the plate from Volvo is used again.
             if plate:
@@ -122,6 +124,7 @@ class VolvoC3OptionsFlow(config_entries.OptionsFlow):
                     vol.Optional(CONF_LIVE_UPDATES, default=opts.get(CONF_LIVE_UPDATES, True)): bool,
                     vol.Optional(CONF_DRIVING_JOURNAL, default=opts.get(CONF_DRIVING_JOURNAL, False)): bool,
                     vol.Optional(CONF_CLIMATE_TIMERS, default=opts.get(CONF_CLIMATE_TIMERS, False)): bool,
+                    vol.Optional(CONF_ZONE_ONLY, default=opts.get(CONF_ZONE_ONLY, False)): bool,
                     vol.Optional(
                         CONF_REGISTRATION_PLATE,
                         description={"suggested_value": opts.get(CONF_REGISTRATION_PLATE, "")},

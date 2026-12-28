@@ -48,6 +48,7 @@ from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
 from . import journal
+from .zone_only import AWAY
 from .online import car_status, status_detail, status_text
 from .commands import LAST_COMMAND_RESULTS
 from .volvo_api import VolvoApiError
@@ -995,6 +996,12 @@ class VolvoLocationAddress(VolvoEntity, SensorEntity):
         lon = loc.get("longitude")
         if lat is None or lon is None:
             return
+        if getattr(self.coordinator, "zone_only", False):
+            zone = self._matching_zone(lat, lon)
+            self._cached, self._cached_attrs = zone or AWAY, {"zone": zone} if zone else {}
+            self.async_write_ha_state()
+            return
+
         # Round to ~10m to avoid duplicate lookups for tiny GPS jitter.
         key = (round(lat, 4), round(lon, 4))
         if key == self._last_coords and self._cached is not None:
@@ -1472,20 +1479,24 @@ class VolvoLastTrip(VolvoEntity, SensorEntity):
         if not trip:
             return None
         attrs = {k: v for k, v in trip.items() if k not in ("start_place", "end_place", "end_time") and v is not None}
-        attrs["start_place"] = journal.place_text(trip.get("start_place"))
-        attrs["end_place"] = journal.place_text(trip.get("end_place"))
+        if not getattr(self.coordinator, "zone_only", False):
+            attrs["start_place"] = journal.place_text(trip.get("start_place"))
+            attrs["end_place"] = journal.place_text(trip.get("end_place"))
         return {k: v for k, v in attrs.items() if v is not None}
 
     async def async_get_trips(
         self, start: datetime | None = None, stop: datetime | None = None, quantity: int = 10,
         include_coordinates: bool = False,
     ) -> ServiceResponse:
+        zone_only = getattr(self.coordinator, "zone_only", False)
         try:
             trips = await self.coordinator.client.get_trips(
-                quantity=quantity, start=start, stop=stop, with_coordinates=include_coordinates
+                quantity=quantity, start=start, stop=stop, with_coordinates=include_coordinates and not zone_only
             )
         except VolvoApiError as err:
             raise HomeAssistantError(f"Volvo did not return trips: {err}") from err
+        if zone_only:
+            trips = [{k: v for k, v in trip.items() if k not in ("start_place", "end_place")} for trip in trips]
         return {"trips": trips}
 
     async def async_get_trips_summary(self, start: datetime | None = None, stop: datetime | None = None) -> ServiceResponse:
