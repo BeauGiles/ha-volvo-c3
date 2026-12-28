@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity
+from .zone_only import zones_containing
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,12 +49,31 @@ class VolvoLocationTracker(VolvoEntity, TrackerEntity):
         return SourceType.GPS
 
     @property
+    def _zone_only(self) -> bool:
+        return getattr(self.coordinator, "zone_only", False)
+
+    @property
+    def in_zones(self) -> list[str] | None:
+        """With Zone only location, the zones the car is in, in place of its coordinates."""
+        if not self._zone_only:
+            return None
+        loc = self._loc() or {}
+        lat, lon = loc.get("latitude"), loc.get("longitude")
+        if lat is None or lon is None:
+            return None
+        return zones_containing(self.hass, lat, lon)
+
+    @property
     def latitude(self) -> float | None:
+        if self._zone_only:
+            return None
         loc = self._loc()
         return loc.get("latitude") if loc else None
 
     @property
     def longitude(self) -> float | None:
+        if self._zone_only:
+            return None
         loc = self._loc()
         return loc.get("longitude") if loc else None
 

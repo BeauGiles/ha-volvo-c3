@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- **Zone only location** option, off by default: Home Assistant is told which zone the car is in and never where it is. Location trackers have no latitude or longitude, **Location address** shows the zone's name or Away with no address lookup, and the **Last trip** sensor and `get_trips` leave out places and coordinates. Needs Home Assistant 2026.6 or newer. See the README.
+
 ## 0.6.5 (26 December)
 
 Everything since 0.6.4, gathered from the 0.6.5 betas. Updating needs nothing: no entity IDs change.
