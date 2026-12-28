@@ -6,6 +6,16 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.6b2 (28 December)
+
+### Changed
+
+- **Location** is now **Parked location**, which is what it always was: the spot where the car last parked. An entity ID ending `_location` changes to end `_parked_location`, keeping its history. **Update dashboards, automations and scripts that use the old ID.** With the Volvo Car Card, use 1.4.1 or newer.
+
+### Added
+
+- The diagnostics download says whether your car answers with a live position (`extra_reads.live_location`): if it does, how old the reading is and how far it is from the parked spot, never the position itself. To help, download diagnostics while the car is being driven (with someone else at the wheel) and attach it to an issue.
+
 ## 0.6.6b1 (28 December)
 
 Updating needs nothing: no entity IDs change.

@@ -28,11 +28,11 @@ async def async_setup_entry(
 
 
 class VolvoLocationTracker(VolvoEntity, TrackerEntity):
-    _attr_translation_key = "location"
+    _attr_translation_key = "parked_location"
 
     def __init__(self, coordinator: VolvoCoordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_location"
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_parked_location"
 
     def _loc(self) -> dict[str, Any] | None:
         return (self.coordinator.data or {}).get("location") or None
