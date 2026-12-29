@@ -30,7 +30,7 @@ from .const import (
     POLL_ACTIVE,
     POLL_IDLE,
 )
-from .zone_only import CONF_ZONE_ONLY
+from .zone_only import CONF_ADDRESS_LOOKUP, CONF_ZONE_ONLY
 from .coordinator import VolvoCoordinator
 from . import car_actions, timer_actions
 from .polltiers import migrated_interval_options
@@ -163,6 +163,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         climate_timers=entry.options.get(CONF_CLIMATE_TIMERS, False),
         settings_minutes=entry.options.get(CONF_SETTINGS_INTERVAL, DEFAULT_SETTINGS_MINUTES),
         zone_only=entry.options.get(CONF_ZONE_ONLY, False),
+        address_lookup=entry.options.get(CONF_ADDRESS_LOOKUP, True),
     )
     await coordinator.async_config_entry_first_refresh()
 

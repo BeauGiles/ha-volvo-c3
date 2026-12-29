@@ -236,10 +236,17 @@ Open **Settings → Devices & Services → Volvo C3 → Configure**.
 | Live updates | On | Keep streams open so changes arrive as they happen. Off polls only. |
 | Driving journal | Off | Adds **Last trip**, **Trips this month** and **Distance this month**, and the `get_trips` and `get_trips_summary` actions. Off by default because trips include where you drove. The journal must also be turned on in the Volvo app. |
 | Climate timers | Off | The car's parking climate timers. See [Climate timers](#climate-timers). |
+| Look up address | Off | Shows the street address outside your zones, by sending the car's position to OpenStreetMap. See [Address lookup](#address-lookup). |
 | Zone only location | Off | Reports only which Home Assistant zone the car is in. See [Zone only location](#zone-only-location). |
 | Registration plate | Empty | Shown on the device. Volvo normally supplies it; fill it in only to override it. |
 
 The car counts as active while charging (unless a battery stream already pushes the charge level), with the climate on, while in use, and for 5 minutes after a trip. Being unlocked, plugged in, or left with something open does not count.
+
+### Address lookup
+
+**Location address** shows the name of the Home Assistant zone the car is in. With **Look up address** on, it shows the street address when the car is outside every zone: the car's position is sent to [OpenStreetMap's Nominatim service](https://operations.osmfoundation.org/policies/nominatim/). With it off, the sensor shows **Away** there and nothing is sent. The location tracker, the map and zones work either way. Setups made before this option existed have it on until you turn it off.
+
+The integration reads the car's position whatever you choose, and Volvo receives it from the car. To keep coordinates out of Home Assistant too, use [Zone only location](#zone-only-location): it overrides **Look up address**, and nothing is sent to OpenStreetMap.
 
 ### Zone only location
 

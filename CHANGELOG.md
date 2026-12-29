@@ -6,6 +6,14 @@ Dates are 2026.
 
 ## Unreleased
 
+## 0.6.6b3 (29 December)
+
+Updating needs nothing: the address lookup stays on for existing setups.
+
+### Added
+
+- **Look up address** option, off for new setups: whether the car's position is sent to OpenStreetMap to show its street address. With it off, **Location address** shows the zone's name or Away. Existing setups keep the lookup on.
+
 ## 0.6.6b2 (28 December)
 
 ### Changed

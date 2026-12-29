@@ -9,6 +9,9 @@ from math import asin, cos, radians, sin, sqrt
 from typing import Any
 
 CONF_ZONE_ONLY = "zone_only"  # options: report the zone only (default off)
+# options: look street addresses up in OpenStreetMap. New entries are saved with it off; an entry from before the
+# option has no value and keeps the lookup it had, so a missing value means on.
+CONF_ADDRESS_LOOKUP = "address_lookup"
 AWAY = "Away"  # the address sensor's value outside every zone
 
 _POSITION_KEYS = frozenset({"latitude", "longitude"})
