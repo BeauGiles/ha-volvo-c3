@@ -980,7 +980,12 @@ class VolvoLocationAddress(VolvoEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return self._cached_attrs
+        loc = (self.coordinator.data or {}).get("location") or {}
+        # Volvo marks the parked position stale while the car is driven, when it hasn't "stood there" since.
+        if not loc.get("timestamp") or loc.get("stale"):
+            return self._cached_attrs
+        since = datetime.fromtimestamp(loc["timestamp"], tz=UTC).isoformat()
+        return {**self._cached_attrs, "parked_since": since}
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
