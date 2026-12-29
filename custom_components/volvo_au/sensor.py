@@ -996,7 +996,8 @@ class VolvoLocationAddress(VolvoEntity, SensorEntity):
         lon = loc.get("longitude")
         if lat is None or lon is None:
             return
-        if getattr(self.coordinator, "zone_only", False):
+        # Zones are matched here, so with no lookup the zone or Away is all there is to say.
+        if getattr(self.coordinator, "zone_only", False) or not getattr(self.coordinator, "address_lookup", True):
             zone = self._matching_zone(lat, lon)
             self._cached, self._cached_attrs = zone or AWAY, {"zone": zone} if zone else {}
             self.async_write_ha_state()

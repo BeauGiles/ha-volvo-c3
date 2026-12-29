@@ -385,3 +385,23 @@ def test_addresses_are_looked_up_at_most_once_a_minute(volvo, monkeypatch):
 
     asyncio.run(updates())
     assert len(lookups) == 2
+
+
+@pytest.mark.parametrize(("zone", "shown"), [(None, "Away"), ("Work", "Work")])
+def test_with_address_lookup_off_nothing_is_sent(volvo, monkeypatch, zone, shown):
+    def session(hass):
+        raise AssertionError("looked an address up")
+
+    helper = ModuleType("homeassistant.helpers.aiohttp_client")
+    helper.async_get_clientsession = session
+    monkeypatch.setitem(sys.modules, helper.__name__, helper)
+
+    cls = volvo.sensor.VolvoLocationAddress
+    address = cls.__new__(cls)
+    address.coordinator = SimpleNamespace(data={"location": {"latitude": -34.0, "longitude": 151.0}},
+                                          zone_only=False, address_lookup=False)
+    address._matching_zone = lambda lat, lon: zone
+    address.async_write_ha_state = lambda: None
+
+    asyncio.run(address._maybe_geocode())
+    assert address._cached == shown
