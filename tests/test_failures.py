@@ -405,3 +405,15 @@ def test_with_address_lookup_off_nothing_is_sent(volvo, monkeypatch, zone, shown
 
     asyncio.run(address._maybe_geocode())
     assert address._cached == shown
+
+
+@pytest.mark.parametrize(("stale", "shown"), [(None, "2026-11-28T02:47:43+00:00"), (True, None)])
+def test_parked_since_is_left_out_while_the_car_is_driven(volvo, stale, shown):
+    cls = volvo.sensor.VolvoLocationAddress
+    address = cls.__new__(cls)
+    location = {"latitude": -34.0, "longitude": 151.0, "timestamp": 1795834063, "stale": stale}
+    address.coordinator = SimpleNamespace(data={"location": location})
+    address._cached_attrs = {"zone": "Work"}
+
+    assert address.extra_state_attributes.get("parked_since") == shown
+    assert address.extra_state_attributes["zone"] == "Work"

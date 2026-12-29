@@ -246,6 +246,8 @@ The car counts as active while charging (unless a battery stream already pushes 
 
 **Location address** shows the name of the Home Assistant zone the car is in. With **Look up address** on, it shows the street address when the car is outside every zone: the car's position is sent to [OpenStreetMap's Nominatim service](https://operations.osmfoundation.org/policies/nominatim/). With it off, the sensor shows **Away** there and nothing is sent. The location tracker, the map and zones work either way. Setups made before this option existed have it on until you turn it off.
 
+Its `parked_since` attribute is when the car parked there, left out while it is driven.
+
 The integration reads the car's position whatever you choose, and Volvo receives it from the car. To keep coordinates out of Home Assistant too, use [Zone only location](#zone-only-location): it overrides **Look up address**, and nothing is sent to OpenStreetMap.
 
 ### Zone only location
