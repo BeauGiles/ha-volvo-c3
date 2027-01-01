@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from .ha_stubs import load_volvo
+from .ha_stubs import load_volvo, with_climate_start
 
 XC40 = {
     "supportsGlobalChargeTimer": True,
@@ -56,6 +56,7 @@ def _car(volvo, monkeypatch, car_info=XC40, data=None):
         car_info=car_info, data={} if data is None else data, climate_temperature=None, climate_seats={},
         notes=[], started=[],
     )
+    with_climate_start(volvo, car)
     car.note_command = lambda method, res: car.notes.append(method)
     car.note_climate_start = lambda temperature, seats: car.started.append((temperature, seats))
     devices = {"dev1": SimpleNamespace(identifiers={("volvo_au", "VIN1")})}

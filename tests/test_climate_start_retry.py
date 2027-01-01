@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from .ha_stubs import load_volvo
+from .ha_stubs import load_volvo, with_climate_start
 
 
 @pytest.fixture
@@ -185,7 +185,7 @@ def test_the_switch_passes_on_its_settings_and_cancels_on_stop(volvo):
         note_climate_stop_wanted=lambda: noted.append("stop"),
     )
     entity = volvo.switch.VolvoClimatizationSwitch.__new__(volvo.switch.VolvoClimatizationSwitch)
-    entity.coordinator = car
+    entity.coordinator = with_climate_start(volvo, car)
     asyncio.run(entity.async_turn_on())
     asyncio.run(entity.async_turn_off())
     assert noted == [(21.5, {"steering_wheel": "level2"}), "stop"]

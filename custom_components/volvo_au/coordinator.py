@@ -77,7 +77,7 @@ from .polltiers import (
     unreachable,
 )
 from .climate import CLIMATE_START_LAG, EarlyStopWatch
-from .climate_start import ClimateStartWatch, never_started_reason
+from .climate_start import ClimateStartWatch, StartsInFlight, never_started_reason
 from .commands import START_CLIMATE, command_guard, skipped
 from .online import ensure_car_online
 from .climate_timers import max_timers, one_offs
@@ -355,6 +355,29 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._command_refresh(sections), name=f"volvo-{self.client.vin}-{method or 'command'}-refresh"
         )
 
+    async def async_send_climate_start(self, temperature: float | None, seats: dict[str, str] | None) -> dict[str, Any]:
+        """Send a climate start and, unless a stop was asked for before it was answered, check that the car begins."""
+        flight = self._starts_in_flight()
+        stops = flight.stops
+        with flight.sending():
+            res = await self.client.climatization_start(temperature, seats)
+        if res.get("ok") and not res.get("skipped") and flight.stops == stops:
+            self.note_climate_start(temperature, seats)
+        return res
+
+    async def async_send_climate_stop(self) -> dict[str, Any]:
+        """Send a climate stop and watch for the car starting anyway, unless a start was sent before it was answered."""
+        flight = self._starts_in_flight()
+        starts = flight.starts
+        before = self.data
+        res = await self.client.climatization_stop()
+        if res.get("ok") and not res.get("skipped") and flight.starts == starts:
+            self.note_climate_stop(before)
+        return res
+
+    def _starts_in_flight(self) -> StartsInFlight:
+        return self.__dict__.setdefault("_starts", StartsInFlight())
+
     def note_climate_start(self, temperature: float | None = None, seats: dict[str, str] | None = None) -> None:
         """A climate start with these settings was accepted. Sent once more if the car doesn't begin it, and shown as
         failed if that doesn't help."""
@@ -371,7 +394,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.info("Volvo %s took the climate start but didn't begin; sending it again", vin_tail(self.client.vin))
             try:
                 ensure_car_online(self)
-                res = await self.client.climatization_start(temperature, seats, repeat_ok=True)
+                with self._starts_in_flight().sending():
+                    res = await self.client.climatization_start(temperature, seats, repeat_ok=True)
             except Exception as err:  # noqa: BLE001 - a background re-send must never raise into the event loop
                 self._climate_start_failed(str(err))
                 return False
@@ -396,6 +420,10 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def note_climate_stop_wanted(self) -> None:
         """A climate stop was asked for: don't send a start again."""
         self._start_watch().end()
+        flight = self._starts_in_flight()
+        flight.stops += 1
+        if flight.pending:  # not answered yet: count it as sent, so this stop goes out and is watched
+            self._early_stop.started(time.monotonic())
 
     def _start_watch(self) -> ClimateStartWatch:
         return self.__dict__.setdefault("_climate_start", ClimateStartWatch())

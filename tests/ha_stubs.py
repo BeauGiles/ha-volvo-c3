@@ -189,3 +189,10 @@ def load_volvo(monkeypatch: Any, registry: Any = None) -> types.SimpleNamespace:
                  "coordinator", "entity", "button", "calendar", "sensor", "binary_sensor", "switch", "number", "select", "time", "lock", "timer_actions", "car_actions"):
         load(name)
     return types.SimpleNamespace(**modules, load=load)
+
+
+def with_climate_start(volvo, car):
+    """Give a stand-in coordinator the real climate start and stop, which call its client and note_climate_start or _stop."""
+    for name in ("async_send_climate_start", "async_send_climate_stop", "_starts_in_flight"):
+        setattr(car, name, getattr(volvo.coordinator.VolvoCoordinator, name).__get__(car))
+    return car

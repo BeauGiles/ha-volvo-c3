@@ -4,6 +4,15 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+Updating needs nothing: no entity IDs change.
+
+### Fixed
+
+- Turning the climate off a moment after turning it on now stops it. The stop could be skipped while the start was still being sent, leaving the climate running.
+- Turning the climate off and straight back on now leaves it on, even when the car answers the off last.
+
 ## 0.6.6b5 (1 January)
 
 Updating needs nothing: no entity IDs change.
