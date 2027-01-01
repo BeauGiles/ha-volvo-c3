@@ -13,6 +13,8 @@ Dates are 2026.
 
 ### Changed
 
+- Charging current's `phases` attribute comes from the battery reply when it names it, without the extra request.
+- A reading the car answers "not supported" (for example Target SoC and Charge current limit on an S60) is asked for once, then once a day, instead of on every update.
 - Warning sensors (Washer fluid, Brake fluid, Service required, Tyre warning and Light status) keep their own icon while on, instead of a generic alert circle. **Engine coolant low**, **Oil level low** and **Alarm triggered** have their own icons.
 
 ## 0.6.6b4 (29 December)

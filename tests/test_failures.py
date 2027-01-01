@@ -45,6 +45,8 @@ def _snapshot_client(volvo, failing, token_expires_at=0.0):
     scope = {
         "Any": object, "asyncio": asyncio, "time": time, "VolvoAuthError": _AuthError,
         "VolvoRateLimitedError": _RateLimitedError, "CHARGING_SECTIONS": frozenset(),
+        "UNSUPPORTED_REPROBE_SECONDS": 24 * 60 * 60,
+        "_is_unimplemented": lambda error: "UNIMPLEMENTED" in str(error),
     }
     exec(compile(ast.Module([client], []), "volvo_api.py", "exec"), scope)
 
@@ -67,6 +69,35 @@ def _snapshot_client(volvo, failing, token_expires_at=0.0):
             return read
 
     return Client()
+
+
+def test_a_read_the_car_does_not_support_is_not_asked_again(volvo, monkeypatch):
+    failing = {"get_amp_limit": RuntimeError("501 UNIMPLEMENTED"), "get_target_soc": RuntimeError("502 bad gateway")}
+    client = _snapshot_client(volvo, failing)
+    asked = []
+    lookup = type(client).__getattr__
+
+    def recording(self, name):
+        read = lookup(self, name)
+
+        async def run():
+            asked.append(name)  # a request actually made, not only a reader looked up
+            return await read()
+
+        return run
+
+    monkeypatch.setattr(type(client), "__getattr__", recording)
+
+    first = asyncio.run(client.snapshot())
+    asked.clear()
+    second = asyncio.run(client.snapshot())
+    assert "get_amp_limit" not in asked and "get_target_soc" in asked  # only "not supported" is remembered
+    assert second["amp_limit"] == first["amp_limit"]
+
+    client._unsupported_reads = {name: (at - 25 * 3600, e) for name, (at, e) in client._unsupported_reads.items()}
+    asked.clear()
+    asyncio.run(client.snapshot())
+    assert "get_amp_limit" in asked  # asked again a day later
 
 
 def test_an_ended_sign_in_is_raised_though_some_readers_hide_it(volvo):

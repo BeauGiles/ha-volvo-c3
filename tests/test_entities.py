@@ -1423,6 +1423,7 @@ def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo)
     client = _client_methods(names, lambda: None)
     client.snapshot.__func__.__globals__.update(
         asyncio=asyncio, CHARGING_SECTIONS=volvo.powertrain.CHARGING_SECTIONS,
+        time=__import__("time"), UNSUPPORTED_REPROBE_SECONDS=24 * 60 * 60, _is_unimplemented=lambda e: False,
         VolvoRateLimitedError=type("RateLimited", (Exception,), {}), VolvoAuthError=type("Auth", (Exception,), {}),
     )
     read = []
@@ -2262,6 +2263,24 @@ def _phases_coordinator(volvo, monkeypatch, replies):
     coordinator.hass = type("H", (), {"async_create_background_task": lambda self, coro, name: run(coro, name)})()
     monkeypatch.setattr(volvo.coordinator.asyncio, "sleep", sleep)
     return coordinator, reads, sleeps
+
+
+def test_phases_named_in_the_battery_reply_need_no_request(volvo, monkeypatch):
+    coordinator, reads, _ = _phases_coordinator(volvo, monkeypatch, [3])
+
+    def named(name, **kwargs):
+        snap = _charging(**kwargs)
+        snap["battery"]["battery"]["chargingPhases"] = name
+        return snap
+
+    coordinator._watch_charging_phases(named("CHARGING_PHASES_ONE_PHASE_AC", amps=0))
+    assert coordinator.charging_phases == 1
+    coordinator._watch_charging_phases(_charging())  # a later reply that leaves the name out
+    assert coordinator.charging_phases == 1 and reads == []
+    coordinator._watch_charging_phases(named("CHARGING_PHASES_ONE_PHASE_AC", status="CHARGING_STATUS_DONE"))
+    assert coordinator.charging_phases is None
+    coordinator._watch_charging_phases(named("CHARGING_PHASES_UNSPECIFIED"))  # an unknown name: ask instead
+    assert reads == [3] and coordinator.charging_phases == 3
 
 
 def test_phases_are_read_once_each_time_the_car_starts_drawing_current(volvo, monkeypatch):

@@ -529,6 +529,15 @@ class VolvoApiError(Exception):
     """Data API returned non-200."""
 
 
+# A read the gateway answers "501 UNIMPLEMENTED" (an S60 has no Target SoC or charge current limit) isn't asked again
+# for this long, in case Volvo adds it. Not kept across restarts.
+UNSUPPORTED_REPROBE_SECONDS = 24 * 60 * 60
+
+
+def _is_unimplemented(error: Exception) -> bool:
+    return isinstance(error, VolvoApiError) and ": 501 " in str(error) and "UNIMPLEMENTED" in str(error)
+
+
 class VolvoRateLimitedError(VolvoApiError):
     """Volvo said "too many requests" (HTTP 429 or gRPC RESOURCE_EXHAUSTED), or we are still pausing after it did."""
 
@@ -571,6 +580,8 @@ class VolvoClient:
         self.api_calls: Counter[str] = Counter()
         self.api_calls_since = datetime.now(UTC)
         self.rate_limit = RateLimit()
+        # Sections answered "not supported": {section: (when, the error)}, see UNSUPPORTED_REPROBE_SECONDS.
+        self._unsupported_reads: dict[str, tuple[float, Exception]] = {}
         # The last command sent from Home Assistant: {"command", "result", "message", "at"}; None until the first.
         self.last_command: dict[str, Any] | None = None
         self.on_command: Callable[[], None] | None = None  # the coordinator's hook to update the sensor
@@ -1972,8 +1983,20 @@ class VolvoClient:
             # Slow readers are served from cache until their tier is due (see polltiers.py).
             self._tiers.poll_started()
             due = {n: fn for n, fn in readers.items() if not (self._tiers.is_slow(n) and self._tiers.cached(n)[0])}
+        # Don't ask again for what the car doesn't support; its error still shows as the section's result.
+        unsupported = self.__dict__.setdefault("_unsupported_reads", {})
+        now = time.monotonic()
+        skipped = {
+            n: error for n, (at, error) in unsupported.items() if n in due and now - at < UNSUPPORTED_REPROBE_SECONDS
+        }
+        due = {n: fn for n, fn in due.items() if n not in skipped}
         # Run concurrently — gateway handles parallel requests fine
         fetched = dict(zip(due.keys(), await asyncio.gather(*(fn() for fn in due.values()), return_exceptions=True)))
+        for name, res in fetched.items():
+            if isinstance(res, Exception) and _is_unimplemented(res):
+                unsupported[name] = (now, res)
+            elif not isinstance(res, Exception):
+                unsupported.pop(name, None)
         if only is None:
             # Whether this poll got car data from Volvo, not only cached values (the "Last successful update" sensor).
             # These sections are read from Volvo whenever they are due, and raise when the read fails.
@@ -1993,6 +2016,8 @@ class VolvoClient:
                         self._tiers.put(name, res)
                     elif self._tiers.has(name) and not isinstance(res, VolvoAuthError):
                         res = self._tiers.cached(name)[1]  # keep the stale value rather than an error
+            elif name in skipped:
+                res = skipped[name]
             else:
                 res = self._tiers.cached(name)[1]
             results.append(res)

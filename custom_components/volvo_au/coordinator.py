@@ -183,6 +183,9 @@ def _lookout_changes(previous: Any, current: Any, path: str = "") -> list[str]:
 
 # Charging errors: listen for this long after plugging in and after a command (2 or 3 connections of ~2 minutes).
 ERRORS_LISTEN_SECONDS = 300.0
+# ``chargingPhases`` in the battery reply. One phase seen on an S60 (31 Dec 2026); the three-phase name is assumed, and
+# any other value falls back to reading field 32.
+CHARGING_PHASES = {"CHARGING_PHASES_ONE_PHASE_AC": 1, "CHARGING_PHASES_THREE_PHASE_AC": 3}
 # Reading the charging phases when a charge starts: tries, and the wait between them.
 PHASES_READ_ATTEMPTS = 3
 PHASES_RETRY_SECONDS = 60.0
@@ -860,13 +863,19 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self._event("%s", line)
 
     def _watch_charging_phases(self, snap: dict[str, Any]) -> None:
-        """Read the number of phases once each time the car starts drawing current, and forget it when it stops.
+        """The number of AC phases while charging, and None once it stops.
 
-        The JSON the battery stream sends leaves the field out, so it takes a request of its own. A charger that changes
-        phases stops the current first, so once per start is enough.
+        The battery reply names it (``chargingPhases``). A reply that leaves it out takes a request of its own, once
+        each time the car starts drawing current: a charger that changes phases stops the current first.
         """
         battery = (snap.get("battery") or {}).get("battery") or {}
-        if not (is_charging(snap) and battery.get("chargingCurrentAmps")):
+        charging = is_charging(snap)
+        named = CHARGING_PHASES.get(str(battery.get("chargingPhases"))) if charging else None
+        if named:
+            self.charging_phases = named
+            self._phases_start = object()  # known for this charge: no request, and a late reply is dropped
+            return
+        if not (charging and battery.get("chargingCurrentAmps")):
             self.charging_phases = None
             self._phases_start = None
             return
