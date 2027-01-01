@@ -12,6 +12,7 @@ Updating needs nothing: no entity IDs change.
 
 - Turning the climate off a moment after turning it on now stops it. The stop could be skipped while the start was still being sent, leaving the climate running.
 - Turning the climate off and straight back on now leaves it on, even when the car answers the off last.
+- The **Climate** switch keeps showing what you chose while the car catches up (up to about 2 minutes), instead of the old state.
 
 ## 0.6.6b5 (1 January)
 

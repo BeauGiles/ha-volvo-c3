@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 
 from . import chronos
 from . import climate_timers as ct
@@ -140,14 +142,55 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
     requires_data = "parking_climatization"
     _attr_icon = "mdi:air-conditioner"
 
+    # The car can take a minute to report a start or stop, so what was asked for is shown until it does.
+    _HOLD_SECONDS = 130.0
+    _held: bool | None = None
+    _distrust_match = False  # changed mind: a matching reading may be from before the earlier command
+    _cancel_hold: Callable[[], None] | None = None
+
     def __init__(self, coordinator: VolvoCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = (
             f"{DOMAIN}_{coordinator.client.vin}_climatization"
         )
 
+    def _hold(self, value: bool) -> None:
+        if getattr(self, "hass", None) is None:  # not added to Home Assistant: nothing to show it on
+            return
+        distrust = self._held is not None and (self._distrust_match or value != self._held)
+        self._release()
+        self._held, self._distrust_match = value, distrust
+        self._cancel_hold = async_call_later(self.hass, self._HOLD_SECONDS, self._hold_over)
+        self.async_write_ha_state()
+
+    def _release(self) -> None:
+        if self._cancel_hold is not None:
+            self._cancel_hold()
+        self._cancel_hold, self._held, self._distrust_match = None, None, False
+
+    @callback
+    def _hold_over(self, _now: Any) -> None:
+        self._cancel_hold = None
+        self._release()
+        self.async_write_ha_state()
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._release()
+        await super().async_will_remove_from_hass()
+
     @property
     def is_on(self) -> bool | None:
+        real = self._reported()
+        if self._held is None:
+            return real
+        if real != self._held:
+            self._distrust_match = False
+            return self._held
+        if not self._distrust_match:
+            self._release()
+        return real
+
+    def _reported(self) -> bool | None:
         pc = (
             (self.coordinator.data or {}).get("parking_climatization") or {}
         ).get("parkingClimatization") or {}
@@ -165,29 +208,43 @@ class VolvoClimatizationSwitch(VolvoEntity, SwitchEntity):
         if climate.starting_or_running(self.coordinator.data) and not undone_by(
             self.coordinator.client, "climatization_start", "climatization_stop"
         ):
+            self._release()  # an earlier choice no longer says anything
             skip_in_state("Start climate", "running the climate")
             return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("ClimatizationStart")
         settings = (self.coordinator.climate_temperature, dict(self.coordinator.climate_seats) or None)
-        res = await self.coordinator.async_send_climate_start(*settings)
-        if not res.get("ok"):
-            _LOGGER.warning("ClimatizationStart failed: %s", res)
-        self.coordinator.note_command("climatization_start", res)
-        raise_if_command_failed(res, "Start climate")
+        self._hold(True)
+        try:
+            res = await self.coordinator.async_send_climate_start(*settings)
+            if not res.get("ok"):
+                _LOGGER.warning("ClimatizationStart failed: %s", res)
+            self.coordinator.note_command("climatization_start", res)
+            raise_if_command_failed(res, "Start climate")
+        except Exception:
+            self._release()
+            self.async_write_ha_state()
+            raise
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.note_climate_stop_wanted()
         if self.coordinator.climate_known_off():
+            self._release()
             skip_in_state("Stop climate", "off")
             return
         ensure_car_online(self.coordinator)
         _LOGGER.debug("ClimatizationStop")
-        res = await self.coordinator.async_send_climate_stop()
-        if not res.get("ok"):
-            _LOGGER.warning("ClimatizationStop failed: %s", res)
-        self.coordinator.note_command("climatization_stop", res)
-        raise_if_command_failed(res, "Stop climate")
+        self._hold(False)
+        try:
+            res = await self.coordinator.async_send_climate_stop()
+            if not res.get("ok"):
+                _LOGGER.warning("ClimatizationStop failed: %s", res)
+            self.coordinator.note_command("climatization_stop", res)
+            raise_if_command_failed(res, "Stop climate")
+        except Exception:
+            self._release()
+            self.async_write_ha_state()
+            raise
 
 
 class VolvoAirPurificationSwitch(VolvoEntity, SwitchEntity):
