@@ -125,6 +125,8 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 11. Cars with an opening sunroof. All Polestars have a fixed glass roof.
 12. Petrol, diesel and plug-in hybrid cars that report it. Hidden on electric cars.
 
+Some cars report remote boot control but have no power-closing boot (an S60, for example), so **Close boot** does nothing. It can't be detected, so disable that button in Home Assistant if yours is one.
+
 ### Behaviour
 
 | Feature | Volvo C3 | Polestar C3 |

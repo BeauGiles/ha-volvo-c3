@@ -1124,7 +1124,7 @@ class VolvoClient:
         )
 
     async def get_battery_field_32(self) -> int | None:
-        """Battery field 32, likely the number of charging phases (see chronos.battery_field_32_from_reply)."""
+        """Battery field 32, the number of charging phases (see chronos.battery_field_32_from_reply)."""
         return chronos.battery_field_32_from_reply(await self._grpc_first_frame(_BATTERY, self._battery_request()))
 
     async def describe_battery(self) -> Any:
