@@ -32,8 +32,10 @@ Data that changes slowly is read less often than the poll:
 
 1. Under a minute of driving counts as a trip only once the odometer has moved.
 
-- **Refresh** reads all of it at once.
+- **Refresh** reads all of it at once, apart from readings the car has answered "not supported" to.
 - After a command, only what that command changes is read again: after 3 seconds, then up to five more times over about 2 minutes, stopping as soon as the car reports a change.
+- A reading the car answers "not supported" (Target SoC and Charge current limit on an S60) is asked for once, then once a day. This isn't kept across restarts.
+- The **Last successful update** sensor (off by default) shows when a poll last got an answer, even with nothing new. Live updates don't move it, only polls.
 - A car that reports it is unreachable (power saving or no internet) for an hour is polled at three times the idle interval (at most every 30 minutes).
 - If Volvo answers "too many requests", polling pauses for 5 minutes, doubling each time it happens again, up to an hour.
 

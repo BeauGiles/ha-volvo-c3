@@ -1,6 +1,6 @@
 # Volvo C3 compared to upstream
 
-How Volvo C3 **0.6.5** (December 2026) differs from the project it was forked from, [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) **0.2.0** (24 August 2026, its latest release).
+How Volvo C3 **0.6.6b5** (January 2027) differs from the project it was forked from, [seiken27/ha-volvo-au](https://github.com/seiken27/ha-volvo-au) **0.2.0** (24 August 2026, its latest release).
 
 Both use the domain `volvo_au` and the services the Volvo Cars app uses. Upstream is written for Australian Volvo EVs, and worked out the sign-in and the services this builds on. The [README](../README.md#features) has the full feature list, including what is still experimental.
 
@@ -15,6 +15,7 @@ Both use the domain `volvo_au` and the services the Volvo Cars app uses. Upstrea
 - **Driving journal** (an option): last trip, and trips and distance this month.
 - **Live updates** streamed from Volvo's cloud.
 - **Entities hidden** for features your car says it doesn't have.
+- **12V battery level**, on cars that send it (experimental), and **Last successful update** (off by default).
 - **Options** for poll intervals and live updates, a **Reconfigure** flow and a **diagnostics download**.
 
 ## Changed

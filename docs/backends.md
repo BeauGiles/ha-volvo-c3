@@ -25,6 +25,11 @@ The integration asks `cnepmob.volvocars.com` which C3 server the account belongs
 | `/car-information/car`, `/air-quality/…` | The car's record and outside air quality, as plain web requests |
 | `tripmanager.*`, `/journallog-trip-api/…` | Driving journal |
 
+## Fields worth knowing
+
+- **12V battery level:** health field 49, a percentage. The JSON reply leaves it out, so the integration reads health a second time over raw gRPC. A car that doesn't send it isn't asked again until a restart. No car has been confirmed to send it.
+- **Charging phases:** battery field 32. Newer replies name it `chargingPhases`; when a reply leaves it out or has an unknown value, it takes a request of its own.
+
 ## Replies
 
 - A command is answered with a status. `command_refusal` and `chronos_refusal` in `volvo_api.py` list what each means, and which ones count as refused.
