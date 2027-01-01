@@ -15,7 +15,6 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | `pending_target` on Target SoC | While the car is asleep, change the charge limit in the app or Home Assistant, then press Refresh. The attribute should show the new limit until the car takes it, then go away. |
 | Climate action: Heating | Run the climate on a cold morning (or let a timer run). Climate action should show Heating, then Off once it stops. |
-| Set and clear charging schedule actions | Call `set_charge_timer` with a new start time, then `clear_charge_timer`. The Charging schedule switch and times, and the app, should follow each. |
 | Time to charge for trip, time to minimum SoC | Plan a trip in the car that needs a charge stop (for example with Google Maps sending you to a DC fast charger), or set a minimum SoC on a charge location. Note when each sensor gets a value. The Volvo app added "how long to charge before you can continue" for the EX90 and ES90 (6.9.0), so newer cars may be the only ones that send it. If it stays at 0 for the whole trip, treat it as not supported on that car, not as a bug. |
 
 ## Needs other owners
@@ -67,3 +66,4 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - Lock then unlock within 5 seconds, and the other way round: XC40, Jan 2027
 - One-off climate timer: off soon after its climate ends, and **Next climate timer** clears instead of showing next week: XC40, Jan 2027
 - Charging current's `phases` on single-phase AC (1, on a 10 A portable charger): XC40, Jan 2027. Three-phase still needs checking.
+- Set and clear charging schedule actions (`set_charge_timer` with a new start time, then `clear_charge_timer`; the app followed): XC40, Jan 2027
