@@ -1,6 +1,8 @@
 """Messages for "Send to car" (``senpai.SenpaiService/SendPoi``), as the Volvo Cars app sends them (issue #277).
 
-Pure Python (no Home Assistant imports) so it can be tested on its own. Read from the app; not yet tried on a car.
+Pure Python (no Home Assistant imports) so it can be tested on its own. Read from the app. On 2 Jan 2027 an XC40
+2023 and a Polestar 2 2026 (both without the flag below) answered with no status (``unknown_error``); the Polestar's
+reply echoed the id and VIN. No delivery has been seen yet.
 
 SendPoi is a server stream on the location (``c3_lbs``) host from the C3 host lookup (see discovery.py).
 Request: 1 = {1 id, 2 vin}, 2 = point of interest {1 latitude, 2 longitude, 3 name}.
