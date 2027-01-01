@@ -1997,6 +1997,16 @@ class VolvoClient:
                 unsupported[name] = (now, res)
             elif not isinstance(res, Exception):
                 unsupported.pop(name, None)
+        if only is None:
+            # Whether this poll got car data from Volvo, not only cached values (the "Last successful update" sensor).
+            # These sections are read from Volvo whenever they are due, and raise when the read fails.
+            car_state = (
+                "battery", "odometer", "fuel", "exterior", "health", "availability", "parking_climatization",
+                "pre_cleaning", "target_soc", "amp_limit", "global_charge_timer",
+            )
+            self.poll_read_car = any(
+                name in car_state and isinstance(res, dict) and bool(res) for name, res in fetched.items()
+            )
         results = []
         for name in readers:
             if name in fetched:

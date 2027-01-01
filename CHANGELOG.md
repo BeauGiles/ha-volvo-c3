@@ -8,6 +8,7 @@ Dates are 2026.
 
 ### Added
 
+- **Last successful update** sensor (diagnostic): when a poll last got an answer. It moves on even when nothing changed, and stays readable while polls fail. Off by default, as it changes on every poll: enable it on the car's device page.
 - **12V battery level** sensor (diagnostic, %) for cars that send a charge level. It is hidden on cars that don't. Experimental: the field comes from community testing, with thanks to [hugo-nz](https://github.com/hugo-nz).
 
 ### Changed

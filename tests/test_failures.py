@@ -448,3 +448,27 @@ def test_parked_since_is_left_out_while_the_car_is_driven(volvo, stale, shown):
 
     assert address.extra_state_attributes.get("parked_since") == shown
     assert address.extra_state_attributes["zone"] == "Work"
+
+
+@pytest.mark.parametrize("failing", [False, True])
+def test_a_poll_counts_as_successful_only_when_it_read_the_car(volvo, failing):
+    client = _snapshot_client(volvo, {})
+
+    async def battery():
+        if failing:
+            raise _RateLimitedError("offline")
+        return {"battery": {"batteryChargeLevelPercentage": 84}}
+
+    client.get_battery = battery
+    asyncio.run(client.snapshot())
+    assert client.poll_read_car is not failing
+
+
+def test_the_last_successful_update_tells_its_listeners(volvo):
+    coordinator = _coordinator(volvo, {})
+    seen = []
+    remove = coordinator.async_add_poll_listener(lambda: seen.append(coordinator.last_successful_update))
+    coordinator._note_successful_poll()
+    remove()
+    coordinator._note_successful_poll()
+    assert len(seen) == 1 and coordinator.last_successful_update >= seen[0]
