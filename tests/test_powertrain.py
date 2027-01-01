@@ -90,6 +90,11 @@ def test_engine_remote_start_flag_and_structure_week_edge_cases():
 # The capability flags every gated entity reads, as the real Australian XC40 reported them (18 Nov 2026).
 # reportsLightWarnings is shortened: only whether it has entries matters.
 XC40_FLAGS = {
+    "supportsAcBidirectionalCharging": False,  # the XC40's car record
+    "supportsDcBidirectionalCharging": False,
+    "supportsChargeLocationsChargeAmperageLimitSetting": False,
+    "supportsChargeLocationsMinChargeLevelSetting": True,
+    "supportsRemoteManualFastChargingBatteryPreconditioning": False,
     "supportsChargeNowTimerOverride": True,  # the XC40's car record, 28 Nov 2026
     "supportsDrivingJournal": True,
     "supportsRemoteOtaInstallSchedule": True,
@@ -145,7 +150,11 @@ def test_only_tyre_pressure_is_hidden_on_the_real_xc40():
     keys = _gated_keys()
     assert keys <= set(XC40_FLAGS), f"add these flags to XC40_FLAGS: {sorted(keys - set(XC40_FLAGS))}"
     hidden = {k for k in keys if powertrain.capability(XC40_FLAGS, k) is False}
-    assert hidden == {"reportsTyrePressure", "reportsAbsoluteTyrePressure"}
+    assert hidden == {
+        "reportsTyrePressure", "reportsAbsoluteTyrePressure", "supportsAcBidirectionalCharging",
+        "supportsDcBidirectionalCharging", "supportsChargeLocationsChargeAmperageLimitSetting",
+        "supportsRemoteManualFastChargingBatteryPreconditioning",
+    }
 
 
 def test_tyre_pressure_kpa():

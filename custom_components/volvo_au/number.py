@@ -19,6 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import chronos, climate, engine_start
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
+from .location_entities import VolvoLocationEntity, async_add_per_location
 from .button import raise_if_command_failed
 from .entity import VolvoEntity, async_gate_unsupported
 from .online import ensure_car_online
@@ -42,6 +43,12 @@ async def async_setup_entry(
     if getattr(coordinator, "timer_settings", False):
         entities.append(VolvoTimerTemperature(coordinator))
     async_add_entities(async_gate_unsupported(hass, coordinator, "number", entities))
+    async_add_per_location(
+        hass, entry, coordinator, "number", async_add_entities,
+        lambda location_id: [
+            VolvoLocationMinimumSoc(coordinator, location_id), VolvoLocationAmpLimit(coordinator, location_id),
+        ],
+    )
 
 
 class VolvoChargeCurrentLimit(VolvoEntity, NumberEntity):
@@ -258,3 +265,55 @@ class VolvoEngineRunTime(VolvoEntity, NumberEntity, RestoreEntity):
         self._value = int(value)
         self.coordinator.client.engine_runtime_minutes = self._value
         self.async_write_ha_state()
+
+
+class VolvoLocationMinimumSoc(VolvoLocationEntity, NumberEntity):
+    """The level charged to straight away at a saved location."""
+
+    _attr_translation_key = "location_minimum_charge_level"
+    _attr_icon = "mdi:battery-low"
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_native_min_value = 0
+    _attr_native_max_value = 100
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    requires_capability = "supportsChargeLocationsMinChargeLevelSetting"
+    _setting = "minimum_soc"
+
+    @property
+    def native_value(self) -> float | None:
+        location = self.location
+        # A reply leaves a zero out.
+        return None if location is None else float(location.get("minimumSoc") or 0)
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self._send(int(round(value)))
+
+
+class VolvoLocationAmpLimit(VolvoLocationEntity, NumberEntity):
+    """The charging current limit at a saved location; unknown when none is set."""
+
+    _attr_translation_key = "location_amp_limit"
+    _attr_icon = "mdi:current-ac"
+    _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
+    _attr_native_min_value = 6
+    _attr_native_max_value = 32
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    requires_capability = "supportsChargeLocationsChargeAmperageLimitSetting"
+    _setting = "amp_limit"
+
+    def __init__(self, coordinator: VolvoCoordinator, location_id: str) -> None:
+        super().__init__(coordinator, location_id)
+        car = coordinator.car_info or {}
+        low, high = car.get("chargeAmperageMinLimit"), car.get("chargeAmperageMaxLimit")
+        if all(isinstance(v, int) and not isinstance(v, bool) for v in (low, high)) and 0 < low < high <= 80:
+            self._attr_native_min_value, self._attr_native_max_value = low, high
+
+    @property
+    def native_value(self) -> float | None:
+        amps = (self.location or {}).get("ampLimit")
+        return float(amps) if amps else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self._send(int(round(value)))
