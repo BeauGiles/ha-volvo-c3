@@ -6,6 +6,10 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- **Send destination to car** action (experimental): sends a place to the car's navigation, for cars that say they take destinations from the Volvo Cars app. No car with that has tried it yet.
+
 ### Fixed
 
 - **Start charging** and **Stop charging** (the **Charging** switch) now send the request the way the Volvo app does. They sent the VIN on its own, which could make them fail, for example with "Service unavailable". Not yet confirmed on a car.

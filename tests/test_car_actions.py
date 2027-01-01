@@ -203,7 +203,7 @@ def test_the_actions_are_described_and_named():
         for b in blocks if b.strip()
     }
     strings = json.loads((root / "strings.json").read_text())["services"]
-    for name in ("set_charge_timer", "clear_charge_timer", "start_climate"):
+    for name in ("set_charge_timer", "clear_charge_timer", "start_climate", "send_destination"):
         assert strings[name]["name"]
         assert services[name] == list((strings[name].get("fields") or {})), name
 
@@ -308,3 +308,60 @@ def test_charge_location_actions_wait_for_a_saved_location(volvo, monkeypatch, a
     with pytest.raises(Exception, match="no saved charge locations. Save one in the Volvo Cars app first"):
         _run(getattr(ca, action)(hass, {"device_id": "dev1", **extra}))
     assert not sent
+
+
+# ---- send to car ----
+
+PLACE = {"device_id": ["dev1"], "latitude": -33.8568, "longitude": 151.2153, "name": "Opera House"}
+
+
+def _destination_car(volvo, monkeypatch, flag=True, result=None):
+    ca, hass, car, sent = _car(volvo, monkeypatch, car_info={**XC40, "supportsSendNavigationDestination": flag})
+
+    async def send_destination(latitude, longitude, name):
+        sent.append(("send_destination", latitude, longitude, name))
+        return result or {"ok": True, "status": "success"}
+
+    car.client.send_destination = send_destination
+    return ca, hass, car, sent
+
+
+def test_send_destination_returns_the_status(volvo, monkeypatch):
+    ca, hass, car, sent = _destination_car(volvo, monkeypatch)
+    assert _run(ca.async_send_destination(hass, PLACE)) == {"status": "success"}
+    assert sent == [("send_destination", -33.8568, 151.2153, "Opera House")]
+    assert car.notes == ["send_destination"]
+
+
+def test_send_destination_raises_when_the_car_refuses(volvo, monkeypatch):
+    ca, hass, car, sent = _destination_car(
+        volvo, monkeypatch, result={"ok": False, "status": "unknown_error", "error": "unknown error"}
+    )
+    with pytest.raises(Exception, match="unknown error"):
+        _run(ca.async_send_destination(hass, PLACE))
+
+
+@pytest.mark.parametrize("flag", [False, None])
+def test_send_destination_needs_the_flag(volvo, monkeypatch, flag):
+    ca, hass, car, sent = _destination_car(volvo, monkeypatch, flag=flag)
+    with pytest.raises(Exception, match="takes destinations"):
+        _run(ca.async_send_destination(hass, PLACE))
+    assert not sent
+
+
+@pytest.mark.parametrize(("flag", "offered"), [(True, ["send_destination"]), (False, []), (None, [])])
+def test_send_destination_is_offered_only_with_the_flag(volvo, monkeypatch, flag, offered):
+    ca, hass, car, sent = _destination_car(volvo, monkeypatch, flag=flag)
+    registered = []
+    hass.services = SimpleNamespace(
+        has_service=lambda domain, name: name in registered,
+        async_register=lambda domain, name, handler, **kwargs: registered.append(name),
+    )
+    monkeypatch.setattr(ca, "vol", SimpleNamespace(
+        Schema=lambda *a, **k: None, Optional=str, Required=str, All=lambda *a: None, Coerce=lambda *a: None,
+        Range=lambda **k: None, Length=lambda **k: None,
+    ))
+    monkeypatch.setattr(ca, "cv", SimpleNamespace(entity_ids=None, ensure_list=None, string=None))
+    ca.async_register_send_destination(hass, car)
+    ca.async_register_send_destination(hass, car)
+    assert registered == offered

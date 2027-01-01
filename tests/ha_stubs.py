@@ -128,6 +128,7 @@ def _install(monkeypatch: Any) -> None:
     for name in names:
         monkeypatch.setitem(sys.modules, name, _AnyModule(name))
     sys.modules["homeassistant.core"].callback = _callback
+    sys.modules["homeassistant.core"].SupportsResponse = enum.Enum("SupportsResponse", ["NONE", "OPTIONAL", "ONLY"])
     sys.modules["homeassistant.components.calendar"].CalendarEntityFeature = enum.IntFlag(
         "CalendarEntityFeature", ["CREATE_EVENT", "DELETE_EVENT", "UPDATE_EVENT"]
     )

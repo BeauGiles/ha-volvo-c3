@@ -116,6 +116,7 @@ XC40_FLAGS = {
     "supportsRemoteTrunkUnlock": True,
     "supportsRemoteWindowControl": True,
     "supportsRemoteSunroofControl": True,
+    "supportsSendNavigationDestination": False,
     "supportsTargetChargeLevelSetting": True
 }
 
@@ -141,11 +142,12 @@ def test_capability_reads_flags_lists_and_unknowns():
     assert powertrain.capability({"supportsFlash": "yes"}, "supportsFlash") is None
 
 
-def test_only_tyre_pressure_is_hidden_on_the_real_xc40():
+def test_only_tyre_pressure_and_send_to_car_are_off_on_the_real_xc40():
     keys = _gated_keys()
     assert keys <= set(XC40_FLAGS), f"add these flags to XC40_FLAGS: {sorted(keys - set(XC40_FLAGS))}"
     hidden = {k for k in keys if powertrain.capability(XC40_FLAGS, k) is False}
-    assert hidden == {"reportsTyrePressure", "reportsAbsoluteTyrePressure"}
+    # No entity goes with the destination flag: it only keeps the send_destination action from being offered.
+    assert hidden == {"reportsTyrePressure", "reportsAbsoluteTyrePressure", "supportsSendNavigationDestination"}
 
 
 def test_tyre_pressure_kpa():

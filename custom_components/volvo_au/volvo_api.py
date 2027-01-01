@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-from . import air_quality, chronos, climate, discovery, images, journal, ota, timer_settings
+from . import air_quality, chronos, climate, discovery, images, journal, ota, senpai, timer_settings
 from .live_location import describe as describe_known_location
 from .commands import LAST_COMMAND_RESULTS, START_CLIMATE, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
 from .polltiers import RateLimit, SlowTiers, call_name
@@ -54,6 +54,8 @@ STREAM_IDLE_TIMEOUT = 900.0
 READ_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _BATTERY = "/services.vehiclestates.battery.BatteryService/GetBattery"
 _HEALTH = "/services.vehiclestates.health.HealthService/GetHealth"
+# How long to wait for the car to take a destination (the app's own limit isn't known).
+SEND_DESTINATION_TIMEOUT_S = 60
 _PARKED_LOCATIONS = "/dtlinternet.DtlInternetService/StreamLastParkedLocations"
 # Where the car is now, not where it parked. Only asked for diagnostics, to learn which cars answer it.
 _LAST_KNOWN_LOCATION = "/dtlinternet.DtlInternetService/GetLastKnownLocation"
@@ -823,6 +825,67 @@ class VolvoClient:
                         parsed = _parse_parked_location_frame(frame)
                         if parsed:
                             yield parsed
+
+    # -------- send to car --------
+
+    @_command("Send destination")
+    async def send_destination(self, latitude: float, longitude: float, name: str) -> dict[str, Any]:
+        """Send a place to the car's navigation (SendPoi, see senpai.py). ``status`` is the last one Volvo gave.
+
+        ok is False for a failure status or no reply at all. If Volvo only said "sent" or "delivered" before the
+        stream ended or went quiet, ok is True: the place is on its way.
+        """
+        message = senpai.request(str(uuid.uuid4()), self.vin, latitude, longitude, name)
+        headers = await self._auth_headers()
+        headers.update({"content-type": "application/grpc", "te": "trailers", "vin": self.vin})
+        url = await self._location_base() + senpai.PATH
+        self._count(senpai.PATH)
+        seen: list[tuple[dict[str, Any], bytes]] = []
+        error = None
+        try:
+            async with asyncio.timeout(SEND_DESTINATION_TIMEOUT_S):
+                await self._read_send_replies(url, headers, self._grpc_frame(message), seen)
+        except (TimeoutError, httpx.TimeoutException):
+            error = f"no final answer after {SEND_DESTINATION_TIMEOUT_S} s"
+        except httpx.HTTPError as err:
+            error = f"request failed: {type(err).__name__}"
+        if not seen:
+            return {"ok": False, "status": None, "error": error or "Volvo closed the connection without an answer"}
+        reply, frame = seen[-1]
+        status = reply["status"]
+        ok = status == "success" or not senpai.finished(status)
+        why = status.replace("_", " ") + (f" ({reply['message']})" if reply["message"] else "")
+        return {"ok": ok, "status": status, "frames": [frame.hex()], **({} if ok else {"error": why})}
+
+    async def _read_send_replies(
+        self, url: str, headers: dict[str, str], body: bytes, seen: list[tuple[dict[str, Any], bytes]]
+    ) -> None:
+        """Add each SendPoi reply to ``seen`` until one ends the send or Volvo closes the stream."""
+        async with httpx.AsyncClient(http2=True, timeout=SEND_DESTINATION_TIMEOUT_S) as cli:
+            async with cli.stream("POST", url, headers=headers, content=body) as r:
+                grpc_status = r.headers.get("grpc-status")
+                self._check_limited(senpai.PATH, r.status_code, grpc_status, r.headers)
+                if r.status_code != 200 or grpc_status not in (None, "0"):
+                    raise VolvoApiError(f"{senpai.PATH}: HTTP {r.status_code}, grpc-status {grpc_status}")
+                buf = b""
+                async for chunk in r.aiter_bytes():
+                    buf += chunk
+                    while len(buf) >= 5 and len(buf) >= 5 + int.from_bytes(buf[1:5], "big"):
+                        end = 5 + int.from_bytes(buf[1:5], "big")
+                        frame, buf = buf[5:end], buf[end:]
+                        reply = senpai.reply(frame)
+                        seen.append((reply, frame))
+                        if senpai.finished(reply["status"]):
+                            return
+
+    async def _location_base(self) -> str:
+        """The location (``c3_lbs``) host from the C3 host lookup, if it's Volvo's; else the C3 host."""
+        base = await self._base()
+        lbs = (self.c3_discovery or {}).get("c3_lbs") or {}
+        host = str(lbs.get("grpcHost") or "").lower()
+        if not host.endswith(".volvocars.com") or "/" in host:
+            return base
+        return f"https://{host}:{int(lbs.get('grpcPort') or 443)}"
 
     # -------- protobuf / gRPC bits (same as sync client) --------
 
