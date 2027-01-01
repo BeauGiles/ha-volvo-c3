@@ -10,8 +10,7 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 
 | Feature | How to check |
 |---|---|
-| A command right after its opposite | Lock, then unlock within 5 seconds, and the other way round. Do the same with the Climate switch off and on. The car should end up as last asked each time. |
-| One-off climate timer | Let a timer with repeat off run. It should show off soon after its climate ends, and **Next climate timer** shouldn't show the same time a week later. |
+| A climate command right after its opposite | Turn the Climate switch on, then off within 5 seconds, and the other way round. The car should end up as last asked each time, and the switch should keep showing your last choice while the car catches up. |
 | Sign in with a wrong code | Use **Reconfigure**, choose **Sign in here with email and password**, and enter a wrong code. It should ask again. |
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | `pending_target` on Target SoC | While the car is asleep, change the charge limit in the app or Home Assistant, then press Refresh. The attribute should show the new limit until the car takes it, then go away. |
@@ -65,3 +64,5 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - Replacing a timer switched off in the app (an event in its calendar replaces it and switches it on): XC40, Dec 2026
 - One-off timers switch themselves off after they run (12:30 timer, off at 12:30:07): XC40, Dec 2026
 - Climate action (Cooling, then Off) and Home Assistant showing a one-off timer switched off soon after its climate ends: XC40, Dec 2026
+- Lock then unlock within 5 seconds, and the other way round: XC40, Jan 2027
+- One-off climate timer: off soon after its climate ends, and **Next climate timer** clears instead of showing next week: XC40, Jan 2027
