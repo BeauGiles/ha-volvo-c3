@@ -67,3 +67,4 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - One-off climate timer: off soon after its climate ends, and **Next climate timer** clears instead of showing next week: XC40, Jan 2027
 - Charging current's `phases` on single-phase AC (1, on a 10 A portable charger): XC40, Jan 2027. Three-phase still needs checking.
 - Set and clear charging schedule actions (`set_charge_timer` with a new start time, then `clear_charge_timer`; the app followed): XC40, Jan 2027
+- `volvo_au.start_climate` (a plain start, as the XC40 takes no settings): XC40, Jan 2027
