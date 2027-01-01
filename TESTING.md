@@ -66,3 +66,4 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - Climate action (Cooling, then Off) and Home Assistant showing a one-off timer switched off soon after its climate ends: XC40, Dec 2026
 - Lock then unlock within 5 seconds, and the other way round: XC40, Jan 2027
 - One-off climate timer: off soon after its climate ends, and **Next climate timer** clears instead of showing next week: XC40, Jan 2027
+- Charging current's `phases` on single-phase AC (1, on a 10 A portable charger): XC40, Jan 2027. Three-phase still needs checking.
