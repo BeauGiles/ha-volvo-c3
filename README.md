@@ -15,6 +15,9 @@ For a dashboard, use [Volvo Car Card](https://github.com/BeauGiles/ha-volvo-card
 >
 > **Check the official integration first.** If you live in a region supported by Volvo's official API ([supported locations](https://developer.volvocars.com/terms-and-conditions/apis-supported-locations/)), use the official [Volvo integration](https://www.home-assistant.io/integrations/volvo/) built into Home Assistant instead. Use this one only if the official integration isn't available where you live, or doesn't offer what you need.
 
+> [!CAUTION]
+> **Commands are at your own risk.** Lock, unlock, windows, boot, climate, engine start and charging commands act on a real car. You are responsible for the commands you send and the automations you build. Check the car or the Volvo Cars app when it matters, and don't rely on this for anything safety critical.
+
 > [!NOTE]
 > **Why "Volvo C3"?** The integration uses Volvo's C3 services, the same ones the Volvo Cars app uses, not Volvo's official public API (which is not available in some countries, including Australia). Nothing in it is specific to one market, so it is named after the platform, like Polestar C3.
 
@@ -53,7 +56,7 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | Parked location, with address | ✅ | ✅ | ◯ | ◯ |
 | Doors, windows, bonnet, boot, central lock | ✅ | ✅ | ◯ | ◯ |
 | Odometer, trip meters, average consumption and speed | ✅ | ✅ | ◯ | ◯ |
-| Fuel amount, level, range and consumption² | ◯ | ◯ | ➖ | ➖ |
+| Fuel amount, level, range and consumption² | ◯ | ✅ | ➖ | ➖ |
 | Service and fluid warnings, light status | ✅ | ✅ | ◯ | ◯ |
 | Tyre warning and pressures | ➖ | ➖ | ◯ | ◯ |
 | 12V battery level (%) | ◯ | ◯ | ◯ | ◯ |
@@ -62,8 +65,8 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | Cabin air filter rating | ➖ | ➖ | ◯ | ◯ |
 | Weather and outside air quality at the car | ✅ | ✅ | ◯ | ◯ |
 | Software version and date installed | ✅ | ✅ | ◯ | ◯ |
-| Driving journal (opt in) | ✅ | ◯ | ◯ | ◯ |
-| Engine remote start status² | ◯ | ◯ | ➖ | ➖ |
+| Driving journal (opt in) | ✅ | ✅ | ◯ | ◯ |
+| Engine remote start status² | ◯ | ✅ | ➖ | ➖ |
 | Last successful update | ◯ | ◯ | ◯ | ◯ |
 
 ### Control
@@ -78,22 +81,25 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | Start and stop climate | ✅ | ✅ | ◯ | ◯ |
 | Climate target temperature | ✅ | ◯ | ◯ | ◯ |
 | Seat and steering wheel heating | ➖ | ➖ | ◯ | ◯ |
-| Engine remote start and stop² | ◯ | ◯ | ➖ | ➖ |
+| Engine remote start and stop² | ◯ | ✅⁶ | ➖ | ➖ |
 | Start air purification | ✅ | ◯ | ◯ | ◯ |
 | Target SoC, charging amp limit | ✅ | ➖⁵ | ◯ | ◯ |
 | Target SoC mode (daily, long trip, custom) | ➖ | ➖ | ◯ | ◯ |
-| Charging schedule, start and stop charging | ✅ | ◯ | ◯ | ◯ |
+| Charging schedule | ✅ | ◯ | ◯ | ◯ |
+| Start and stop charging | ◯⁷ | ⚠️⁷ | ◯ | ◯ |
 | Parking climate timers (opt in) | ✅ | ◯ | ◯ | ◯ |
 | Climate timer temperature and heating (opt in) | ➖ | ➖ | ◯ | ◯ |
 | Start climate and charging schedule actions | ✅ | ◯ | ◯ | ◯ |
 | Software update: schedule, install, cancel | ◯ | ◯ | ◯ | ◯ |
 | Saved charge locations | ◯ | ◯ | ◯ | ◯ |
 
-1. Showed unknown on the S60 while charging (owner report).
+1. The S60 doesn't appear to send them: they show unknown while it charges, and 0 otherwise (owner report).
 2. Petrol and plug-in hybrid cars. The XC40 tested is electric.
 3. Some cars report remote boot control but have no power-closing boot, as on the S60 tested, so **Close boot** does nothing. It can't be detected, so disable that button in Home Assistant if yours is one.
 4. Cars with an opening sunroof.
 5. The S60 answers "not supported".
+6. On the S60, remote start runs the engine only if the battery is low; otherwise it preconditions the cabin.
+7. Start charging failed on the S60. The request it sends has been fixed, but the fix isn't released or confirmed on a car yet.
 
 For how this compares with Polestar C3, see [Volvo C3 and Polestar C3](docs/compared-to-polestar.md).
 
@@ -267,7 +273,8 @@ Using Claude, Gemini or Home Assistant Assist with the timers and climate: see [
 
 | Car | Market | Reported by | Notes |
 | --- | --- | --- | --- |
-| XC40 Recharge (2023, electric) | Australia | maintainer | Everything in the tables above except where marked ➖ or ◐ |
+| XC40 Recharge (2023, electric) | Australia | maintainer | The CMA column in the [features](#features) tables |
+| S60 T8 Recharge (2024, plug-in hybrid) | Australia | owner report ([#262](https://github.com/BeauGiles/ha-volvo-c3/issues/262)) | The SPA column in the [features](#features) tables |
 
 Other Volvo cars on the C3 platform should work. [Open an issue](https://github.com/BeauGiles/ha-volvo-c3/issues/new/choose) with **Car report** to add yours.
 
@@ -329,4 +336,4 @@ This project is independent. It is not affiliated with, authorised by, endorsed 
 - **Terms of service.** Using it may breach the Volvo Cars terms of service in some regions, and could lead to your account being limited or blocked. Consider using a secondary account that has been given access to your car.
 - **It controls a real car.** You are responsible for the commands you send and the automations you build. Do not rely on this for anything safety critical.
 - **Your credentials.** Sign-in tokens are stored in your Home Assistant configuration. Protect your backups and access accordingly.
-- **No warranty.** It is provided as is, as set out in the licence. The authors are not responsible for any consequences of using it, including vehicle malfunctions, warranty implications or account restrictions. **Please do not contact Volvo Cars or your dealer for help with this integration**; open an issue here instead.
+- **No warranty.** Use it at your own risk. It is provided as is, as set out in the licence. The authors are not responsible for any consequences of using it, including vehicle malfunctions, warranty implications or account restrictions. **Please do not contact Volvo Cars or your dealer for help with this integration**; open an issue here instead.
