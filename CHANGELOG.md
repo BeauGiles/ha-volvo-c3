@@ -4,6 +4,12 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+### Fixed
+
+- **Start charging** and **Stop charging** (the **Charging** switch) now send the request the way the Volvo app does. They sent the VIN on its own, which could make them fail, for example with "Service unavailable". Not yet confirmed on a car.
+
 ## 0.6.6b6 (1 January)
 
 Updating needs nothing: no entity IDs change.
