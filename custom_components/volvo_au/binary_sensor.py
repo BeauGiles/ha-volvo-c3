@@ -272,6 +272,7 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     ),
     VolvoBinaryDescription(
         key="alarm_triggered",
+        icon="mdi:alarm-light",
         translation_key="alarm_triggered",
         device_class=BinarySensorDeviceClass.PROBLEM,  # shows OK / Problem
         value_fn=_alarm,
@@ -312,24 +313,23 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     # Service / health warnings
     VolvoBinaryDescription(
         key="service_warning",
+        icon="mdi:car-wrench",
         translation_key="service_warning",
-        icon_on="mdi:alert-circle",
-        icon_off="mdi:car-wrench",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda s: _warning(s, "serviceWarning"),
         attrs_fn=_service_attributes,
     ),
     VolvoBinaryDescription(
         key="brake_fluid_warning",
+        icon="mdi:car-brake-fluid-level",
         translation_key="brake_fluid_warning",
-        icon_on="mdi:alert-circle",
-        icon_off="mdi:car-brake-fluid-level",
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda s: _warning(s, "brakeFluidLevelWarning"),
     ),
     VolvoBinaryDescription(
         key="engine_coolant_warning",
+        icon="mdi:coolant-temperature",
         translation_key="engine_coolant_warning",
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -337,6 +337,7 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     ),
     VolvoBinaryDescription(
         key="oil_level_warning",
+        icon="mdi:oil",
         translation_key="oil_level_warning",
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -344,9 +345,8 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     ),
     VolvoBinaryDescription(
         key="washer_fluid_warning",
+        icon="mdi:wiper-wash",
         translation_key="washer_fluid_warning",
-        icon_on="mdi:alert-circle",
-        icon_off="mdi:wiper-wash",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda s: _warning(s, "washerFluidLevelWarning"),
     ),
@@ -361,11 +361,10 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     ),
     VolvoBinaryDescription(
         key="tyre_warning",
+        icon="mdi:car-tire-alert",
         requires_capability="reportsTyrePressure",
         translation_key="tyre_warning",
         device_class=BinarySensorDeviceClass.PROBLEM,
-        icon_off="mdi:car-tire-alert",
-        icon_on="mdi:alert-circle",
         value_fn=_any_tyre_warning,
         attrs_fn=_tyre_attributes,
     ),
@@ -389,10 +388,9 @@ DESCRIPTIONS: tuple[VolvoBinaryDescription, ...] = (
     ),
     VolvoBinaryDescription(
         key="light_warning",
+        icon="mdi:car-light-alert",
         requires_capability="reportsLightWarnings",
         translation_key="light_warning",
-        icon_on="mdi:alert-circle",
-        icon_off="mdi:car-light-alert",
         device_class=BinarySensorDeviceClass.PROBLEM,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_any_light_warning,
