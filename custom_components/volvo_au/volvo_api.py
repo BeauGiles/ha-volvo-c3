@@ -1610,19 +1610,20 @@ class VolvoClient:
             "/invocation.InvocationService/TailgateControl", body
         )
 
+    async def _charge_now(self, verb: str) -> dict[str, Any]:
+        """Both charge now requests are {1 = ChronosRequest}, as the Volvo app sends them, not the VIN alone."""
+        body = self._grpc_frame(self._pb_len_delim(1, self._chronos_request_pb()))
+        return await self._grpc_post(f"/chronos.services.v1.ChargeNowService/{verb}", body)
+
     @_command("Start charging", invocation=False)
     async def charge_start(self) -> dict[str, Any]:
         """Start charging the vehicle (ChargeNowService/StartOverrideChargeTimer)."""
-        return await self._vin_only_grpc(
-            "/chronos.services.v1.ChargeNowService/StartOverrideChargeTimer"
-        )
+        return await self._charge_now("StartOverrideChargeTimer")
 
     @_command("Stop charging", invocation=False)
     async def charge_stop(self) -> dict[str, Any]:
         """Stop charging the vehicle (ChargeNowService/StopOverrideChargeTimer)."""
-        return await self._vin_only_grpc(
-            "/chronos.services.v1.ChargeNowService/StopOverrideChargeTimer"
-        )
+        return await self._charge_now("StopOverrideChargeTimer")
 
     @_command("Honk and flash")
     async def honk_and_flash(self) -> dict[str, Any]:
