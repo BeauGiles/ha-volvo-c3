@@ -282,8 +282,9 @@ def describe(data: bytes, depth: int = 0) -> Any:
 def battery_field_32_from_reply(reply: bytes | None) -> int | None:
     """Field 32 of the battery in a raw GetBattery reply (1 = id, 2 = vin, 3 = battery), or None when it isn't sent.
 
-    Its real name isn't known, and the JSON reply leaves it out. A Polestar 2 (22 Dec 2026) sent 1 or 3 in step with its
-    charging power, about 1.4 or 4.3 kW at the same 6 A, over 14 AC sessions: the number of phases. It sent 1 also while
+    It is the number of charging phases. A Polestar 2 (22 Dec 2026) sent 1 or 3 in step with its charging power, about
+    1.4 or 4.3 kW at the same 6 A, over 14 AC sessions, and an S60 (31 Dec 2026) sent 1 here with ``chargingPhases:
+    CHARGING_PHASES_ONE_PHASE_AC`` in its JSON reply. Not every JSON reply names it. The Polestar 2 sent 1 also while
     plugged in and idle, and 4 while unplugged or away from home (likely DC). Raises ValueError on a malformed reply.
     """
     for num, wire, battery in fields(reply or b""):
