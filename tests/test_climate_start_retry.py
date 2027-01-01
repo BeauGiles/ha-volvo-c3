@@ -211,3 +211,71 @@ def test_a_start_before_the_car_reports_a_stop_is_followed(volvo, monkeypatch):
 def test_a_restart_the_car_begins_is_not_sent_again(volvo, monkeypatch):
     run = _restarted_before_the_stop_is_reported(volvo, monkeypatch, _reads("ON"))
     assert run.sent == [] and run.failures == []
+
+
+def _switch(volvo, monkeypatch):
+    timers = []
+
+    async def send(*args):
+        return {"ok": True}
+
+    monkeypatch.setattr(volvo.switch, "ensure_car_online", lambda *args: None)
+    monkeypatch.setattr(volvo.switch, "async_call_later",
+                        lambda hass, delay, action: timers.append((delay, action)) or (lambda: None))
+    car = SimpleNamespace(
+        data=_climate("OFF"), climate_temperature=None, climate_seats={}, client=SimpleNamespace(),
+        async_send_climate_start=send, async_send_climate_stop=send, climate_known_off=lambda: False,
+        note_command=lambda *a: None, note_climate_stop_wanted=lambda: None,
+    )
+    entity = volvo.switch.VolvoClimatizationSwitch.__new__(volvo.switch.VolvoClimatizationSwitch)
+    entity.coordinator, entity.hass, entity.async_write_ha_state = car, object(), lambda: None
+    return entity, car, timers
+
+
+def test_the_switch_holds_what_was_asked_until_the_car_reports_it(volvo, monkeypatch):
+    entity, car, timers = _switch(volvo, monkeypatch)
+    asyncio.run(entity.async_turn_on())
+    assert entity.is_on is True  # the car still says off
+    car.data = _climate("ON")
+    assert entity.is_on is True
+    car.data = _climate("OFF")
+    assert entity.is_on is False  # confirmed, so the car is followed again
+
+
+def test_the_switch_ignores_an_old_reading_after_a_change_of_mind(volvo, monkeypatch):
+    entity, car, timers = _switch(volvo, monkeypatch)
+    car.data = _climate("ON")
+    monkeypatch.setattr(volvo.switch, "undone_by", lambda *args: True)  # the stop was only just sent
+    asyncio.run(entity.async_turn_off())
+    asyncio.run(entity.async_turn_on())
+    for reading in ("ON", "OFF", "ON"):
+        car.data = _climate(reading)
+        assert entity.is_on is True, reading
+
+
+def test_the_switch_gives_up_holding_after_a_while(volvo, monkeypatch):
+    entity, car, timers = _switch(volvo, monkeypatch)
+    asyncio.run(entity.async_turn_on())
+    assert timers[-1][0] == 130.0
+    timers[-1][1](None)
+    assert entity.is_on is False
+
+
+def test_the_switch_drops_its_hold_when_the_command_fails(volvo, monkeypatch):
+    entity, car, timers = _switch(volvo, monkeypatch)
+
+    async def refused(*args):
+        raise RuntimeError("no")
+
+    car.async_send_climate_start = refused
+    with pytest.raises(RuntimeError):
+        asyncio.run(entity.async_turn_on())
+    assert entity.is_on is False
+
+
+def test_a_stop_not_sent_drops_the_earlier_hold(volvo, monkeypatch):
+    entity, car, timers = _switch(volvo, monkeypatch)
+    asyncio.run(entity.async_turn_on())
+    car.climate_known_off = lambda: True  # the start is long past and the car never began it
+    asyncio.run(entity.async_turn_off())
+    assert entity.is_on is False
