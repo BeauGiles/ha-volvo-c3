@@ -12,11 +12,11 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
-from . import climate
+from . import climate, senpai
 from .const import DOMAIN
 from .powertrain import capability
 from .schedule import async_change_schedule
@@ -28,6 +28,7 @@ START_CLIMATE = "start_climate"
 CREATE_CHARGE_LOCATION = "create_charge_location"
 UPDATE_CHARGE_LOCATION = "update_charge_location"
 DELETE_CHARGE_LOCATION = "delete_charge_location"
+SEND_DESTINATION = "send_destination"
 ACTIONS = (
     SET_CHARGE_TIMER, CLEAR_CHARGE_TIMER, START_CLIMATE,
     CREATE_CHARGE_LOCATION, UPDATE_CHARGE_LOCATION, DELETE_CHARGE_LOCATION,
@@ -103,8 +104,30 @@ def async_register(hass: HomeAssistant) -> None:
         hass.services.async_register(DOMAIN, name, handle, schema=schema)
 
 
+def async_register_send_destination(hass: HomeAssistant, coordinator: Any) -> None:
+    """Register send_destination once a car that says it takes destinations is set up; else it isn't offered."""
+    if capability(coordinator.car_info, senpai.FLAG) is not True or hass.services.has_service(DOMAIN, SEND_DESTINATION):
+        return
+
+    async def handle(call: ServiceCall) -> dict[str, Any]:
+        return await async_send_destination(hass, dict(call.data))
+
+    schema = vol.Schema(
+        {
+            vol.Optional("entity_id"): cv.entity_ids,
+            vol.Optional("device_id"): vol.All(cv.ensure_list, [cv.string]),
+            vol.Required("latitude"): vol.All(vol.Coerce(float), vol.Range(min=-90, max=90)),
+            vol.Required("longitude"): vol.All(vol.Coerce(float), vol.Range(min=-180, max=180)),
+            vol.Required("name"): vol.All(cv.string, vol.Length(min=1)),
+        }
+    )
+    hass.services.async_register(
+        DOMAIN, SEND_DESTINATION, handle, schema=schema, supports_response=SupportsResponse.OPTIONAL
+    )
+
+
 def async_unregister(hass: HomeAssistant) -> None:
-    for name in ACTIONS:
+    for name in (*ACTIONS, SEND_DESTINATION):
         if hass.services.has_service(DOMAIN, name):
             hass.services.async_remove(DOMAIN, name)
 
@@ -298,3 +321,21 @@ async def async_delete_charge_location(hass: HomeAssistant, data: dict[str, Any]
     _known_location(coordinator, location_id)
     await _send_location_change(coordinator, "delete_charge_location", "Delete charge location", location_id)
     await coordinator.async_request_refresh()
+
+
+# ----- send to car -----
+
+
+async def async_send_destination(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
+    """Send a place to the car's navigation (EXPERIMENTAL: no delivery seen yet). Returns Volvo's last status."""
+    from .button import raise_if_command_failed
+    from .online import ensure_car_online
+
+    coordinator = _target_car(hass, data)
+    if capability(coordinator.car_info, senpai.FLAG) is not True:
+        raise ServiceValidationError("This car doesn't say it takes destinations from the app")
+    ensure_car_online(coordinator)
+    res = await coordinator.client.send_destination(data["latitude"], data["longitude"], data["name"])
+    coordinator.note_command("send_destination", res)
+    raise_if_command_failed(res, "Send destination")
+    return {"status": res.get("status")}

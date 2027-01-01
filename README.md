@@ -236,6 +236,7 @@ The integration adds actions for what doesn't fit a single entity. Fields are in
 | `volvo_au.create_charge_location`¹⁶ | Save the car's current position as a charge location with its own charging settings. | The car or any of its entities |
 | `volvo_au.update_charge_location`¹⁶ | Change a saved charge location. Only the fields you give change. | The car or any of its entities |
 | `volvo_au.delete_charge_location`¹⁶ | Delete a saved charge location. | The car or any of its entities |
+| `volvo_au.send_destination`¹⁶ | Send a place (latitude, longitude and name) to the car's navigation. Offered only for a car that says it takes destinations from the Volvo Cars app. No delivery seen yet. | The car or any of its entities |
 | `volvo_au.schedule_ota`¹⁶ | Install the waiting software update after a delay in minutes. | **Software update** |
 | `volvo_au.cancel_ota`¹⁶ | Cancel a scheduled software update. | **Software update** |
 | `volvo_au.get_trips` | List trips for a period, optionally with coordinates. | One of the integration's sensors |

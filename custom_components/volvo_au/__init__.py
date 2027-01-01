@@ -170,6 +170,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     timer_actions.async_register(hass)
     car_actions.async_register(hass)
+    car_actions.async_register_send_destination(hass, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await coordinator.async_start_streams()
     entry.async_on_unload(coordinator.async_stop_streams)

@@ -8,7 +8,8 @@ SendPoi is a server stream on the location (``c3_lbs``) host from the C3 host lo
 Request: 1 = {1 id, 2 vin}, 2 = point of interest {1 latitude, 2 longitude, 3 name}.
 Reply: 1 = id, 2 = vin, 3 = status, 4 = message, 5 = timestamp.
 
-The app offers it only on cars whose record has ``supportsSendNavigationDestination``.
+The app offers it only on cars whose record has ``supportsSendNavigationDestination``, and so does the
+``send_destination`` action (car_actions.py).
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ from typing import Any
 from .chronos import fields
 
 PATH = "/senpai.SenpaiService/SendPoi"
+# The car record flag the app shows "Send to car" for.
+FLAG = "supportsSendNavigationDestination"
 
 # A status left off the wire is 0. 3 isn't used by the app.
 _STATUSES = {
