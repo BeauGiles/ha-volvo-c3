@@ -8,7 +8,8 @@ seconds after the change. Pure Python, and copied between Volvo C3 and Polestar 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 
 # The cars showed "start attempt" 3 to 14 seconds after a start they acted on.
 RETRY_AFTER_SECONDS = 20.0
@@ -23,6 +24,28 @@ def never_started_reason(errors: list[str]) -> str:
     if not errors:
         return NEVER_STARTED
     return f"{NEVER_STARTED} (the car reports: {', '.join(e.replace('_', ' ') for e in errors)})"
+
+
+class StartsInFlight:
+    """Keeps starts and stops in the order they were asked for, whichever is answered first.
+
+    A stop asked for while a start is unanswered must be sent although the car says the climate is off, and the
+    start's answer must not undo it. Likewise a stop's answer must not undo a start asked for after it.
+    """
+
+    def __init__(self) -> None:
+        self.pending = 0
+        self.starts = 0  # starts sent, to tell whether one came while a stop was being sent
+        self.stops = 0  # stops asked for, to tell whether one came while a start was being sent
+
+    @contextmanager
+    def sending(self) -> Iterator[None]:
+        self.pending += 1
+        self.starts += 1
+        try:
+            yield
+        finally:
+            self.pending -= 1
 
 
 class ClimateStartWatch:

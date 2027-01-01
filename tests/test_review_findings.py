@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from .ha_stubs import load_volvo
+from .ha_stubs import load_volvo, with_climate_start
 from .test_redact import redact
 from .test_repeat_commands import Clock, commands
 
@@ -63,11 +63,12 @@ def _car(volvo, monkeypatch, data):
     nothing = lambda *args: None  # noqa: E731
     for module in (volvo.lock, volvo.switch):
         monkeypatch.setattr(module, "ensure_car_online", nothing)
-    return SimpleNamespace(
+    car = SimpleNamespace(
         data=data, client=client, note_command=nothing, note_climate_stop_wanted=nothing, note_climate_stop=nothing,
         note_climate_start=nothing, climate_known_off=lambda: False, climate_temperature=22, climate_seats={},
         async_request_refresh=refresh,
-    ), sent
+    )
+    return with_climate_start(volvo, car), sent
 
 
 def _exterior(central, read=0, boot=None):
