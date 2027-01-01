@@ -85,7 +85,7 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | Charging schedule, start and stop charging | ✅ | ◯ | ◯ | ◯ |
 | Parking climate timers (opt in) | ✅ | ◯ | ◯ | ◯ |
 | Climate timer temperature and heating (opt in) | ➖ | ➖ | ◯ | ◯ |
-| Start climate and charging schedule actions | ◯ | ◯ | ◯ | ◯ |
+| Start climate and charging schedule actions | ✅ | ◯ | ◯ | ◯ |
 | Software update: schedule, install, cancel | ◯ | ◯ | ◯ | ◯ |
 | Saved charge locations | ◯ | ◯ | ◯ | ◯ |
 
