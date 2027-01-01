@@ -1,6 +1,6 @@
 # Testing: what needs confirming
 
-Features marked 🧪 in the [README](README.md#features) work in tests but haven't been confirmed on enough real cars. If your car can check one, please try it and tell us with a [Car report](https://github.com/BeauGiles/ha-volvo-c3/issues/new?template=car_report.yml), naming the feature. A short "works on my XC60" helps as much as a bug report. The README's table covers both integrations: 🧪 marks in the Polestar C3 column are in [Polestar C3's TESTING.md](https://github.com/BeauGiles/ha-polestar-c3/blob/main/TESTING.md).
+Features marked ◯ in the [README](README.md#features), and 🧪 in the comparison with Polestar C3, work in tests but haven't been confirmed on enough real cars. If your car can check one, please try it and tell us with a [Car report](https://github.com/BeauGiles/ha-volvo-c3/issues/new?template=car_report.yml), naming the feature. A short "works on my XC60" helps as much as a bug report. The [comparison](docs/compared-to-polestar.md) covers both integrations: 🧪 marks in the Polestar C3 column are in [Polestar C3's TESTING.md](https://github.com/BeauGiles/ha-polestar-c3/blob/main/TESTING.md).
 
 **Before reporting a problem**, turn on debug logging (Settings → Devices & services → Volvo C3 → Enable debug logging), try the feature again, then download the log and the diagnostics file and attach them. Both leave out the VIN, location and IDs, but read them before you post.
 
