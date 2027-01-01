@@ -65,6 +65,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Tyre warning, per-wheel grades | ◐ | ◐ |
 | Per-wheel tyre pressures | ◐ | ◐ |
 | 12V battery, brake fluid, washer fluid | ✅ | ✅ |
+| 12V battery level (%), on cars that send it | 🧪 | 🧪 |
 | Light status: on when any light has failed, with one attribute per light the car reports (`ok`, `failure` or `unknown`): turn indicators, beams, fog, brake, position, daytime running, registration plate and, where the car has them, reverse, cornering, concealable headlamp and side marker lights | ✅ | ✅ |
 | Battery thermal event⁸ | 🧪 | 🧪 |
 | Cold battery status⁹ | ◐ | ◐ |
@@ -355,6 +356,7 @@ This started as a fork of [seiken27/ha-volvo-au](https://github.com/seiken27/ha-
 - [John White](https://github.com/johnpwhite), for the window, boot and charging commands, the Online sensor and clear errors when a command fails.
 - [ericyew](https://github.com/ericyew/unofficial-polestar-api) (MIT), for what the replies to charging commands mean, and a fix for live updates.
 - [Hisingen](https://github.com/NicolasKheirallah/Hisingen) (MIT), for the units of the battery energy sensors.
+- [hugo-nz](https://github.com/hugo-nz), for the 12V battery level.
 - Everyone who has reported an issue or tested on their own car.
 
 See the [changelog](CHANGELOG.md) for what changed.

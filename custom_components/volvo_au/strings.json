@@ -555,6 +555,9 @@
       "connection": {
         "name": "Connection"
       },
+      "low_voltage_battery_level": {
+        "name": "12V battery level"
+      },
       "days_to_service": {
         "name": "Days to service"
       },

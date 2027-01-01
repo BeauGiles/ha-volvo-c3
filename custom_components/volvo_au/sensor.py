@@ -638,6 +638,16 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         value_fn=lambda s: _path(s, "health", "health", "distanceToServiceKm"),
     ),
     VolvoSensorDescription(
+        key="low_voltage_battery_level",
+        translation_key="low_voltage_battery_level",
+        requires_data="health.lowVoltageBatteryLevel",
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda s: _path(s, "health", "health", "lowVoltageBatteryLevel"),
+    ),
+    VolvoSensorDescription(
         key="days_to_service",
         translation_key="days_to_service",
         icon="mdi:wrench-clock",

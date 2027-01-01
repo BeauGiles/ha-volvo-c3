@@ -5,6 +5,7 @@ Field numbers come from the Volvo and Polestar apps; the shapes were checked aga
 
 from __future__ import annotations
 
+import struct
 from datetime import UTC, datetime
 from typing import Any
 
@@ -288,6 +289,22 @@ def battery_field_32_from_reply(reply: bytes | None) -> int | None:
     for num, wire, battery in fields(reply or b""):
         if num == 3 and wire == 2:
             return next((v for n, w, v in fields(battery) if n == 32 and w == 0), None)
+    return None
+
+
+def health_12v_level_from_reply(reply: bytes | None) -> float | None:
+    """Field 49 of the health in a raw GetHealth reply: the 12V battery charge in percent, or None when it isn't sent.
+
+    The JSON reply leaves it out. Community testing only (credit: github.com/hugo-nz), and only some cars send it. A float on the wire.
+    Raises ValueError on a malformed reply.
+    """
+    for num, wire, health in fields(reply or b""):
+        if num == 3 and wire == 2:
+            value = next((v for n, w, v in fields(health) if n == 49 and w == 5), None)
+            if isinstance(value, bytes):
+                value = struct.unpack("<f", value)[0]
+            if isinstance(value, float) and 0 <= value <= 100:
+                return round(value, 1)
     return None
 
 

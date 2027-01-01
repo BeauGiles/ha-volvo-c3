@@ -6,6 +6,14 @@ Dates are 2026.
 
 ## Unreleased
 
+### Added
+
+- **12V battery level** sensor (diagnostic, %) for cars that send a charge level. It is hidden on cars that don't. Experimental: the field comes from community testing, with thanks to [hugo-nz](https://github.com/hugo-nz).
+
+### Changed
+
+- Warning sensors (Washer fluid, Brake fluid, Service required, Tyre warning and Light status) keep their own icon while on, instead of a generic alert circle. **Engine coolant low**, **Oil level low** and **Alarm triggered** have their own icons.
+
 ## 0.6.6b4 (29 December)
 
 Updating needs nothing: no entity IDs change.
