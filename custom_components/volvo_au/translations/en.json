@@ -558,6 +558,9 @@
       "low_voltage_battery_level": {
         "name": "12V battery level"
       },
+      "last_successful_update": {
+        "name": "Last successful update"
+      },
       "days_to_service": {
         "name": "Days to service"
       },

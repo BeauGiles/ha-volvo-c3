@@ -801,7 +801,7 @@ async def async_setup_entry(
             "async_get_trips_summary",
             supports_response=SupportsResponse.ONLY,
         )
-    async_add_entities([VolvoLocationAddress(coordinator), VolvoSoftwareVersion(coordinator), VolvoVin(coordinator), VolvoVehicleInfo(coordinator), VolvoConnection(coordinator), VolvoChargingError(coordinator), VolvoLastCommand(coordinator), VolvoCarImages(coordinator)])
+    async_add_entities([VolvoLocationAddress(coordinator), VolvoSoftwareVersion(coordinator), VolvoVin(coordinator), VolvoVehicleInfo(coordinator), VolvoConnection(coordinator), VolvoChargingError(coordinator), VolvoLastCommand(coordinator), VolvoLastUpdate(coordinator), VolvoCarImages(coordinator)])
     _remove_air_quality_sensors(hass, entry, coordinator.client.vin)
     _enable_vehicle_info(hass, coordinator.client.vin)
 
@@ -1332,6 +1332,34 @@ class VolvoNextClimateTimer(VolvoEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         found = self._next()
         return {"slot": found[1]["index"] + 1, **ct.attributes(found[1])} if found else {}
+
+
+class VolvoLastUpdate(VolvoEntity, SensorEntity):
+    """When a poll last got an answer. Moves on every successful poll, even when nothing changed."""
+
+    _attr_translation_key = "last_successful_update"
+    # Off by default: a change on every poll fills the logbook.
+    _attr_entity_registry_enabled_default = False
+    _attr_icon = "mdi:cloud-check-outline"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_last_successful_update"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self.coordinator.async_add_poll_listener(self.async_write_ha_state))
+
+    @property
+    def available(self) -> bool:
+        """Stays readable while polls fail: that is when its age matters."""
+        return self.coordinator.last_successful_update is not None
+
+    @property
+    def native_value(self):
+        return self.coordinator.last_successful_update
 
 
 class VolvoLastCommand(VolvoEntity, SensorEntity):

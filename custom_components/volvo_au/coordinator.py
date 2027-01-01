@@ -20,7 +20,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -312,6 +313,21 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # The entities were set up without knowing what the car has: set them up again now that we do.
             _LOGGER.info("Read the car record of %s for the first time; reloading", vin_tail(self.client.vin))
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+
+    # When a poll last got an answer from Volvo. Kept apart from the data: with always_update=False a poll that finds
+    # nothing new writes no entity, so the "Last successful update" sensor listens here instead.
+    last_successful_update: datetime | None = None
+
+    def async_add_poll_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` after every successful poll; returns the function that removes it."""
+        listeners = self.__dict__.setdefault("_poll_listeners", set())
+        listeners.add(listener)
+        return lambda: listeners.discard(listener)
+
+    def _note_successful_poll(self) -> None:
+        self.last_successful_update = datetime.now(UTC)
+        for listener in list(self.__dict__.get("_poll_listeners", ())):
+            listener()
 
     async def async_full_refresh(self) -> None:
         """The Refresh button: read everything now, the slow readers and the car record included."""
@@ -610,6 +626,8 @@ class VolvoCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"nothing could be read: {error}")
 
         self.client.rate_limit.success()
+        if getattr(self.client, "poll_read_car", False):
+            self._note_successful_poll()
         now = time.time()
         self._poll_count = getattr(self, "_poll_count", 0) + 1
         polled = self.__dict__.setdefault("_polled_at", {})

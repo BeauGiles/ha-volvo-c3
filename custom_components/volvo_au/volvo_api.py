@@ -1974,6 +1974,16 @@ class VolvoClient:
             due = {n: fn for n, fn in readers.items() if not (self._tiers.is_slow(n) and self._tiers.cached(n)[0])}
         # Run concurrently — gateway handles parallel requests fine
         fetched = dict(zip(due.keys(), await asyncio.gather(*(fn() for fn in due.values()), return_exceptions=True)))
+        if only is None:
+            # Whether this poll got car data from Volvo, not only cached values (the "Last successful update" sensor).
+            # These sections are read from Volvo whenever they are due, and raise when the read fails.
+            car_state = (
+                "battery", "odometer", "fuel", "exterior", "health", "availability", "parking_climatization",
+                "pre_cleaning", "target_soc", "amp_limit", "global_charge_timer",
+            )
+            self.poll_read_car = any(
+                name in car_state and isinstance(res, dict) and bool(res) for name, res in fetched.items()
+            )
         results = []
         for name in readers:
             if name in fetched:
