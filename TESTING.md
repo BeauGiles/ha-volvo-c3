@@ -37,7 +37,7 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Cabin air filter rating and replacement alert | Cars that rate their filter (not the XC40) | Does the rating match the app, and does the alert turn on at moderate or poor? |
 | Battery thermal event | Any | Tell us if this sensor ever turns on, and what the car showed. |
 | Manual battery preconditioning | Cars that show a Start preconditioning button in the app (the EX60 after its latest update, likely the EX90) | Not built yet ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153)). Download the diagnostics and tell us what `supportsRemoteManualFastChargingBatteryPreconditioning` says in the car record, and whether the app shows the button. |
-| 12V battery level | An EX30 or EX90 | Is there a **12V battery level** sensor, and does it match what the app or another tool shows at the same time? If there isn't one, attach the diagnostics ([#157](https://github.com/BeauGiles/ha-volvo-c3/issues/157)). |
+| 12V battery level | An EX30 or EX90 | Is there a **12V battery level** sensor, and does it match what the app or another tool shows at the same time? Send a [Car report](https://github.com/BeauGiles/ha-volvo-c3/issues/new?template=car_report.yml) with the result. If there isn't one, attach the diagnostics. |
 
 ## Help wanted: Volvo IDs from the Americas
 
