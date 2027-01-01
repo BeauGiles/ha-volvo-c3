@@ -109,15 +109,15 @@ The [features](#features) tables list what is read and controlled. By Home Assis
 
 | Platform | Entities |
 | --- | --- |
-| Sensor | Charge, range and charging; 12V battery level; climate; odometer, trips and consumption; fuel (cars with an engine); service, tyres and cabin air filter; software; location address; connection and last successful update; weather; vehicle info, VIN and car images; last command and last charging error |
+| Sensor | Charge, range and charging; 12V battery level; climate; odometer, trips and consumption; fuel (cars with an engine); service, tyres and cabin air filter; software; location address; battery preconditioning status¹⁶; connection and last successful update; weather; vehicle info, VIN and car images; last command and last charging error |
 | Binary sensor | Online, In use, Climate active, Plugged in, Charging, Charging schedule overridden, At charge location, doors, windows, sunroof, bonnet, boot, charge port or fuel filler flap, and one for each warning |
 | Device tracker | Parked location: where the car was parked, read every 30 minutes and after each trip |
 | Lock | Lock, Boot lock |
-| Switch | Climate, Charging, Charging schedule, Air purification, Climate timer 1 to 8¹⁵ |
-| Number | Target SoC, Charging amp limit, Climate target temperature, Engine remote start run time, Timer target temperature¹⁵ |
+| Switch | Climate, Charging, Charging schedule, Air purification, Climate timer 1 to 8¹⁵, repeat weekly and days on a one-timer car¹⁵ ¹⁶, optimised and bi-directional charging per saved location¹⁶, Battery preconditioning¹⁶ |
+| Number | Target SoC, Charging amp limit, Climate target temperature, Engine remote start run time, Timer target temperature¹⁵, minimum charge level and current limit per saved location¹⁶ |
 | Select | Seat and steering wheel heating, Target SoC mode, timer heating and battery preconditioning¹⁵ |
 | Button | Flash lights, Horn, Lights and horn, Lock with reduced alarm, Refresh, and open and close for windows, sunroof and boot, and engine remote start and stop |
-| Time | Charging schedule start and end |
+| Time | Charging schedule start and end, climate timer departure time on a one-timer car¹⁵ ¹⁶ |
 | Calendar | Parking climate timers, up to eight¹⁵ |
 | Update | Software update |
 

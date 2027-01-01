@@ -103,7 +103,8 @@ NO_CHARGING = "no_charging"
 
 # Sections only a car with a charging plug has: the battery and charging services.
 CHARGING_SECTIONS = frozenset(
-    {"battery", "target_soc", "amp_limit", "global_charge_timer", "charge_locations", "at_charge_location", "charge_now"}
+    {"battery", "target_soc", "amp_limit", "global_charge_timer", "charge_locations", "at_charge_location", "charge_now",
+     "manual_preconditioning"}
 )
 
 

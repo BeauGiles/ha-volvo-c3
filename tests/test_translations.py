@@ -17,7 +17,7 @@ def test_translation_files_agree_and_every_key_is_used():
             source += (ROOT / "climate.py").read_text()
         for key, value in entries.items():
             assert value["name"], (platform, key)
-            used = f'"{key}"' in source or key.startswith(("tyre_", "charge_schedule_"))
+            used = f'"{key}"' in source or key.startswith(("tyre_", "charge_schedule_")) or key.endswith("day")  # the day switches build their keys
             assert used, (platform, key)
 
 

@@ -17,15 +17,18 @@ from homeassistant.helpers.event import async_call_later
 
 from . import chronos
 from . import climate_timers as ct
+from . import preconditioning
+from . import single_timer
 from .calendar import async_delete_timer, async_write_timer, slot_empty
 from .commands import skip_in_state, skipped, undone_by
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import ClimateTimerSlotEntity, VolvoEntity, async_gate_unsupported
+from .location_entities import VolvoLocationEntity, async_add_per_location
 from .binary_sensor import _connected
 from .button import raise_if_command_failed
 from .online import ensure_car_online
-from .powertrain import is_charging
+from .powertrain import capability, is_charging
 from . import climate
 from .schedule import async_change_schedule, changed, charge_timer, current_schedule
 
@@ -51,11 +54,24 @@ async def async_setup_entry(
             ],
         )
     )
+    # Only when the car says it has it: none of the cars this was built on does.
+    if capability(coordinator.car_info, preconditioning.FLAG) is True:
+        async_add_entities(
+            async_gate_unsupported(hass, coordinator, "switch", [VolvoManualPreconditioning(coordinator)])
+        )
+    async_add_per_location(
+        hass, entry, coordinator, "switch", async_add_entities,
+        lambda location_id: _location_switches(coordinator, location_id),
+    )
     if coordinator.climate_timers:
         maximum = ct.max_timers(coordinator.car_info)
         async_add_entities(
             VolvoClimateTimerSwitch(coordinator, slot, maximum) for slot in range(ct.slot_count(coordinator.car_info))
         )
+        if maximum == 1 and ct.supports_repeat(coordinator.car_info):
+            async_add_entities(
+                [VolvoClimateTimerRepeat(coordinator), *(VolvoClimateTimerDay(coordinator, day) for day in range(1, 8))]
+            )
         platform = entity_platform.async_get_current_platform()
         # set_climate_timer and change_climate_timer are integration actions (timer_actions.py).
         platform.async_register_entity_service("delete_climate_timer", {}, "async_delete_timer")
@@ -349,3 +365,155 @@ class VolvoClimateTimerSwitch(ClimateTimerSlotEntity, VolvoEntity, SwitchEntity)
         if timer is None:
             raise HomeAssistantError("This climate timer slot is already empty")
         await async_delete_timer(self.coordinator, timer["timer_id"])
+
+
+class VolvoClimateTimerRepeat(VolvoEntity, SwitchEntity):
+    """The app's "Repeat weekly" on a car with one climate timer."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:repeat"
+    _attr_translation_key = "climate_timer_repeat"
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_climate_timer_repeat"
+
+    @property
+    def is_on(self) -> bool | None:
+        timer = single_timer.current(self.coordinator)
+        return None if timer is None else timer["repeat"]
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await single_timer.async_edit(self.coordinator, repeat=True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await single_timer.async_edit(self.coordinator, repeat=False)
+
+
+class VolvoClimateTimerDay(VolvoEntity, SwitchEntity):
+    """One of the app's day buttons; unavailable unless the timer repeats weekly."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:calendar-today"
+
+    def __init__(self, coordinator: VolvoCoordinator, day: int) -> None:
+        super().__init__(coordinator)
+        self._day = day  # 1 Monday .. 7 Sunday
+        name = ct.WEEKDAYS[day - 1].lower()
+        self._attr_translation_key = f"climate_timer_{name}"
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_climate_timer_{name}"
+
+    @property
+    def available(self) -> bool:
+        timer = single_timer.current(self.coordinator)
+        return super().available and timer is not None and timer["repeat"]
+
+    @property
+    def is_on(self) -> bool | None:
+        timer = single_timer.current(self.coordinator)
+        return None if timer is None else self._day in timer["weekdays"]
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await single_timer.async_edit(self.coordinator, day=self._day, selected=True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await single_timer.async_edit(self.coordinator, day=self._day, selected=False)
+
+
+def _location_switches(coordinator: VolvoCoordinator, location_id: str) -> list[VolvoEntity]:
+    switches: list[VolvoEntity] = [VolvoLocationOptimisedCharging(coordinator, location_id)]
+    # Only for a car that says it can feed power back.
+    if any(
+        capability(coordinator.car_info, flag) is True
+        for flag in ("supportsAcBidirectionalCharging", "supportsDcBidirectionalCharging")
+    ):
+        switches.append(VolvoLocationBidirectionalCharging(coordinator, location_id))
+    return switches
+
+
+class VolvoLocationOptimisedCharging(VolvoLocationEntity, SwitchEntity):
+    _attr_translation_key = "location_optimised_charging"
+    _attr_icon = "mdi:leaf"
+    _setting = "optimised_charging"
+
+    @property
+    def is_on(self) -> bool | None:
+        location = self.location
+        # A reply leaves a false out.
+        return None if location is None else bool(location.get("isOptimisedChargingEnabled"))
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._send(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._send(False)
+
+
+class VolvoLocationBidirectionalCharging(VolvoLocationEntity, SwitchEntity):
+    """The app's "Power home/grid with excess energy" at a saved location."""
+
+    _attr_translation_key = "location_bidirectional_charging"
+    _attr_icon = "mdi:transmission-tower-export"
+    _setting = "bidirectional_charging"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.is_on is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        location = self.location
+        if location is None:
+            return None
+        state = str(location.get("bidirectionalChargingState") or "")
+        if state.endswith("NOT_APPLICABLE"):
+            return None
+        if state:
+            return state.endswith("ENABLED")
+        return bool(location.get("isBidirectionalChargingEnabled"))
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._send(2)  # BidirectionalChargingState ENABLED
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._send(1)  # DISABLED
+
+
+class VolvoManualPreconditioning(VolvoEntity, SwitchEntity):
+    """Warm or cool the battery for fast charging: one fixed-length session (EXPERIMENTAL, untested on a car)."""
+
+    _attr_translation_key = "manual_preconditioning"
+    _attr_icon = "mdi:heat-wave"
+    requires_charging = True
+
+    def __init__(self, coordinator: VolvoCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.client.vin}_manual_preconditioning"
+
+    @property
+    def _state(self) -> dict[str, Any]:
+        return (self.coordinator.data or {}).get("manual_preconditioning") or {}
+
+    @property
+    def is_on(self) -> bool | None:
+        status = self._state.get("status")
+        return None if status is None else status == "on"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        return {k: v for k, v in self._state.items() if k != "status" and v} or None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if self._state.get("status") == "unavailable":
+            reason = str(self._state.get("unavailable_reason") or "no reason given").replace("_", " ")
+            raise HomeAssistantError(f"Battery preconditioning is unavailable ({reason}). Nothing was sent.")
+        await self._send("manual_preconditioning_start", "Start battery preconditioning")
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._send("manual_preconditioning_stop", "Stop battery preconditioning")
+
+    async def _send(self, method: str, what: str) -> None:
+        ensure_car_online(self.coordinator)
+        res = await getattr(self.coordinator.client, method)()
+        self.coordinator.note_command(method, res)
+        raise_if_command_failed(res, what)

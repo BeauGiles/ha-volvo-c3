@@ -44,6 +44,7 @@ from homeassistant.util import dt as dt_util
 from . import air_quality as aq
 from . import chronos, climate, engine_start, images, ota
 from . import climate_timers as ct
+from . import preconditioning
 from .const import DOMAIN
 from .coordinator import VolvoCoordinator
 from .entity import VolvoEntity, async_gate_unsupported, async_remove_registered_entities
@@ -52,7 +53,7 @@ from .zone_only import AWAY
 from .online import car_status, status_detail, status_text
 from .commands import LAST_COMMAND_RESULTS
 from .volvo_api import VolvoApiError
-from .powertrain import flatten_attributes, build_week, drivetrain_type, engine_type, structure_week, tyre_pressure_kpa
+from .powertrain import capability, flatten_attributes, build_week, drivetrain_type, engine_type, structure_week, tyre_pressure_kpa
 from .powertrain import battery_capacity_kwh as car_battery_capacity_kwh
 from .powertrain import fuel_tank_litres, is_charging
 
@@ -362,6 +363,16 @@ SENSORS: tuple[VolvoSensorDescription, ...] = (
         value_fn=lambda s: _enum_state(
             _path(s, "battery", "battery", "coldBatteryStatus"), COLD_BATTERY_STATUS_OPTIONS, "COLD_BATTERY_STATUS_"
         ),
+    ),
+    # Manual preconditioning (EXPERIMENTAL): only for a car whose record says it has it.
+    VolvoSensorDescription(
+        key="manual_preconditioning_status",
+        requires_charging=True,
+        translation_key="manual_preconditioning_status",
+        icon="mdi:heat-wave",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(preconditioning.STATUS.values()),
+        value_fn=lambda s: _path(s, "manual_preconditioning", "status"),
     ),
     # Battery field 27, discharge info: what a cold battery can give now (energy available, the gain once it has
     # warmed up, the power limit). Hidden when the car's battery reply never has it; thanks to Hisingen
@@ -774,7 +785,12 @@ async def async_setup_entry(
     async_remove_registered_entities(
         hass, "sensor", [f"{DOMAIN}_{coordinator.client.vin}_{key}" for key in ("amp_limit", "target_soc", "last_seen")]
     )
-    async_add_entities(async_gate_unsupported(hass, coordinator, "sensor", [_sensor_for(coordinator, d) for d in SENSORS]))
+    # Manual preconditioning only when the car says it has it, not merely when its record doesn't say.
+    has_preconditioning = capability(coordinator.car_info, preconditioning.FLAG) is True
+    async_add_entities(async_gate_unsupported(hass, coordinator, "sensor", [
+        _sensor_for(coordinator, d) for d in SENSORS
+        if d.key != "manual_preconditioning_status" or has_preconditioning
+    ]))
     if car_battery_capacity_kwh(coordinator.car_info):
         async_add_entities([VolvoBatteryCapacity(coordinator)])
     if fuel_tank_litres(coordinator.car_info):

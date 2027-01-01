@@ -32,6 +32,8 @@ SLOW_TTLS: dict[str, float] = {
     "climate_timers": 1800.0,
     "climate_timer_settings": 1800.0,
     "engine_remote_start": 300.0,
+    # Only cars that have it; every poll while in use (a session is 30 minutes).
+    "manual_preconditioning": 300.0,
     # Saved in the app, rarely changed; "at a location" is asked every poll once there is one.
     "charge_locations": 900.0,
     # A privacy setting that almost never changes.
@@ -57,6 +59,7 @@ IN_USE_TTLS: dict[str, float] = {
     "health": 300.0,
     "fuel": 0.0,
     "engine_remote_start": 0.0,
+    "manual_preconditioning": 0.0,
 }
 
 # A section whose live stream has proven it pushes updates is polled only as a safety net, at most this often
@@ -149,6 +152,11 @@ COMMAND_SECTIONS: dict[str, tuple[str, ...]] = {
     "charge_start": ("battery", "charge_now"),
     "charge_stop": ("battery", "charge_now"),
     "set_amp_limit": ("amp_limit",),
+    "manual_preconditioning_start": ("manual_preconditioning",),
+    "manual_preconditioning_stop": ("manual_preconditioning",),
+    "create_charge_location": ("charge_locations",),
+    "update_charge_location": ("charge_locations",),
+    "delete_charge_location": ("charge_locations",),
     "set_target_soc": ("target_soc",),
     "set_global_charge_timer": ("global_charge_timer",),
     "climatization_start": ("parking_climatization",),

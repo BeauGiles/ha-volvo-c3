@@ -284,6 +284,12 @@
       },
       "timer_target_temperature": {
         "name": "Timer target temperature"
+      },
+      "location_minimum_charge_level": {
+        "name": "{location} minimum charge level"
+      },
+      "location_amp_limit": {
+        "name": "{location} current limit"
       }
     },
     "select": {
@@ -924,6 +930,16 @@
       },
       "software_installed": {
         "name": "Software installed"
+      },
+      "manual_preconditioning_status": {
+        "name": "Battery preconditioning status",
+        "state": {
+          "off": "Off",
+          "finished": "Finished",
+          "on": "On",
+          "temperature_optimal": "Temperature optimal",
+          "unavailable": "Unavailable"
+        }
       }
     },
     "switch": {
@@ -944,6 +960,39 @@
       },
       "climate_timer_single": {
         "name": "Climate timer"
+      },
+      "climate_timer_repeat": {
+        "name": "Climate timer repeat weekly"
+      },
+      "climate_timer_monday": {
+        "name": "Climate timer Monday"
+      },
+      "climate_timer_tuesday": {
+        "name": "Climate timer Tuesday"
+      },
+      "climate_timer_wednesday": {
+        "name": "Climate timer Wednesday"
+      },
+      "climate_timer_thursday": {
+        "name": "Climate timer Thursday"
+      },
+      "climate_timer_friday": {
+        "name": "Climate timer Friday"
+      },
+      "climate_timer_saturday": {
+        "name": "Climate timer Saturday"
+      },
+      "climate_timer_sunday": {
+        "name": "Climate timer Sunday"
+      },
+      "location_optimised_charging": {
+        "name": "{location} optimised charging"
+      },
+      "location_bidirectional_charging": {
+        "name": "{location} bi-directional charging"
+      },
+      "manual_preconditioning": {
+        "name": "Battery preconditioning"
       }
     },
     "time": {
@@ -952,6 +1001,9 @@
       },
       "charge_schedule_stop": {
         "name": "Charging schedule end"
+      },
+      "climate_timer_departure": {
+        "name": "Climate timer departure time"
       }
     },
     "update": {

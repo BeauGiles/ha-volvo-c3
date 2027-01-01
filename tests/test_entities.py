@@ -1431,7 +1431,7 @@ def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo)
                  "pre_cleaning", "last_parked_location", "target_soc", "amp_limit", "global_charge_timer", "climate_timer_settings",
                  "climate_timers", "engine_remote_start", "charge_locations", "at_charge_location", "charge_now_state",
                  "data_sharing", "software_installed", "software_info", "ota_schedule", "weather_report", "air_quality", "last_trip",
-                 "trips_month", "car_images"):
+                 "trips_month", "car_images", "manual_preconditioning"):
         async def reader(name=name):
             read.append(name)
             return {"x": 1}
@@ -1444,7 +1444,7 @@ def test_a_car_without_a_plug_skips_the_battery_stream_and_charging_reads(volvo)
     asyncio.run(client.snapshot())
     assert "odometer" in read and "fuel" in read
     assert not {"battery", "target_soc", "amp_limit", "global_charge_timer", "charge_locations",
-                "at_charge_location", "charge_now_state"} & set(read)
+                "at_charge_location", "charge_now_state", "manual_preconditioning"} & set(read)
 
 
 def test_engine_start_and_stop_requests():

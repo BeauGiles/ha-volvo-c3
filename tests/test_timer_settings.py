@@ -113,13 +113,14 @@ def _coordinator(car_info=TIMER_CAR, timer_settings=True, data=None):
         data={"climate_timer_settings": REPLY} if data is None else data, notes=[],
     )
     coordinator.note_command = lambda method, res: coordinator.notes.append(method)
+    coordinator.async_add_listener = lambda update: lambda: None
     return coordinator, sent
 
 
 def _entities(volvo, platform, coordinator):
     added = []
     hass = SimpleNamespace(data={"volvo_au": {"entry": coordinator}})
-    entry = SimpleNamespace(entry_id="entry")
+    entry = SimpleNamespace(entry_id="entry", async_on_unload=lambda remove: None)
     asyncio.run(getattr(volvo, platform).async_setup_entry(hass, entry, lambda ents: added.extend(ents)))
     return added
 

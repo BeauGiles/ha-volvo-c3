@@ -6,6 +6,14 @@ Dates are 2026.
 
 ## Unreleased
 
+Updating needs nothing: no entity IDs change.
+
+### Added
+
+- On a car with one climate timer (such as a Polestar 4), with the **Climate timers** option on: a **Climate timer departure time** entity, a **Climate timer repeat weekly** switch and a switch for each day, as in the app. Experimental: no one-timer car has been seen yet. ([#206](https://github.com/BeauGiles/ha-volvo-c3/issues/206))
+- Entities for each saved charge location: **minimum charge level**, **current limit**, **optimised charging**, and **bi-directional charging** on a car that says it can feed power back. Cars that say a setting isn't supported don't get it. A location renamed later keeps its old entity names until Home Assistant restarts. Experimental: not yet tried on a car with a saved location. ([#169](https://github.com/BeauGiles/ha-volvo-c3/issues/169))
+- **Battery preconditioning** switch and status sensor, to get the battery ready for fast charging, on a car that says it has manual preconditioning. Experimental: not tried on a car. ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153))
+
 ### Fixed
 
 - **Start charging** and **Stop charging** (the **Charging** switch) now send the request the way the Volvo app does. They sent the VIN on its own, which could make them fail, for example with "Service unavailable". Not yet confirmed on a car.

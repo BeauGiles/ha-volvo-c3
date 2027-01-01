@@ -30,7 +30,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-from . import air_quality, chronos, climate, discovery, images, journal, ota, timer_settings
+from . import air_quality, chronos, climate, discovery, images, journal, ota, preconditioning, timer_settings
 from .live_location import describe as describe_known_location
 from .commands import LAST_COMMAND_RESULTS, START_CLIMATE, _command, command_outcome, proto_fields as _proto_fields  # noqa: F401
 from .polltiers import RateLimit, SlowTiers, call_name
@@ -396,7 +396,7 @@ CHARGE_LOCATION_REASONS: dict[int, str] = {
 }
 _CHARGE_LOCATION_CHANGES = (
     "CreateAtTheCarLocation", "UpdateAlias", "UpdateAmpLimit", "UpdateMinimumSoc", "UpdateOptimizedSetting",
-    "DeleteLocation",
+    "UpdateBidirectionalChargingState", "DeleteLocation",
 )
 
 
@@ -589,6 +589,7 @@ class VolvoClient:
         self.has_fuel = True  # the coordinator turns this off for electric cars (no fuel data to read)
         self.reports_12v_level: bool | None = None  # unknown until the first raw health read
         self.has_charging = True  # the coordinator turns this off for a car without a charging plug
+        self.supports_manual_preconditioning = False  # the coordinator turns this on for cars that say they have it
         self.supports_climate_timers = True  # the coordinator turns this off for cars without weekday timers
         self.supports_timer_settings = False  # on only for cars whose record says they have climate timer settings
         self.supports_engine_remote_start = True  # the coordinator turns this off for electric cars
@@ -1127,6 +1128,12 @@ class VolvoClient:
         """Battery field 32, the number of charging phases (see chronos.battery_field_32_from_reply)."""
         return chronos.battery_field_32_from_reply(await self._grpc_first_frame(_BATTERY, self._battery_request()))
 
+    async def get_manual_preconditioning(self) -> dict[str, Any] | None:
+        """Battery field 29 (see preconditioning.py). Only read on a car whose record says it has the feature."""
+        if not self.supports_manual_preconditioning:
+            return None
+        return preconditioning.from_reply(await self._grpc_first_frame(_BATTERY, self._battery_request()))
+
     async def describe_battery(self) -> Any:
         """The battery as the car sends it, field by field, with what the JSON reply leaves out (for diagnostics)."""
         reply = await self.read_raw(_BATTERY, self._battery_request())
@@ -1507,6 +1514,19 @@ class VolvoClient:
             "/invocation.InvocationService/ClimatizationStop"
         )
 
+    @_command("Start battery preconditioning")
+    async def manual_preconditioning_start(self) -> dict[str, Any]:
+        """ManualBatteryPreconditioningStart {1 request, 2 start = true}: one fixed-length session."""
+        inner = self._pb_len_delim(1, self.vin.encode("ascii"))
+        outer = self._pb_len_delim(1, inner) + self._pb_varint(2, 1)
+        return await self._grpc_post(
+            "/invocation.InvocationService/ManualBatteryPreconditioningStart", self._grpc_frame(outer)
+        )
+
+    @_command("Stop battery preconditioning")
+    async def manual_preconditioning_stop(self) -> dict[str, Any]:
+        return await self._vin_only_grpc("/invocation.InvocationService/ManualBatteryPreconditioningStop")
+
     @_command("Start air purification")
     async def precleaning_start(self) -> dict[str, Any]:
         """Start air purification."""
@@ -1785,6 +1805,7 @@ class VolvoClient:
             "amp_limit": "UpdateAmpLimit",
             "minimum_soc": "UpdateMinimumSoc",
             "optimised_charging": "UpdateOptimizedSetting",
+            "bidirectional_charging": "UpdateBidirectionalChargingState",
         }
         fields = self._pb_len_delim(2, location_id.encode("utf-8"))
         if setting == "alias":
@@ -1946,6 +1967,7 @@ class VolvoClient:
         out: dict[str, Any] = {}
         readers = {
             "battery": self.get_battery,
+            "manual_preconditioning": self.get_manual_preconditioning,
             "odometer": self.get_odometer,
             "fuel": self.get_fuel,
             "exterior": self.get_exterior,

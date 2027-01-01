@@ -13,6 +13,10 @@ With the option on, each timer slot¹ gets a **Climate timer** switch and a **Pa
 1. As many as the car allows, up to eight. The XC40 allows eight; three if the car doesn't say; none on a car without timers.
 2. Not the XC40: it always uses 22°C, and turns seat and steering wheel heating on by itself for a timer when it's cold outside (as the Volvo app's timer info says).
 
+## Cars with one timer
+
+A car that allows one climate timer (such as a Polestar 4) also gets a **Climate timer departure time** entity, a **Climate timer repeat weekly** switch and a switch for each day. Setting the departure time adds the timer if there is none. The day switches are unavailable unless the timer repeats weekly. Experimental: no one-timer car has been seen yet.
+
 ## Actions
 
 - `set_climate_timer` adds a new timer in the car's first empty slot, and says so when all slots are in use.

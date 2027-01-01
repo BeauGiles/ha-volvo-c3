@@ -10,6 +10,7 @@ car as a target would have added a timer per switch.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -167,7 +168,7 @@ async def async_change_climate_timer(hass: HomeAssistant, data: dict[str, Any]) 
     """Change the timer of one Climate timer switch or timer calendar in place, only the fields given."""
     entity_id = _one(data.get("entity_id"), "Climate timer switch or timer calendar")
     coordinator, suffix = _entity_car_and_suffix(hass, entity_id)
-    if not suffix.startswith(("climate_timer_", "parking_climate_timer_")):
+    if not re.fullmatch(r"(parking_)?climate_timer_\d+", suffix):
         raise ServiceValidationError("Target a Climate timer switch or timer calendar")
     _require_timers(coordinator)
     slot = int(suffix.rsplit("_", 1)[1]) - 1
