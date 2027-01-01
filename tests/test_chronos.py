@@ -1,6 +1,7 @@
 """Charge now, chronos errors and raw protobuf helpers (pure module, no Home Assistant needed)."""
 
 import importlib.util
+import struct
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -182,3 +183,14 @@ def test_target_soc_shows_a_target_the_car_has_not_confirmed():
     for pending in ({}, None, "80", {"batteryChargeTargetLevel": "x"}):
         assert "pending_target" not in chronos.target_soc_attributes({**reply, "pendingTargetSoc": pending})
     assert chronos.target_soc_attributes(None) == {}
+
+
+def test_12v_level_is_health_field_49():
+    def reply(level):
+        health = _f(3, 500) + _varint(49 << 3 | 5) + struct.pack("<f", level)
+        return _f(1, "id") + _f(2, "vin") + _f(3, health)
+
+    assert chronos.health_12v_level_from_reply(reply(87.0)) == 87.0
+    assert chronos.health_12v_level_from_reply(reply(130.0)) is None
+    assert chronos.health_12v_level_from_reply(_f(3, _f(3, 500))) is None
+    assert chronos.health_12v_level_from_reply(None) is None

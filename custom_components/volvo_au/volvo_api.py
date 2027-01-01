@@ -53,6 +53,7 @@ STREAM_IDLE_TIMEOUT = 900.0
 # The most a read or a token refresh may take (Home Assistant's session allows 5 minutes, which held up the whole poll).
 READ_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _BATTERY = "/services.vehiclestates.battery.BatteryService/GetBattery"
+_HEALTH = "/services.vehiclestates.health.HealthService/GetHealth"
 _PARKED_LOCATIONS = "/dtlinternet.DtlInternetService/StreamLastParkedLocations"
 # Where the car is now, not where it parked. Only asked for diagnostics, to learn which cars answer it.
 _LAST_KNOWN_LOCATION = "/dtlinternet.DtlInternetService/GetLastKnownLocation"
@@ -575,6 +576,7 @@ class VolvoClient:
         self.on_command: Callable[[], None] | None = None  # the coordinator's hook to update the sensor
         self.supports_journal = True  # the coordinator turns this off for cars without a driving journal
         self.has_fuel = True  # the coordinator turns this off for electric cars (no fuel data to read)
+        self.reports_12v_level: bool | None = None  # unknown until the first raw health read
         self.has_charging = True  # the coordinator turns this off for a car without a charging plug
         self.supports_climate_timers = True  # the coordinator turns this off for cars without weekday timers
         self.supports_timer_settings = False  # on only for cars whose record says they have climate timer settings
@@ -1160,10 +1162,30 @@ class VolvoClient:
         )
 
     async def get_health(self) -> dict[str, Any]:
-        return await self._ndjson_first_frame(
-            "/services.vehiclestates.health.HealthService/GetHealth",
-            self._vid_body(),
-        )
+        reply = await self._ndjson_first_frame(_HEALTH, self._vid_body())
+        record = reply.get("health") if isinstance(reply, dict) else None
+        if isinstance(record, dict) and self.reports_12v_level is not False:
+            await self._add_12v_level(record)
+        return reply
+
+    async def _add_12v_level(self, record: dict[str, Any]) -> None:
+        """Add the 12V battery charge, which the JSON reply leaves out, to a health record.
+
+        A car that doesn't send it on the first successful read isn't asked again until a restart.
+        """
+        try:
+            level = chronos.health_12v_level_from_reply(
+                await self._grpc_first_frame(_HEALTH, self._battery_request())
+            )
+        except Exception as exc:  # noqa: BLE001 - an extra detail: it must never disturb the health readings
+            _LOGGER.debug("Reading the 12V battery level failed: %s", exc)
+            record["lowVoltageBatteryLevelUnread"] = True
+            return
+        if level is None:
+            self.reports_12v_level = self.reports_12v_level or False
+            return
+        self.reports_12v_level = True
+        record["lowVoltageBatteryLevel"] = level
 
     async def get_availability(self) -> dict[str, Any]:
         return await self._ndjson_first_frame(

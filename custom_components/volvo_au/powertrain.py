@@ -308,6 +308,7 @@ WATCHED_FIELDS = (
     ("battery", "battery", "coldBatteryStatus"),
     ("battery", "battery", "dischargeInfo"),
     ("odometer", "odometer", "averageSpeedKmPerHourAutomatic"),
+    ("health", "health", "lowVoltageBatteryLevel"),
     # Cabin air filter rating (iOS app 7.7.0). An XC40 sends UNSPECIFIED, so its entities stay hidden there.
     ("pre_cleaning", "preCleaning", "airFilterHealthStatus"),
 )
@@ -339,6 +340,8 @@ def sections_without_data(snapshot) -> frozenset:
     for name, record_key, field in WATCHED_FIELDS:
         section = snapshot.get(name)
         record = section.get(record_key) if isinstance(section, dict) else None
+        if isinstance(record, dict) and record.get(f"{field}Unread"):
+            continue  # read separately and that read failed
         if isinstance(record, dict) and has_data(record) and _field_missing(record.get(field)):
             empty.add(f"{name}.{field}")
     return frozenset(empty)

@@ -278,3 +278,12 @@ def test_seconds_since_each_poll_read():
     assert powertrain.seconds_since({"battery": 90.0, "doors": 100.0}, 130.0) == {"battery": 40, "doors": 30}
     assert powertrain.seconds_since(None, 130.0) == {}
     assert powertrain.seconds_since({"battery": "never"}, 130.0) == {}
+
+
+def test_12v_level_hidden_only_when_a_read_leaves_it_out():
+    def missing(record):
+        return "health.lowVoltageBatteryLevel" in powertrain.sections_without_data({"health": {"health": record}})
+
+    assert missing({"daysToService": 12})
+    assert not missing({"daysToService": 12, "lowVoltageBatteryLevel": 87.0})
+    assert not missing({"daysToService": 12, "lowVoltageBatteryLevelUnread": True})
