@@ -93,7 +93,7 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | Software update: schedule, install, cancel | ◯ | ◯ | ◯ | ◯ |
 | Saved charge locations | ◯ | ◯ | ◯ | ◯ |
 
-1. The S60 doesn't appear to send them: they show unknown while it charges, and 0 otherwise (owner report).
+1. The S60 doesn't appear to send them (owner report). A sensor for a reading the car has never sent is hidden after about 10 minutes of charging, and comes back if one arrives.
 2. Petrol and plug-in hybrid cars. The XC40 tested is electric.
 3. Some cars report remote boot control but have no power-closing boot, as on the S60 tested, so **Close boot** does nothing. It can't be detected, so disable that button in Home Assistant if yours is one.
 4. Cars with an opening sunroof.

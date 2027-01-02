@@ -4,6 +4,14 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+Updating needs nothing: no entity IDs change.
+
+### Changed
+
+- On a car that never sends **Charging power**, **Charging current** or **Charging voltage** (such as an S60 plug-in hybrid), that sensor is now hidden after about 10 minutes of charging without it. It comes back if a reading ever arrives, and one you unhide yourself stays unhidden.
+
 ## 0.6.6b7 (2 January)
 
 Updating needs nothing: no entity IDs change.

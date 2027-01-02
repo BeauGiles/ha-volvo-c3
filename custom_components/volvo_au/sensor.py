@@ -907,6 +907,22 @@ def _sensor_for(coordinator: VolvoCoordinator, description: VolvoSensorDescripti
 
 CHARGING_READINGS = ("charging_power", "charging_current", "charging_voltage")
 
+# Some cars never send a reading (an S60 plug-in hybrid sends none of the three). The sensor is hidden once the car
+# has been charging this long, over any number of charges, without sending it.
+UNSENT_READING_HIDE_SECONDS = 600
+# The most one update can add to that, so a long silence between two updates doesn't count as a long charge.
+UNSENT_READING_MAX_STEP_SECONDS = 120
+
+
+def drawing_power(snapshot: dict[str, Any] | None) -> bool:
+    """Charging, and the charger isn't saying it supplies no power."""
+    status = _path(snapshot or {}, "battery", "battery", "chargerPowerStatus")
+    return is_charging(snapshot) is True and status in (
+        None,
+        "CHARGER_POWER_STATUS_UNSPECIFIED",
+        "CHARGER_POWER_STATUS_PROVIDING_POWER",
+    )
+
 
 class VolvoChargingReadingSensor(VolvoSensor, RestoreEntity):
     """Charging power, current or voltage. Volvo leaves these out when there is nothing to report.
@@ -914,19 +930,63 @@ class VolvoChargingReadingSensor(VolvoSensor, RestoreEntity):
     That is 0 while the car isn't charging, and also when charging pauses or stops: the car can keep saying
     "charging" for a minute or two with no power, and unknown there would put gaps in the history. Only a car that
     is charging and has never sent the reading shows as unknown. That it has sent one is kept across restarts.
+
+    A car that never sends it gets the sensor hidden (see UNSENT_READING_HIDE_SECONDS), and shown again if a reading
+    does arrive. It is hidden only once, so a sensor the user unhides stays that way.
     """
 
     _reported = False
+    _unsent_seconds = 0.0  # charged for this long without sending it
+    _unsent_since: float | None = None  # monotonic time of the last update that found it charging without it
+    _hidden_once = False
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         last = await self.async_get_last_extra_data()
-        if last is not None and last.as_dict().get("reported") is True:
-            self._reported = True
+        if last is not None:
+            saved = last.as_dict()
+            self._reported = self._reported or saved.get("reported") is True
+            self._hidden_once = saved.get("hidden_once") is True
+            seconds = saved.get("unsent_seconds")
+            self._unsent_seconds = float(seconds) if isinstance(seconds, (int, float)) else 0.0
+        self._watch_for_reading()
 
     @property
     def extra_restore_state_data(self) -> RestoredExtraData:
-        return RestoredExtraData({"reported": self._reported})
+        return RestoredExtraData(
+            {"reported": self._reported, "unsent_seconds": self._unsent_seconds, "hidden_once": self._hidden_once}
+        )
+
+    def _handle_coordinator_update(self) -> None:
+        self._watch_for_reading()
+        super()._handle_coordinator_update()
+
+    def _watch_for_reading(self) -> None:
+        now = time.monotonic()
+        if super().native_value is not None:
+            self._reported = True
+            self._unsent_since = None
+            self._set_hidden(False)
+            return
+        if self._reported:
+            return
+        if self._unsent_since is not None:
+            self._unsent_seconds += min(now - self._unsent_since, UNSENT_READING_MAX_STEP_SECONDS)
+        counting = self.coordinator.last_update_success and drawing_power(self.coordinator.data)
+        self._unsent_since = now if counting else None
+        if self._unsent_seconds >= UNSENT_READING_HIDE_SECONDS and not self._hidden_once:
+            self._set_hidden(True)
+
+    def _set_hidden(self, hidden: bool) -> None:
+        """Hide or show the sensor, leaving alone one the user has hidden themselves."""
+        entry = self.registry_entry
+        if entry is None or entry.hidden_by not in (None, er.RegistryEntryHider.INTEGRATION):
+            return
+        wanted = er.RegistryEntryHider.INTEGRATION if hidden else None
+        if entry.hidden_by != wanted:
+            er.async_get(self.hass).async_update_entity(entry.entity_id, hidden_by=wanted)  # type: ignore[attr-defined]
+        if hidden:
+            self._hidden_once = True
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

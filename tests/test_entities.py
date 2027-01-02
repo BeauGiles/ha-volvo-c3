@@ -1335,14 +1335,16 @@ def test_a_restart_while_charging_is_paused_remembers_the_car_reports_readings(v
     monkeypatch.setattr(volvo.sensor.VolvoSensor, "async_added_to_hass", added, raising=False)
     description = next(d for d in volvo.sensor.SENSORS if d.key == "charging_power")
     battery = {"chargingStatusV2": "CHARGING_STATUS_V2_CHARGING"}
-    coordinator = SimpleNamespace(data={"battery": {"battery": battery}}, client=SimpleNamespace(vin="VIN"), car_info={})
+    coordinator = SimpleNamespace(data={"battery": {"battery": battery}}, client=SimpleNamespace(vin="VIN"), car_info={},
+                                  last_update_success=True)
     entity = volvo.sensor._sensor_for(coordinator, description)
     entity.async_get_last_extra_data = last_extra_data
+    entity.registry_entry = None
     asyncio.run(entity.async_added_to_hass())
     assert entity.native_value == expected
     battery["chargingPowerWatts"] = 2320
     assert entity.native_value == 2320
-    assert entity.extra_restore_state_data.as_dict() == {"reported": True}
+    assert entity.extra_restore_state_data.as_dict() == {"reported": True, "unsent_seconds": 0.0, "hidden_once": False}
 
 
 def test_charging_entities_are_marked_for_cars_without_a_plug(volvo):
@@ -2406,3 +2408,78 @@ def test_poll_interval_changes_say_active_or_idle(volvo, monkeypatch):
     coordinator._adapt_interval({})
     lines = [line.split(" ", 1)[1] for line in coordinator.events.lines() if "poll interval" in line]
     assert lines == ["poll interval now 60 s (active)", "poll interval now 300 s (idle)"]
+
+
+def _unsent_sensor(volvo, monkeypatch, data, hidden_by=None):
+    from types import SimpleNamespace
+
+    entry = SimpleNamespace(entity_id="sensor.power", hidden_by=hidden_by)
+    registry = SimpleNamespace(async_update_entity=lambda entity_id, **kw: entry.__dict__.update(kw))
+    monkeypatch.setattr(volvo.sensor.er, "async_get", lambda hass: registry)
+    mono = [0.0]
+    monkeypatch.setattr(volvo.sensor.time, "monotonic", lambda: mono[0])
+    entity = volvo.sensor.VolvoChargingReadingSensor.__new__(volvo.sensor.VolvoChargingReadingSensor)
+    entity.entity_description = next(d for d in volvo.sensor.SENSORS if d.key == "charging_power")
+    entity.coordinator = SimpleNamespace(data=data, last_update_success=True)
+    entity.hass, entity.registry_entry = None, entry
+
+    def run(seconds, step=60):
+        for _ in range(seconds // step):
+            mono[0] += step
+            entity._watch_for_reading()
+
+    entity._watch_for_reading()
+    return entity, entry, run
+
+
+def _battery(**fields):
+    return {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_CHARGING", **fields}}}
+
+
+def test_a_reading_the_car_never_sends_is_hidden_after_ten_minutes_of_charging(volvo, monkeypatch):
+    hider = volvo.sensor.er.RegistryEntryHider.INTEGRATION
+    entity, entry, run = _unsent_sensor(volvo, monkeypatch, _battery())
+    run(540)
+    assert entry.hidden_by is None
+    run(60)
+    assert entry.hidden_by == hider
+    entry.hidden_by = None  # the user unhides it
+    run(600)
+    assert entry.hidden_by is None
+
+
+def test_a_reading_that_arrives_shows_the_sensor_again(volvo, monkeypatch):
+    entity, entry, run = _unsent_sensor(volvo, monkeypatch, _battery())
+    run(600)
+    entity.coordinator.data = _battery(chargingPowerWatts=1400)
+    run(60)
+    assert entry.hidden_by is None and entity._reported
+    entity.coordinator.data = _battery()
+    run(1200)
+    assert entry.hidden_by is None
+
+
+def test_only_time_drawing_power_counts_towards_hiding(volvo, monkeypatch):
+    for data in (
+        _battery(chargerPowerStatus="CHARGER_POWER_STATUS_NO_POWER_AVAILABLE"),
+        {"battery": {"battery": {"chargingStatus": "CHARGING_STATUS_IDLE"}}},
+        {},
+    ):
+        _, entry, run = _unsent_sensor(volvo, monkeypatch, data)
+        run(1800)
+        assert entry.hidden_by is None
+    entity, entry, run = _unsent_sensor(volvo, monkeypatch, _battery())
+    run(3600, step=3600)  # one long silence is not an hour of charging
+    assert entry.hidden_by is None
+    entity.coordinator.last_update_success = False
+    run(1800)
+    assert entry.hidden_by is None
+
+
+def test_a_sensor_the_user_hid_is_left_alone(volvo, monkeypatch):
+    user = "user"
+    entity, entry, run = _unsent_sensor(volvo, monkeypatch, _battery(), hidden_by=user)
+    run(600)
+    entity.coordinator.data = _battery(chargingPowerWatts=1400)
+    run(60)
+    assert entry.hidden_by == user
