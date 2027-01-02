@@ -17,7 +17,7 @@ Volvo C3 and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) talk to 
 | Charging schedule overridden³ | ✅ | ✅ |
 | Last charging error⁴ | ✅ | ✅ |
 | Last command (how the car or Volvo answered the last command sent from Home Assistant: sent or failed with the reason; done or delivered when the reply says so) | ✅ | ✅ |
-| Last successful update (when a poll last got an answer, even with nothing new; off by default) | ✅ | 🧪 |
+| Last successful update (when a poll last got an answer, even with nothing new; off by default) | ✅ | ✅ |
 | Saved charge locations, "at charge location" | 🧪 ◐ | 🧪 ◐ |
 | Parked location, with address | ✅ | ✅ |
 | Live location while driven, on cars that report it | ➖ | ◐ |
