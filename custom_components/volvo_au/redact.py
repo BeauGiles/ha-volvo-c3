@@ -12,6 +12,8 @@ _REDACT_KEYS = {
     "vin", "id", "refresh_token", "dpop_private_key_pem", "id_token", "app_installation_id",
     "registrationplate", "registration_plate", "latitude", "longitude", "altitude", "heading",
     "batterypackserialnumber", "plugandchargepcid", "nickname", "locationalias", "locationid", "streetaddress", "streetname", "streetnumber", "postalcode", "city", "name", "usernotes", "notes",
+    # A trip's places as journal.py names them, and its coordinates.
+    "street", "postal_code", "region", "start_latitude", "start_longitude", "end_latitude", "end_longitude",
 }
 REDACTED = "**REDACTED**"
 # In this section "name" is a pollutant or pollen type (PM2.5, Grass), not a person or place.

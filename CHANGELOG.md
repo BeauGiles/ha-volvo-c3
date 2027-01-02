@@ -4,6 +4,12 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
+## Unreleased
+
+### Fixed
+
+- The diagnostics download no longer includes the street, postcode or region where the last trip started and ended (driving journal option). If you attached a diagnostics file somewhere public with the journal on, consider removing it.
+
 ## 0.6.6 (2 January)
 
 Everything since 0.6.5, gathered from the 0.6.6 betas.
