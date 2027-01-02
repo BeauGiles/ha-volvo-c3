@@ -35,9 +35,10 @@ Reports of what works and what doesn't on your model are welcome. Please [open a
 
 What works depends on the car, so this is listed by car platform. An entity is hidden when your car doesn't report the feature.
 
-✅ confirmed on a real car · ◯ expected, not yet confirmed · ⚠️ reported not working · ➖ the car doesn't have it or doesn't report it
-
-**◯ is not a promise:** the integration supports the feature and that kind of car is likely to have it, but no owner has confirmed it. A [car report](https://github.com/BeauGiles/ha-volvo-c3/issues/new?template=car_report.yml) turns it into ✅.
+- ✅ Confirmed on a real car
+- ◯ Expected, but no owner has confirmed it. A [car report](https://github.com/BeauGiles/ha-volvo-c3/issues/new?template=car_report.yml) turns it into ✅
+- ⚠️ Reported not working
+- ➖ The car doesn't have it or doesn't report it
 
 | Platform | Tested on |
 | --- | --- |
@@ -46,60 +47,77 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | SPA2 | No reports yet |
 | SEA | No reports yet |
 
+**SPA2 (EX90, ES90) and SEA (EX30):** no car reports yet, so they aren't in the tables. Most features are expected to work. These cars may also have tyre warnings and pressures, cold battery status, a cabin air filter rating, seat and steering wheel heating, climate timer temperature and heating, target SoC mode, battery preconditioning and controls for one climate timer. Sunroof and fuel or engine features don't apply to them.
+
 ### Read
 
-| Feature | CMA<br>XC40, C40 | SPA<br>S60, S90, V60, XC60, XC90 | SPA2<br>EX90, ES90 | SEA<br>EX30 |
-| --- | :---: | :---: | :---: | :---: |
-| State of charge, range, charging status, time to full charge | ✅ | ✅ | ◯ | ◯ |
-| Charging power, current, voltage | ✅ | ⚠️¹ | ◯ | ◯ |
-| Plugged in, charger connection and type | ✅ | ✅ | ◯ | ◯ |
-| Parked location, with address | ✅ | ✅ | ◯ | ◯ |
-| Doors, windows, bonnet, boot, central lock | ✅ | ✅ | ◯ | ◯ |
-| Odometer, trip meters, average consumption and speed | ✅ | ✅ | ◯ | ◯ |
-| Fuel amount, level, range and consumption² | ◯ | ✅ | ➖ | ➖ |
-| Service and fluid warnings, light status | ✅ | ✅ | ◯ | ◯ |
-| Tyre warning and pressures | ➖ | ➖ | ◯ | ◯ |
-| 12V battery level (%) | ◯ | ◯ | ◯ | ◯ |
-| Cold battery status, battery energy available | ➖ | ➖ | ◯ | ◯ |
-| Cabin PM2.5, air purification status | ✅ | ✅ | ◯ | ◯ |
-| Cabin air filter rating | ➖ | ➖ | ◯ | ◯ |
-| Weather and outside air quality at the car | ✅ | ✅ | ◯ | ◯ |
-| Software version and date installed | ✅ | ✅ | ◯ | ◯ |
-| Driving journal (opt in) | ✅ | ✅ | ◯ | ◯ |
-| Engine remote start status² | ◯ | ✅ | ➖ | ➖ |
-| Last successful update | ◯ | ◯ | ◯ | ◯ |
+| Feature | CMA<br>XC40, C40 | SPA<br>S60, S90, V60, XC60, XC90 |
+| --- | :---: | :---: |
+| **Charging and battery** | | |
+| State of charge, range, charging status, time to full charge | ✅ | ✅ |
+| Charging power, current, voltage | ✅ | ⚠️¹ |
+| Plugged in, charger connection and type | ✅ | ✅ |
+| 12V battery level (%) | ➖² | ◯ |
+| Cold battery status, battery energy available | ➖ | ➖ |
+| **Location and trips** | | |
+| Parked location, with address | ✅ | ✅ |
+| Odometer, trip meters, average consumption and speed | ✅ | ✅ |
+| Driving journal (opt in) | ✅ | ✅ |
+| **Body, service and software** | | |
+| Doors, windows, bonnet, boot, central lock | ✅ | ✅ |
+| Service and fluid warnings, light status | ✅ | ✅ |
+| Tyre warning and pressures | ➖ | ➖ |
+| Software version and date installed | ✅ | ✅³ |
+| Last successful update | ✅ | ◯ |
+| **Climate and air** | | |
+| Cabin PM2.5, air purification status | ✅ | ✅ |
+| Cabin air filter rating | ➖ | ➖ |
+| Weather and outside air quality at the car | ✅ | ✅ |
+| **Fuel and engine** | | |
+| Fuel amount, level, range and consumption⁴ | ◯ | ✅ |
+| Engine remote start status⁴ | ◯ | ✅ |
 
 ### Control
 
-| Feature | CMA<br>XC40, C40 | SPA<br>S60, S90, V60, XC60, XC90 | SPA2<br>EX90, ES90 | SEA<br>EX30 |
-| --- | :---: | :---: | :---: | :---: |
-| Lock, unlock, boot lock | ✅ | ✅ | ◯ | ◯ |
-| Open and close boot (power tailgate) | ✅ | ◯³ | ◯ | ◯ |
-| Flash lights and horn | ✅ | ✅ | ◯ | ◯ |
-| Open and close all windows | ✅ | ✅ | ◯ | ◯ |
-| Open and close the sunroof⁴ | ✅ | ✅ | ➖ | ➖ |
-| Start and stop climate | ✅ | ✅ | ◯ | ◯ |
-| Climate target temperature | ✅ | ◯ | ◯ | ◯ |
-| Seat and steering wheel heating | ➖ | ➖ | ◯ | ◯ |
-| Engine remote start and stop² | ◯ | ✅⁶ | ➖ | ➖ |
-| Start air purification | ✅ | ◯ | ◯ | ◯ |
-| Target SoC, charging amp limit | ✅ | ➖⁵ | ◯ | ◯ |
-| Target SoC mode (daily, long trip, custom) | ➖ | ➖ | ◯ | ◯ |
-| Charging schedule | ✅ | ◯ | ◯ | ◯ |
-| Start and stop charging | ◯⁷ | ⚠️⁷ | ◯ | ◯ |
-| Parking climate timers (opt in) | ✅ | ◯ | ◯ | ◯ |
-| Climate timer temperature and heating (opt in) | ➖ | ➖ | ◯ | ◯ |
-| Start climate and charging schedule actions | ✅ | ◯ | ◯ | ◯ |
-| Software update: schedule, install, cancel | ◯ | ◯ | ◯ | ◯ |
-| Saved charge locations | ◯ | ◯ | ◯ | ◯ |
+| Feature | CMA<br>XC40, C40 | SPA<br>S60, S90, V60, XC60, XC90 |
+| --- | :---: | :---: |
+| **Locks and body** | | |
+| Lock, unlock, boot lock | ✅ | ✅ |
+| Open and close boot (power tailgate) | ✅ | ◯⁵ |
+| Flash lights and horn | ✅ | ✅ |
+| Open and close all windows | ✅ | ✅ |
+| Open and close the sunroof⁶ | ✅ | ✅ |
+| **Climate** | | |
+| Start and stop climate | ✅ | ✅⁷ |
+| Climate target temperature | ➖⁸ | ➖⁸ |
+| Seat and steering wheel heating | ➖ | ➖ |
+| Start air purification | ✅ | ◯ |
+| Parking climate timers (opt in) | ✅ | ◯ |
+| Controls for a car with one climate timer | ➖ | ➖ |
+| Climate timer temperature and heating (opt in) | ➖ | ➖ |
+| **Charging** | | |
+| Target SoC, charging amp limit | ✅ | ➖⁹ |
+| Target SoC mode (daily, long trip, custom) | ➖ | ➖ |
+| Charging schedule | ✅ | ◯ |
+| Start and stop charging | ◯¹⁰ | ⚠️¹⁰ |
+| Start and stop battery preconditioning for fast charging, with status | ➖ | ➖ |
+| Saved charge locations | ◯ | ◯ |
+| Minimum charge level, amp limit and optimised charging at each saved location | ◯ | ◯ |
+| **Engine, actions and software** | | |
+| Engine remote start and stop⁴ | ◯ | ✅⁷ |
+| Start climate and charging schedule actions | ✅ | ◯ |
+| Software update: schedule, install, cancel | ◯ | ◯ |
 
-1. The S60 doesn't appear to send them (owner report). A sensor for a reading the car has never sent is hidden after about 10 minutes of charging, and comes back if one arrives.
-2. Petrol and plug-in hybrid cars. The XC40 tested is electric.
-3. Some cars report remote boot control but have no power-closing boot, as on the S60 tested, so **Close boot** does nothing. It can't be detected, so disable that button in Home Assistant if yours is one.
-4. Cars with an opening sunroof.
-5. The S60 answers "not supported".
-6. On the S60, remote start runs the engine only if the battery is low; otherwise it preconditions the cabin.
-7. Start charging failed on the S60. The request it sends has been fixed, but the fix isn't released or confirmed on a car yet.
+1. The S60 doesn't send them (owner diagnostics taken while charging). A sensor for a reading the car has never sent is hidden after about 10 minutes of charging, and comes back if one arrives.
+2. The XC40 sends no level. Other CMA cars may.
+3. The S60 sends a version but no date installed yet.
+4. Petrol and plug-in hybrid cars. The XC40 tested is electric.
+5. Some cars report remote boot control but have no power-closing boot, as on the S60 tested, so **Close boot** does nothing. It can't be detected, so disable that button in Home Assistant if yours is one.
+6. Cars with an opening sunroof.
+7. On the S60, remote start runs the engine only if the battery is low; otherwise it preconditions the cabin, for 15 minutes. Climate started while unplugged runs for only 3 minutes (owner report).
+8. The XC40 and S60 don't take a temperature.
+9. The S60 answers "not supported".
+10. Start charging failed on the S60. It's fixed in the 0.6.6b7 pre-release, not yet confirmed on a car.
 
 For how this compares with Polestar C3, see [Volvo C3 and Polestar C3](docs/compared-to-polestar.md).
 
