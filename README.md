@@ -57,7 +57,7 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | State of charge, range, charging status, time to full charge | ✅ | ✅ |
 | Charging power, current, voltage | ✅ | ⚠️¹ |
 | Plugged in, charger connection and type | ✅ | ✅ |
-| 12V battery level (%) | ➖² | ◯ |
+| 12V battery level (%) | ➖² | ➖² |
 | Cold battery status, battery energy available | ➖ | ➖ |
 | **Location and trips** | | |
 | Parked location, with address | ✅ | ✅ |
@@ -91,25 +91,25 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | Start and stop climate | ✅ | ✅⁷ |
 | Choose the climate temperature⁸ | ➖ | ➖ |
 | Choose seat and steering wheel heating⁸ | ➖ | ➖ |
-| Start air purification | ✅ | ◯ |
+| Start air purification | ✅ | ✅ |
 | Parking climate timers: times and days (opt in)⁸ | ✅ | ◯ |
 | Controls for a car with one climate timer | ➖ | ➖ |
 | Choose a climate timer's temperature and heating (opt in)⁸ | ➖ | ➖ |
 | **Charging** | | |
 | Target SoC, charging amp limit | ✅ | ➖⁹ |
 | Target SoC mode (daily, long trip, custom) | ➖ | ➖ |
-| Charging schedule | ✅ | ◯ |
+| Charging schedule | ✅ | ✅ |
 | Start and stop charging | ✅¹⁰ | ⚠️¹⁰ |
 | Start and stop battery preconditioning for fast charging, with status | ➖ | ➖ |
 | Saved charge locations | ◯ | ◯ |
 | Minimum charge level, amp limit and optimised charging at each saved location | ◯ | ◯ |
 | **Engine, actions and software** | | |
 | Engine remote start and stop⁴ | ◯ | ✅⁷ |
-| Start climate and charging schedule actions | ✅ | ◯ |
+| Start climate and charging schedule actions | ✅ | ✅ |
 | Software update: schedule, install, cancel | ◯ | ◯ |
 
 1. The S60 doesn't send them (owner diagnostics taken while charging). A sensor for a reading the car has never sent is hidden after about 10 minutes of charging, and comes back if one arrives.
-2. The XC40 sends no level. Other CMA cars may.
+2. The XC40 and S60 tested send no level. Other cars may.
 3. The S60 sends a version but no date installed yet.
 4. Petrol and plug-in hybrid cars. The XC40 tested is electric.
 5. Some cars report remote boot control but have no power-closing boot, as on the S60 tested, so **Close boot** does nothing. It can't be detected, so disable that button in Home Assistant if yours is one.
