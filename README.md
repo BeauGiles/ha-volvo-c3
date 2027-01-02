@@ -89,12 +89,12 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | Open and close the sunroof⁶ | ✅ | ✅ |
 | **Climate** | | |
 | Start and stop climate | ✅ | ✅⁷ |
-| Climate target temperature | ➖⁸ | ➖⁸ |
-| Seat and steering wheel heating | ➖ | ➖ |
+| Choose the climate temperature⁸ | ➖ | ➖ |
+| Choose seat and steering wheel heating⁸ | ➖ | ➖ |
 | Start air purification | ✅ | ◯ |
-| Parking climate timers (opt in) | ✅ | ◯ |
+| Parking climate timers: times and days (opt in)⁸ | ✅ | ◯ |
 | Controls for a car with one climate timer | ➖ | ➖ |
-| Climate timer temperature and heating (opt in) | ➖ | ➖ |
+| Choose a climate timer's temperature and heating (opt in)⁸ | ➖ | ➖ |
 | **Charging** | | |
 | Target SoC, charging amp limit | ✅ | ➖⁹ |
 | Target SoC mode (daily, long trip, custom) | ➖ | ➖ |
@@ -115,7 +115,7 @@ What works depends on the car, so this is listed by car platform. An entity is h
 5. Some cars report remote boot control but have no power-closing boot, as on the S60 tested, so **Close boot** does nothing. It can't be detected, so disable that button in Home Assistant if yours is one.
 6. Cars with an opening sunroof.
 7. On the S60, remote start runs the engine only if the battery is low; otherwise it preconditions the cabin, for 15 minutes. Climate started while unplugged runs for only 3 minutes (owner report).
-8. The XC40 and S60 don't take a temperature.
+8. The XC40 always uses 22°C and turns seat and steering wheel heating on by itself when it's cold. You can't choose either, but climate and timers still work. The S60 doesn't take a temperature either.
 9. The S60 answers "not supported".
 10. Start charging failed on the S60. It's fixed in the 0.6.6b7 pre-release, not yet confirmed on a car.
 
