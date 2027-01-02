@@ -42,3 +42,19 @@ def test_pollutant_names_are_kept_but_other_names_are_not():
     air = {"pollutants": {"pm25": {"name": "PM2.5", "value": 7.0}}, "pollen": {"grass": {"name": "Grass"}}}
     out = redact.redact({"air_quality": air, "places": [{"name": "Home"}]})
     assert out == {"air_quality": air, "places": [{"name": redact.REDACTED}]}
+
+
+def test_a_parsed_trips_places_are_redacted():
+    spec = importlib.util.spec_from_file_location("journal_under_test", Path(redact.__file__).parent / "journal.py")
+    journal = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(journal)
+    place = {
+        "streetName": "Example Street", "streetNumber": "12", "city": "Exampleton", "region": "Exampleshire",
+        "postalCode": "9999", "latitude": 1.2345, "longitude": 6.7891,
+    }
+    trip = journal.parse_trip(
+        {"tripDetails": [{"startPosition": place, "endPosition": place}]}, with_coordinates=True
+    )
+    out = str(redact.redact({"snapshot": {"last_trip": trip}}))
+    for value in ("Example Street", "Exampleton", "Exampleshire", "9999", "1.2345", "6.7891"):
+        assert value not in out
