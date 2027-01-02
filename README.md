@@ -99,7 +99,7 @@ What works depends on the car, so this is listed by car platform. An entity is h
 | Target SoC, charging amp limit | ✅ | ➖⁹ |
 | Target SoC mode (daily, long trip, custom) | ➖ | ➖ |
 | Charging schedule | ✅ | ◯ |
-| Start and stop charging | ◯¹⁰ | ⚠️¹⁰ |
+| Start and stop charging | ✅¹⁰ | ⚠️¹⁰ |
 | Start and stop battery preconditioning for fast charging, with status | ➖ | ➖ |
 | Saved charge locations | ◯ | ◯ |
 | Minimum charge level, amp limit and optimised charging at each saved location | ◯ | ◯ |
@@ -117,7 +117,7 @@ What works depends on the car, so this is listed by car platform. An entity is h
 7. On the S60, remote start runs the engine only if the battery is low; otherwise it preconditions the cabin, for 15 minutes. Climate started while unplugged runs for only 3 minutes (owner report).
 8. The XC40 always uses 22°C and turns seat and steering wheel heating on by itself when it's cold. You can't choose either, but climate and timers still work. The S60 doesn't take a temperature either.
 9. The S60 answers "not supported".
-10. Start charging failed on the S60. It's fixed in the 0.6.6b7 pre-release, not yet confirmed on a car.
+10. Start charging failed on the S60. It's fixed in 0.6.6: confirmed on an XC40, not yet on an S60.
 
 For how this compares with Polestar C3, see [Volvo C3 and Polestar C3](docs/compared-to-polestar.md).
 

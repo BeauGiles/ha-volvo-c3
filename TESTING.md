@@ -10,7 +10,6 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 
 | Feature | How to check |
 |---|---|
-| A climate command right after its opposite | Turn the Climate switch on, then off within 5 seconds, and the other way round. The car should end up as last asked each time, and the switch should keep showing your last choice while the car catches up. |
 | Sign in with a wrong code | Use **Reconfigure**, choose **Sign in here with email and password**, and enter a wrong code. It should ask again. |
 | Software update: schedule, install, cancel | When an update is offered, schedule it, cancel it, then install it. Each should match the app. |
 | `pending_target` on Target SoC | While the car is asleep, change the charge limit in the app or Home Assistant, then press Refresh. The attribute should show the new limit until the car takes it, then go away. |
@@ -30,7 +29,6 @@ These need only an XC40 Recharge or a Polestar 2, and will be ticked off first.
 | Seat and steering wheel heating | Cars that can set them in the app (not the XC40) | Set each one, start the climate, and check the car uses the setting. |
 | Start climate action with settings | Cars that take a temperature or seat heating when the climate is started remotely (not the XC40) | Call `start_climate` with a temperature and a seat level. Does the car use them, and does the app show them? |
 | Climate timer settings | Cars that set a temperature or seat heating on a climate timer in the app (the EX30 and EX90) | Turn on the climate timers option. Do the Timer target temperature, timer heating and Timer battery preconditioning entities show what the app shows? Change one: does the app follow, and does the next timer use it? |
-| Charging phases | Any, on an AC charger where you know the phase count | While charging, does the `phases` attribute of **Charging current** match the charger? If it is empty or wrong, attach the diagnostics, downloaded while charging. |
 | Battery energy available, energy gain when warm, discharge power limit | Cars that report them (not the XC40 or Polestar 2) | Attach the diagnostics from a cold and a warm battery, with the state of charge. Do the values look right for the battery's size? |
 | Cabin air filter rating and replacement alert | Cars that rate their filter (not the XC40) | Does the rating match the app, and does the alert turn on at moderate or poor? |
 | Battery thermal event | Any | Tell us if this sensor ever turns on, and what the car showed. |
@@ -67,6 +65,10 @@ Features move here, with the car and month, once confirmed. Then their 🧪 come
 - Climate action (Cooling, then Off) and Home Assistant showing a one-off timer switched off soon after its climate ends: XC40, Dec 2026
 - Lock then unlock within 5 seconds, and the other way round: XC40, Jan 2027
 - One-off climate timer: off soon after its climate ends, and **Next climate timer** clears instead of showing next week: XC40, Jan 2027
-- Charging current's `phases` on single-phase AC (1, on a 10 A portable charger): XC40, Jan 2027. Three-phase still needs checking.
+- Charging current's `phases` on single-phase AC (1, on a 10 A portable charger): XC40, Jan 2027.
+- Charging current's `phases` on three-phase AC (3): XC40, Jan 2027
 - Set and clear charging schedule actions (`set_charge_timer` with a new start time, then `clear_charge_timer`; the app followed): XC40, Jan 2027
 - `volvo_au.start_climate` (a plain start, as the XC40 takes no settings): XC40, Jan 2027
+- A climate command right after its opposite (the Climate switch tapped on then off, and off then on, 2 seconds apart; the car ended up as last asked and the switch never flipped back): XC40 with Volvo C3 0.6.6b6 and Polestar 2 with Polestar C3 0.7.4b6, Jan 2027
+- Start and stop charging (the Charging switch, with the car waiting on its schedule): XC40 with Volvo C3 0.6.6b7, Jan 2027
+- Last successful update: XC40, Jan 2027

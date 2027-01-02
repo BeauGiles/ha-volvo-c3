@@ -4,86 +4,39 @@ All notable changes to Volvo C3 (domain `volvo_au`). This integration and [Poles
 
 Dates are 2026.
 
-## Unreleased
+## 0.6.6 (2 January)
 
-Updating needs nothing: no entity IDs change.
+Everything since 0.6.5, gathered from the 0.6.6 betas.
+
+**Before you update:** **Location** is now **Parked location**. An entity ID ending `_location` changes to end `_parked_location`, keeping its history. **Update dashboards, automations and scripts that use the old ID.** With the Volvo Car Card, use 1.4.1 or newer. Nothing else needs changing.
+
+### Added
+
+- **Zone only location** option, off by default: Home Assistant is told which zone the car is in and never where it is. Location trackers have no latitude or longitude, **Location address** shows the zone's name or Away with no address lookup, and the **Last trip** sensor and `get_trips` leave out places and coordinates. Needs Home Assistant 2026.6 or newer. See the [README](README.md).
+- **Look up address** option: whether the car's position is sent to OpenStreetMap to show its street address. Off for new setups; existing setups keep the lookup on.
+- **Location address** has a `parked_since` attribute: when the car parked there. It is left out while the car is driven.
+- **Last successful update** sensor (diagnostic, off by default): when a poll last got an answer, even if nothing changed.
+- **12V battery level** sensor (diagnostic, experimental) for cars that send a charge level. The field comes from community testing, with thanks to [hugo-nz](https://github.com/hugo-nz).
+- **Battery preconditioning** switch and status sensor (experimental), on a car that says it has manual preconditioning. ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153))
+- Entities for each saved charge location (experimental): **minimum charge level**, **current limit**, **optimised charging**, and **bi-directional charging** on a car that says it can feed power back. A location renamed later keeps its old entity names until Home Assistant restarts. ([#169](https://github.com/BeauGiles/ha-volvo-c3/issues/169))
+- On a car with one climate timer, with the **Climate timers** option on (experimental): a **Climate timer departure time** entity, a **Climate timer repeat weekly** switch and a switch for each day. ([#206](https://github.com/BeauGiles/ha-volvo-c3/issues/206))
+- The diagnostics download says whether your car answers with a live position, never the position itself.
 
 ### Changed
 
 - On a car that never sends **Charging power**, **Charging current** or **Charging voltage** (such as an S60 plug-in hybrid), that sensor is now hidden after about 10 minutes of charging without it. It comes back if a reading ever arrives, and one you unhide yourself stays unhidden.
-
-## 0.6.6b7 (2 January)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- On a car with one climate timer (such as a Polestar 4), with the **Climate timers** option on: a **Climate timer departure time** entity, a **Climate timer repeat weekly** switch and a switch for each day, as in the app. Experimental: no one-timer car has been seen yet. ([#206](https://github.com/BeauGiles/ha-volvo-c3/issues/206))
-- Entities for each saved charge location: **minimum charge level**, **current limit**, **optimised charging**, and **bi-directional charging** on a car that says it can feed power back. Cars that say a setting isn't supported don't get it. A location renamed later keeps its old entity names until Home Assistant restarts. Experimental: not yet tried on a car with a saved location. ([#169](https://github.com/BeauGiles/ha-volvo-c3/issues/169))
-- **Battery preconditioning** switch and status sensor, to get the battery ready for fast charging, on a car that says it has manual preconditioning. Experimental: not tried on a car. ([#153](https://github.com/BeauGiles/ha-volvo-c3/issues/153))
+- A reading the car answers "not supported" is asked for once, then once a day, instead of on every update.
+- Charging current's `phases` attribute comes from the battery reply when it names it, without an extra request.
+- Warning sensors keep their own icon while on, instead of a generic alert circle.
 
 ### Fixed
 
-- **Start charging** and **Stop charging** (the **Charging** switch) now send the request the way the Volvo app does. They sent the VIN on its own, which could make them fail, for example with "Service unavailable". Not yet confirmed on a car.
-
-## 0.6.6b6 (1 January)
-
-Updating needs nothing: no entity IDs change.
-
-### Fixed
-
-- Turning the climate off a moment after turning it on now stops it. The stop could be skipped while the start was still being sent, leaving the climate running.
-- Turning the climate off and straight back on now leaves it on, even when the car answers the off last.
+- **Start charging** and **Stop charging** (the **Charging** switch) now send the request the way the Volvo app does. They sent the VIN on its own, which could make them fail, for example with "Service unavailable".
+- Turning the climate off a moment after turning it on now stops it.
+- Turning the climate off and straight back on now leaves it on.
 - The **Climate** switch keeps showing what you chose while the car catches up (up to about 2 minutes), instead of the old state.
 
-## 0.6.6b5 (1 January)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- **Last successful update** sensor (diagnostic): when a poll last got an answer. It moves on even when nothing changed, and stays readable while polls fail. Off by default, as it changes on every poll: enable it on the car's device page.
-- **12V battery level** sensor (diagnostic, %) for cars that send a charge level. It is hidden on cars that don't. Experimental: the field comes from community testing, with thanks to [hugo-nz](https://github.com/hugo-nz).
-
-### Changed
-
-- Charging current's `phases` attribute comes from the battery reply when it names it, without the extra request.
-- A reading the car answers "not supported" (for example Target SoC and Charge current limit on an S60) is asked for once, then once a day, instead of on every update.
-- Warning sensors (Washer fluid, Brake fluid, Service required, Tyre warning and Light status) keep their own icon while on, instead of a generic alert circle. **Engine coolant low**, **Oil level low** and **Alarm triggered** have their own icons.
-
-## 0.6.6b4 (29 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- **Location address** has a `parked_since` attribute: when the car parked there. It is left out while the car is driven. The car card shows it as "Parked since".
-
-## 0.6.6b3 (29 December)
-
-Updating needs nothing: the address lookup stays on for existing setups.
-
-### Added
-
-- **Look up address** option, off for new setups: whether the car's position is sent to OpenStreetMap to show its street address. With it off, **Location address** shows the zone's name or Away. Existing setups keep the lookup on.
-
-## 0.6.6b2 (28 December)
-
-### Changed
-
-- **Location** is now **Parked location**, which is what it always was: the spot where the car last parked. An entity ID ending `_location` changes to end `_parked_location`, keeping its history. **Update dashboards, automations and scripts that use the old ID.** With the Volvo Car Card, use 1.4.1 or newer.
-
-### Added
-
-- The diagnostics download says whether your car answers with a live position (`extra_reads.live_location`): if it does, how old the reading is and how far it is from the parked spot, never the position itself. To help, download diagnostics while the car is being driven (with someone else at the wheel) and attach it to an issue.
-
-## 0.6.6b1 (28 December)
-
-Updating needs nothing: no entity IDs change.
-
-### Added
-
-- **Zone only location** option, off by default: Home Assistant is told which zone the car is in and never where it is. Location trackers have no latitude or longitude, **Location address** shows the zone's name or Away with no address lookup, and the **Last trip** sensor and `get_trips` leave out places and coordinates. Needs Home Assistant 2026.6 or newer. See the README.
+Experimental features haven't been tried on a car that has them. If yours does, please send a [car report](https://github.com/BeauGiles/ha-volvo-c3/issues/new?template=car_report.yml).
 
 ## 0.6.5 (26 December)
 
